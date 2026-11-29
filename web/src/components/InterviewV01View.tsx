@@ -32,6 +32,7 @@ export interface InterviewV01ViewProps {
   /** Transitional exact preparation adapter; it must already target the canonical owner. */
   onOpenPreparation?: (applicationId: number, eventId: number) => void;
   onOpenEventEditor?: (applicationId: number, eventId: number) => void;
+  onOpenStandalonePractice?: () => void;
   onOpenFreePractice?: (mode?: InterviewPracticeMode) => void;
   onOpenReadinessPractice?: (focus: InterviewPracticeHomeFocus) => void;
   onOpenQuestionPractice?: () => void;
@@ -334,6 +335,7 @@ export default function InterviewV01View({
   onOpenPreparation,
   onOpenEventEditor,
   onOpenFreePractice,
+  onOpenStandalonePractice,
   onOpenReadinessPractice,
   onOpenQuestionPractice,
   practiceStats,
@@ -424,6 +426,7 @@ export default function InterviewV01View({
         <InterviewPracticeHome
           target={practiceTarget ? { applicationId: practiceTarget.applicationId, eventId: practiceTarget.eventId, label: `${practiceTarget.companyName} · ${practiceTarget.positionName}` } : undefined}
           onOpenPractice={onOpenFreePractice}
+          onOpenStandalonePractice={onOpenStandalonePractice}
           onOpenFocus={onOpenReadinessPractice}
           onOpenQuestions={onOpenQuestionPractice}
           dueCount={practiceStats?.due}

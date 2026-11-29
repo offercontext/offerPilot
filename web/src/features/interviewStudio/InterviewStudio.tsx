@@ -57,6 +57,7 @@ export interface QuickPracticeStudioContext {
 type Props = {
   context: InterviewStudioContext | QuickPracticeStudioContext;
   onClose: () => void;
+  onContinueStandalonePractice?: () => void;
   onActivityChange?: (activity: VoiceAnswerActivity) => void;
   onToggleHaru?: () => void;
   onEvidenceVisibilityChange?: (open: boolean) => void;
@@ -200,7 +201,7 @@ function readStudioStartRecovery(storageKey: string): StudioStartRecovery | null
   }
 }
 
-export default function InterviewStudio({ context, onClose, onActivityChange, onToggleHaru, onEvidenceVisibilityChange }: Props) {
+export default function InterviewStudio({ context, onClose, onContinueStandalonePractice, onActivityChange, onToggleHaru, onEvidenceVisibilityChange }: Props) {
   useLocale();
   const studioRef = useRef<HTMLDivElement>(null);
   const questionHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -692,7 +693,7 @@ export default function InterviewStudio({ context, onClose, onActivityChange, on
     await saveVoiceReview(voiceReview, attemptId);
   };
 
-  const requestClose = () => {
+  const requestClose = (continueToPractice = false) => {
     const hasUnconfirmedDraft = Boolean(state?.answer.trim())
       && state?.phase === 'answering'
       && !timeline.some((turn) => turn.turn_no === state?.turnNo && turn.confirmed);
@@ -711,7 +712,8 @@ export default function InterviewStudio({ context, onClose, onActivityChange, on
     continuousGenerateRef.current = undefined;
     continuousController.close();
     void realtimeController.pause();
-    onCloseRef.current();
+    if (continueToPractice && onContinueStandalonePractice) onContinueStandalonePractice();
+    else onCloseRef.current();
   };
   closeRequestRef.current = requestClose;
 
@@ -1047,11 +1049,11 @@ export default function InterviewStudio({ context, onClose, onActivityChange, on
                 showIcon
                 message={t(terminalFailure.message)}
                 action={terminalFailure.userAction === 'reload_source' ? (
-                  <Button size="small" onClick={requestClose} disabled={working}>{t("退出并重新加载")}</Button>
+                  <Button size="small" onClick={() => requestClose()} disabled={working}>{t("退出并重新加载")}</Button>
                 ) : terminalFailure.userAction === 'restart_new_attempt' ? (
                   <Button size="small" onClick={() => void restartAfterTerminalFailure()} disabled={working}>{t("重新开始练习")}</Button>
                 ) : (
-                  <Button size="small" onClick={requestClose} disabled={working}>{t("关闭")}</Button>
+                  <Button size="small" onClick={() => requestClose()} disabled={working}>{t("关闭")}</Button>
                 )}
               />
             </div>
@@ -1106,7 +1108,9 @@ export default function InterviewStudio({ context, onClose, onActivityChange, on
             {voiceReview?.saveState === 'unknown' ? <Alert className={styles.alert} type="warning" showIcon message={t("表达复盘保存结果待确认，原保存尝试已保留。")} action={<Button size="small" onClick={() => void retryVoiceReview()} disabled={working}>{t("使用原尝试恢复")}</Button>} /> : null}
             {voiceReview?.saveError ? <Alert className={styles.alert} type="warning" showIcon message={t(voiceReview.saveError)} /> : null}
             {state?.phase === 'completed' && !proposal ? <div className={styles.completeCard}><CheckCircleOutlined /><div><strong>{t("本轮已完成")}</strong><span>{t("你可以结束并生成复盘，或退出保留已确认的回答。")}</span></div></div> : null}
-            {proposal ? <section ref={feedbackResultRef} tabIndex={-1} data-interview-feedback-result className={styles.feedbackCard} aria-label={t("复盘建议")}><span className={styles.kicker}>{t("复盘建议")}</span><h2>{feedbackIsSafeEmpty ? t("复盘已完成") : t("复盘建议已准备好")}</h2><p>{feedbackIsSafeEmpty ? t("本轮没有生成可验证的复盘建议；已确认回答仍然保留。") : t("建议只来自本次已确认回答与冻结来源。正式投递和快速练习会保持各自的来源边界。")}</p>{feedbackItems.length ? <ul>{feedbackItems.map((item) => <li key={item.id}>{item.text}</li>)}</ul> : null}</section> : null}
+            {proposal ? <section ref={feedbackResultRef} tabIndex={-1} data-interview-feedback-result className={styles.feedbackCard} aria-label={t("复盘建议")}><span className={styles.kicker}>{t("复盘建议")}</span><h2>{feedbackIsSafeEmpty ? t("复盘已完成") : t("复盘建议已准备好")}</h2><p>{feedbackIsSafeEmpty ? t("本轮没有生成可验证的复盘建议；已确认回答仍然保留。") : t("建议只来自本次已确认回答与冻结来源。正式投递和快速练习会保持各自的来源边界。")}</p>{feedbackItems.length ? <ul>{feedbackItems.map((item) => <li key={item.id}>{item.text}</li>)}</ul> : null}
+              {context.kind === 'quick_practice' && onContinueStandalonePractice
+                ? <Button onClick={() => requestClose(true)}>{t("继续专项学习")}</Button> : null}</section> : null}
           </div>
           <Button
             ref={mobileWorkspaceTriggerRef}

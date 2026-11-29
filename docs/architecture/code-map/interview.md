@@ -50,6 +50,7 @@
 
 ### 独立专项学习
 
+- [InterviewPracticeHome](../../../web/src/components/InterviewPracticeHome.tsx) 的独立入口和快速模拟结束后的中性入口均打开 [StandalonePracticeView](../../../web/src/features/standalonePractice/StandalonePracticeView.tsx)，不把复盘内容带入专项。刷新按地址和当前工作区恢复；写入或旧回执重放后，[服务](../../../web/src/features/standalonePractice/service.ts) 仅读取并展示最新进度，不用旧写响应覆盖当前练习。
 - [专项 API](../../../src/offerpilot/standalone_practice/api.py) 使用应用的工作区鉴权。GET 不写入；显式开始、保存首答、选项提交分别推进。未保存首答不返回选项，未提交选择不返回反馈。
 - [题目快照](../../../src/offerpilot/standalone_practice/lesson.py) 锁定题目、来源和规则版本。固定反馈只解释被选方案；自由文本原样保存、不评分。旧题版本不可用时保留既有记录，不套新规则。
 - [练习 Repository](../../../src/offerpilot/standalone_practice/repository.py) 按当前练习及修订号锁定写入；操作与散列回执同时提交，旧操作重放不替换当前练习。没有投递、简历、模拟案例、专项 Plan 和模型依赖。

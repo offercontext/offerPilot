@@ -19,13 +19,16 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 describe('InterviewPracticeHome', () => {
   it('exposes distinct actions immediately without creating any practice or starting an engine', async () => {
-    const open = vi.fn(); const due = vi.fn();
-    act(() => root.render(<InterviewPracticeHome onOpenPractice={open} onOpenQuestions={due} dueCount={3} />));
+    const open = vi.fn(); const due = vi.fn(); const study = vi.fn();
+    act(() => root.render(<InterviewPracticeHome onOpenPractice={open} onOpenQuestions={due} onOpenStandalonePractice={study} dueCount={3} />));
     await flush();
     expect(host.textContent).toContain('快速模拟');
     expect(host.textContent).toContain('复盘重点练习');
     expect(host.textContent).toContain('3 道到期题');
     expect(open).not.toHaveBeenCalled(); expect(due).not.toHaveBeenCalled();
+    expect(study).not.toHaveBeenCalled();
+    click('打开专项学习'); expect(study).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
     click('快速模拟'); expect(open).toHaveBeenLastCalledWith('quick');
     click('复盘重点练习'); expect(open).toHaveBeenLastCalledWith('review');
     click('复习到期题'); expect(due).toHaveBeenCalledOnce();

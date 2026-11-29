@@ -314,6 +314,7 @@ describe('InterviewStudio continuous voice integration', () => {
         <InterviewStudio
           context={{ kind: 'application_event', applicationId: 7, eventId: 8, resumeId: 9, jdVersionId: 10, jdText: '需要排障与回滚能力。' }}
           onClose={vi.fn()}
+          onContinueStandalonePractice={vi.fn()}
         />,
       );
       await Promise.resolve();
@@ -325,6 +326,38 @@ describe('InterviewStudio continuous voice integration', () => {
 
     expect(host!.querySelector('[data-interview-studio-status]')?.textContent).toContain('复盘已完成，暂无可验证建议');
     expect(host!.querySelector('[data-interview-feedback-result]')?.textContent).toContain('本轮没有生成可验证的复盘建议');
+    expect(host!.textContent).not.toContain('继续专项学习');
+  });
+
+  it.each(['normal', 'safe_empty'])('offers a neutral standalone link for quick %s feedback', async (status) => {
+    const continueLearning = vi.fn();
+    const close = vi.fn();
+    serviceSpies.finish.mockResolvedValueOnce({
+      proposal_id: 101,
+      proposal_status: status,
+      proposal_hash: 'test-feedback',
+      proposal: {
+        schema_version: 'mock-interview-feedback-v1',
+        proposal_status: status,
+        strengths: [], practice_points: [], follow_up_questions: [], next_practice_steps: [],
+      },
+    });
+    await act(async () => {
+      root = createRoot(host = document.createElement('div'));
+      document.body.appendChild(host);
+      root.render(<InterviewStudio
+        context={{ kind: 'quick_practice', caseId: 19, resumeId: 9, jdText: 'Synthetic', positionName: 'Synthetic' }}
+        onClose={close}
+        onContinueStandalonePractice={continueLearning}
+      />);
+    });
+    expect(host!.textContent).not.toContain('继续专项学习');
+    await act(async () => button('结束并生成复盘').click());
+    await act(async () => button('继续专项学习').click());
+    expect(continueLearning).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
+    expect(serviceSpies.finish).toHaveBeenCalledOnce();
+    expect(serviceSpies.answer).not.toHaveBeenCalled();
   });
 
   it('surfaces terminal feedback failures above the scroller and focuses recovery', async () => {
