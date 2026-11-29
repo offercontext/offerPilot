@@ -52,10 +52,43 @@ export async function verifyApplicationStrategy({ browser, base }) {
       }),
     };
   }
-  const option = label => page.locator('.ant-select-dropdown:visible').getByText(label, { exact: true });
-  async function select(control, label) {
-    await control.press('ArrowDown');
-    await option(label).click();
+  async function select(control, label, alsoVisible = []) {
+    // Scroll the actual trigger into view before opening its portaled popup.
+    // Opening via keyboard alone can leave the trigger outside the drawer viewport.
+    const trigger = control.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]')
+      .locator('.ant-select-selector');
+    await trigger.click();
+    const listId = await control.getAttribute('aria-controls');
+    assert.ok(listId);
+    const popup = page.locator('.ant-select-dropdown:visible').filter({
+      has: page.locator('[role="listbox"]').and(page.locator(`[id=${JSON.stringify(listId)}]`)),
+    });
+    const option = name => popup.locator('.ant-select-item-option').getByText(name, { exact: true });
+    for (const name of alsoVisible) await option(name).waitFor();
+    const target = option(label);
+    let beforeClick = null;
+    try {
+      beforeClick = await target.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return { option: rect.toJSON(), hit: hit?.closest('.ant-select-item-option') === element,
+          hitTag: hit?.tagName ?? null, hitClass: hit?.getAttribute('class') ?? null };
+      }, undefined, { timeout: 8000 });
+      await target.click({ timeout: 8000 });
+    } catch (error) {
+      const layout = await control.evaluate((element) => {
+        const list = document.getElementById(element.getAttribute('aria-controls') ?? '');
+        const dropdown = list?.closest('.ant-select-dropdown');
+        const box = e => e?.getBoundingClientRect().toJSON() ?? null;
+        return {
+          expanded: element.getAttribute('aria-expanded'), focused: document.activeElement === element,
+          trigger: box(element.closest('.ant-select')), popup: box(dropdown),
+          drawerScroll: element.closest('.ant-drawer-body')?.scrollTop ?? null,
+        };
+      }).catch(() => null);
+      console.error('Synthetic strategy select failed:', JSON.stringify({ listId, label, beforeClick, layout }));
+      throw error;
+    }
   }
   async function openFacts(companyName) {
     await page.goto(origin + '/?view=board');
@@ -93,9 +126,7 @@ export async function verifyApplicationStrategy({ browser, base }) {
     await select(bFacts.getByLabel('关联投递档案', { exact: true }), archiveLabel(b1, '10:00'));
     await select(bFacts.getByLabel('关联投递档案', { exact: true }), archiveLabel(b2, '15:00'));
     const eventControl = bFacts.getByLabel('关联日程（可选）', { exact: true });
-    await eventControl.press('ArrowDown');
-    await option(rounds[0]).waitFor();
-    await option(rounds[1]).click();
+    await select(eventControl, rounds[1], [rounds[0]]);
     const observed = page.waitForResponse(response => response.url().endsWith('/api' + bOutcomePath) && response.request().method() === 'POST');
     await bFacts.getByRole('button', { name: '直接记录结果' }).click();
     const interviewResponse = await observed;
