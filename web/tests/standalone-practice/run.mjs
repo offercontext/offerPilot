@@ -198,7 +198,8 @@ print(json.dumps({table: c.execute('SELECT count(*) FROM ' + table).fetchone()[0
   const studioAnswer = studio.getByRole('textbox', { name: '回答', exact: true });
   const original = '我会先拆解接口，再用指标验证稳定性。';
   await studioAnswer.fill(original);
-  await btn(page, '确认并提交回答').click();
+  // Ant Design's Send icon participates in the button's accessible name.
+  await studio.getByRole('button', { name: /确认并提交回答$/ }).click();
   await studio.getByText('你如何验证稳定性？', { exact: true }).waitFor();
   await btn(page, '结束并生成复盘').click();
   const feedback = studio.getByRole('region', { name: '复盘建议' });
