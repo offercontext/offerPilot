@@ -342,20 +342,37 @@ describe('InterviewStudio continuous voice integration', () => {
         strengths: [], practice_points: [], follow_up_questions: [], next_practice_steps: [],
       },
     });
+    const context = { kind: 'quick_practice', caseId: 19, resumeId: 9, jdText: 'Synthetic', positionName: 'Synthetic' } as const;
+    const renderStudio = (suspended = false) => root!.render(<InterviewStudio
+      context={context}
+      onClose={close}
+      onContinueStandalonePractice={continueLearning}
+      suspended={suspended}
+    />);
+    const background = document.createElement('button');
     await act(async () => {
       root = createRoot(host = document.createElement('div'));
       document.body.appendChild(host);
-      root.render(<InterviewStudio
-        context={{ kind: 'quick_practice', caseId: 19, resumeId: 9, jdText: 'Synthetic', positionName: 'Synthetic' }}
-        onClose={close}
-        onContinueStandalonePractice={continueLearning}
-      />);
+      renderStudio();
     });
     expect(host!.textContent).not.toContain('继续专项学习');
     await act(async () => button('结束并生成复盘').click());
     await act(async () => button('继续专项学习').click());
     expect(continueLearning).toHaveBeenCalledOnce();
+    const studio = host!.querySelector<HTMLElement>('[data-interview-studio]')!;
+    const feedback = studio.querySelector<HTMLElement>('[data-interview-feedback-result]')!;
+    host!.prepend(background);
+    await act(async () => renderStudio(true));
+    expect(studio.style.display).toBe('none');
+    background.focus();
+    expect(document.activeElement).toBe(background);
+    await act(async () => renderStudio());
+    expect(studio.style.display).toBe('');
+    expect(host!.querySelector('[data-interview-feedback-result]')).toBe(feedback);
+    expect(document.activeElement).toBe(feedback);
+    expect(background.inert).toBe(true);
     expect(close).not.toHaveBeenCalled();
+    expect(serviceSpies.start).toHaveBeenCalledOnce();
     expect(serviceSpies.finish).toHaveBeenCalledOnce();
     expect(serviceSpies.answer).not.toHaveBeenCalled();
   });

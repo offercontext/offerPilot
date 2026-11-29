@@ -57,9 +57,12 @@ try {
   const context = await browser.newContext({ viewport: { width: 1360, height: 1000 } });
   await context.addInitScript((t) => localStorage.setItem('offerpilot.auth_token', t), token);
   let drop = false, lost, replay;
+  const quickWrites = [];
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    if (url.origin === origin && url.pathname.startsWith('/api/interview-practice-cases') &&
+        ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method())) quickWrites.push(url.pathname);
     if (url.origin !== origin) {
       report.externalRequests.push(url.origin);
       await route.abort();
@@ -167,7 +170,63 @@ print(json.dumps({table: c.execute('SELECT count(*) FROM ' + table).fetchone()[0
   check('two attempts and exactly five committed receipts; no unrelated business data',
     Object.entries(report.database).every(([key, value]) => value === (
       key.endsWith('practice_attempts') ? 2 : key.endsWith('practice_receipts') ? 5 : 0)));
-  check('no model call', await readFile(audit).then(() => false, (err) => err.code === 'ENOENT'));
+  check('no model call for direct standalone practice', await readFile(audit).then(() => false, (err) => err.code === 'ENOENT'));
+
+  await writeFile(path.join(data, 'enable-quick-mock-fixture'), '');
+  const resume = await fetch(origin + '/api/resumes', {
+    method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: '专项往返验收简历', text: 'Python FastAPI 接口自动化测试' }),
+  });
+  assert.equal(resume.status, 201);
+  await page.evaluate(() => localStorage.setItem('offerpilot.locale', 'zh-CN'));
+  await page.goto(origin + '/?view=interview');
+  await btn(page, '快速模拟').click();
+  const quick = page.getByTestId('quick-practice-panel');
+  await quick.getByRole('textbox', { name: '岗位名称' }).fill('合成测试开发工程师');
+  await quick.getByRole('textbox', { name: '粘贴 JD' }).fill('负责 Python 服务与接口自动化测试，验证服务稳定性。');
+  await quick.getByRole('checkbox', { name: '已核对，本次按此岗位资料练习' }).check();
+  const resumeSelect = quick.getByRole('combobox');
+  await resumeSelect.locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]')
+    .locator('.ant-select-selector').click();
+  const resumeListId = await resumeSelect.getAttribute('aria-controls');
+  assert.ok(resumeListId);
+  await page.locator('.ant-select-dropdown:visible').filter({
+    has: page.locator(`[id=${JSON.stringify(resumeListId)}]`),
+  }).getByText(/^专项往返验收简历/).click();
+  await btn(page, '进入快速练习').click();
+  const studio = page.getByTestId('interview-studio');
+  const studioAnswer = studio.getByRole('textbox', { name: '回答', exact: true });
+  const original = '我会先拆解接口，再用指标验证稳定性。';
+  await studioAnswer.fill(original);
+  await btn(page, '确认并提交回答').click();
+  await studio.getByText('你如何验证稳定性？', { exact: true }).waitFor();
+  await btn(page, '结束并生成复盘').click();
+  const feedback = studio.getByRole('region', { name: '复盘建议' });
+  await feedback.getByText('回答有清晰的拆解顺序。', { exact: true }).waitFor();
+  const beforeQuickWrites = [...quickWrites];
+  const beforeModelCalls = await readFile(audit, 'utf8');
+  const beforePracticeWrites = [...report.httpActions];
+  assert.equal(beforeQuickWrites.length, 5);
+  assert.equal(beforeModelCalls, 'initial\nfollow-up\nfeedback\n');
+  const exactFeedback = await feedback.textContent();
+  for (const method of ['lesson button', 'browser Back']) {
+    await btn(page, '继续专项学习').click();
+    await area(page).getByRole('textbox').waitFor();
+    assert.equal(await studio.isVisible(), false);
+    if (method === 'lesson button') await btn(page, '返回面试练习').click();
+    else await page.goBack();
+    await feedback.waitFor();
+    check(method + ' restores the same debrief and confirmed answer, without a write or model call',
+      await feedback.textContent() === exactFeedback &&
+      await studio.getByText(original, { exact: true }).isVisible() &&
+      await feedback.evaluate((element) => document.activeElement === element) &&
+      JSON.stringify(quickWrites) === JSON.stringify(beforeQuickWrites) &&
+      JSON.stringify(report.httpActions) === JSON.stringify(beforePracticeWrites) &&
+      await readFile(audit, 'utf8') === beforeModelCalls);
+  }
+  report.quickMockWrites = quickWrites;
+  report.quickMockModelCalls = beforeModelCalls.trim().split('\n');
+  await page.screenshot({ path: path.join(out, 'quick-mock-debrief-return.png'), fullPage: true });
   check('no browser errors or outbound requests', !report.pageErrors.length && !report.externalRequests.length);
 } catch (error) {
   report.failures.push(error.stack || String(error));

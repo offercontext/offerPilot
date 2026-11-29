@@ -1362,12 +1362,16 @@ function AppShellContent() {
     if (nextView === currentViewRef.current) return;
     // Browser history changes bypass navigateToView; invalidate pending exact-task reads before React unmounts their source.
     exactTaskNavigationEpoch.current += 1;
+    if (currentViewRef.current === 'interview' && standalonePracticeOpen) {
+      setInterviewStudioContext(null);
+      setInterviewStudioHaruVisible(false);
+    }
     skipNextHistorySyncRef.current = true;
     closeCoreTaskSurface();
     setSelected(null);
     setEvidenceFocus(null);
     setView(nextView);
-  }), [closeCoreTaskSurface]);
+  }), [closeCoreTaskSurface, standalonePracticeOpen]);
 
   useEffect(() => {
     if (!isPilotView) lastNonPilotViewRef.current = view;
@@ -1609,7 +1613,7 @@ function AppShellContent() {
     if (nextView !== 'pilot') lastNonPilotViewRef.current = nextView;
     const activeBeforeNavigation = coreTaskController.getState().active;
     closeCoreTaskSurface();
-    if (activeBeforeNavigation?.ref.taskId === 'interview.free_practice') {
+    if (activeBeforeNavigation?.ref.taskId === 'interview.free_practice' || (standalonePracticeOpen && nextView !== 'interview')) {
       setInterviewStudioContext(null);
       setInterviewStudioHaruVisible(false);
     }
@@ -2027,10 +2031,12 @@ function AppShellContent() {
     return result;
   };
 
-  const openStandalonePractice = () => {
-    setInterviewStudioContext(null);
+  const openStandalonePractice = ({ retainDebrief = false }: { retainDebrief?: boolean } = {}) => {
+    if (!retainDebrief) {
+      setInterviewStudioContext(null);
+      closeCoreTaskSurface();
+    }
     setInterviewStudioHaruVisible(false);
-    closeCoreTaskSurface();
     setSelected(null);
     setEvidenceFocus(null);
     setVoiceCoachingGrowthOpen(false);
@@ -2664,7 +2670,7 @@ function AppShellContent() {
               }}
               onOpenEventEditor={openInterviewEventEditor}
               onOpenFreePractice={openFreePractice}
-              onOpenStandalonePractice={openStandalonePractice}
+              onOpenStandalonePractice={() => openStandalonePractice()}
               onOpenReadinessPractice={(focus) => openReadinessPractice({ ...focus, ownerGeneration: 0 })}
               onOpenQuestionPractice={() => {
                 navigateToView('questions');
@@ -2926,7 +2932,8 @@ function AppShellContent() {
             const active = coreTaskController.getState().active;
             if (active?.ref.taskId === 'interview.free_practice') closeCoreTaskSurface();
           }}
-          onContinueStandalonePractice={openStandalonePractice}
+          suspended={view === 'interview' && standalonePracticeOpen}
+          onContinueStandalonePractice={() => openStandalonePractice({ retainDebrief: true })}
           onToggleHaru={() => setInterviewStudioHaruVisible((visible) => !visible)}
           onActivityChange={setPilotMascotActivity}
           onEvidenceVisibilityChange={setInterviewStudioEvidenceOpen}

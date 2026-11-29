@@ -58,6 +58,7 @@ type Props = {
   context: InterviewStudioContext | QuickPracticeStudioContext;
   onClose: () => void;
   onContinueStandalonePractice?: () => void;
+  suspended?: boolean;
   onActivityChange?: (activity: VoiceAnswerActivity) => void;
   onToggleHaru?: () => void;
   onEvidenceVisibilityChange?: (open: boolean) => void;
@@ -201,7 +202,7 @@ function readStudioStartRecovery(storageKey: string): StudioStartRecovery | null
   }
 }
 
-export default function InterviewStudio({ context, onClose, onContinueStandalonePractice, onActivityChange, onToggleHaru, onEvidenceVisibilityChange }: Props) {
+export default function InterviewStudio({ context, onClose, onContinueStandalonePractice, suspended = false, onActivityChange, onToggleHaru, onEvidenceVisibilityChange }: Props) {
   useLocale();
   const studioRef = useRef<HTMLDivElement>(null);
   const questionHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -402,7 +403,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
 
   useEffect(() => {
     const studio = studioRef.current;
-    if (!studio) return;
+    if (!studio || suspended) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     const siblings = studio.parentElement
@@ -413,7 +414,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
 
     document.body.style.overflow = 'hidden';
     for (const sibling of siblings) (sibling.element as HTMLElement & { inert?: boolean }).inert = true;
-    (studio.querySelector<HTMLElement>('.topbar button') ?? studio).focus();
+    (feedbackResultRef.current ?? studio.querySelector<HTMLElement>('.topbar button') ?? studio).focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -451,9 +452,8 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus();
     };
-    // A Studio keeps one focus trap for its lifetime; the callback is read from a ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // A suspended debrief keeps its data but releases the modal focus trap.
+  }, [realtimeController, suspended]);
 
   useEffect(() => {
     onEvidenceVisibilityChange?.(workspaceTab === 'evidence');
@@ -693,7 +693,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
     await saveVoiceReview(voiceReview, attemptId);
   };
 
-  const requestClose = (continueToPractice = false) => {
+  const requestClose = () => {
     const hasUnconfirmedDraft = Boolean(state?.answer.trim())
       && state?.phase === 'answering'
       && !timeline.some((turn) => turn.turn_no === state?.turnNo && turn.confirmed);
@@ -712,8 +712,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
     continuousGenerateRef.current = undefined;
     continuousController.close();
     void realtimeController.pause();
-    if (continueToPractice && onContinueStandalonePractice) onContinueStandalonePractice();
-    else onCloseRef.current();
+    onCloseRef.current();
   };
   closeRequestRef.current = requestClose;
 
@@ -1007,7 +1006,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
   }, [selectedEvidenceKey, workspaceTab]);
 
   return (
-    <div ref={studioRef} className={styles.studio} data-testid="interview-studio" data-interview-studio role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby="interview-studio-title">
+    <div ref={studioRef} className={styles.studio} data-testid="interview-studio" data-interview-studio style={suspended ? { display: 'none' } : undefined} role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby="interview-studio-title">
       <header className={styles.topbar}>
         <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => closeRequestRef.current()}>{t("退出工作台")}</Button>
         <div className={styles.titleBlock}>
@@ -1110,7 +1109,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
             {state?.phase === 'completed' && !proposal ? <div className={styles.completeCard}><CheckCircleOutlined /><div><strong>{t("本轮已完成")}</strong><span>{t("你可以结束并生成复盘，或退出保留已确认的回答。")}</span></div></div> : null}
             {proposal ? <section ref={feedbackResultRef} tabIndex={-1} data-interview-feedback-result className={styles.feedbackCard} aria-label={t("复盘建议")}><span className={styles.kicker}>{t("复盘建议")}</span><h2>{feedbackIsSafeEmpty ? t("复盘已完成") : t("复盘建议已准备好")}</h2><p>{feedbackIsSafeEmpty ? t("本轮没有生成可验证的复盘建议；已确认回答仍然保留。") : t("建议只来自本次已确认回答与冻结来源。正式投递和快速练习会保持各自的来源边界。")}</p>{feedbackItems.length ? <ul>{feedbackItems.map((item) => <li key={item.id}>{item.text}</li>)}</ul> : null}
               {context.kind === 'quick_practice' && onContinueStandalonePractice
-                ? <Button onClick={() => requestClose(true)}>{t("继续专项学习")}</Button> : null}</section> : null}
+                ? <Button onClick={onContinueStandalonePractice}>{t("继续专项学习")}</Button> : null}</section> : null}
           </div>
           <Button
             ref={mobileWorkspaceTriggerRef}

@@ -48,8 +48,10 @@ vi.mock('@/components/QuestionBankView', () => ({
   default: () => <section data-testid="question-bank-owner" />,
 }));
 vi.mock('@/components/InterviewPracticeView', () => ({
-  default: () => <section data-testid="interview-practice-owner">
-    <button type="button">快速模拟</button><button type="button">复盘重点练习</button>
+  default: (props: { onOpenStudio?: (context: unknown) => void }) => <section data-testid="interview-practice-owner">
+    <button type="button" data-testid="open-completed-studio" onClick={() => props.onOpenStudio?.({
+      kind: 'quick_practice', caseId: 101, positionName: '已结束的模拟', jdText: '合成岗位资料', resumeId: 11,
+    })}>快速模拟</button><button type="button">复盘重点练习</button>
   </section>,
 }));
 vi.mock('@/components/OfferCenterView', () => ({ default: () => <div /> }));
@@ -103,16 +105,24 @@ vi.mock('@/features/interviewReadiness/InterviewReadinessCenter', () => ({
   ),
 }));
 vi.mock('@/features/interviewStudio/InterviewStudio', () => ({
-  default: (props: { context: { kind: string; caseId?: number; positionName?: string }; onClose: () => void }) => (
+  default: (props: { context: { kind: string; caseId?: number; positionName?: string }; onClose: () => void;
+    suspended?: boolean; onContinueStandalonePractice?: () => void }) => (
     <section
       data-testid="interview-studio"
+      hidden={props.suspended}
       data-context-kind={props.context.kind}
       data-case-id={props.context.caseId ?? 'none'}
     >
       <output data-testid="studio-position">{props.context.positionName ?? 'none'}</output>
+      <button type="button" data-testid="continue-learning" onClick={props.onContinueStandalonePractice}>继续专项学习</button>
       <button type="button" data-testid="close-studio" onClick={props.onClose}>关闭工作台</button>
     </section>
   ),
+}));
+vi.mock('@/features/standalonePractice/StandalonePracticeView', () => ({
+  default: (props: { onBack: () => void }) => <section data-testid="lesson">
+    <button type="button" data-testid="back-lesson" onClick={props.onBack}>返回</button>
+  </section>,
 }));
 vi.mock('@/components/ChatPanel', () => ({
   default: (props: { variant?: string; onOpenVoiceCoachingGrowth?: () => void }) => props.variant === 'page' ? (
@@ -178,6 +188,36 @@ describe('AppShell voice coaching navigation', () => {
     await flush();
     expect(host.querySelector('[data-testid="interview-practice-owner"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="interview-studio"]')).toBeNull();
+    expect(host.querySelector('[data-testid="interview-studio"]')).toBeNull();
+  });
+
+  it('keeps the same Studio mounted across lesson Back and browser history from its debrief', async () => {
+    window.history.replaceState(null, '', '/?view=interview');
+    await act(async () => root.render(<AppShell />));
+    const click = async (id: string) => {
+      await act(async () => host.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!.click());
+      await flush();
+    };
+    await click('open-ui-growth');
+    await click('practice-growth');
+    await click('open-completed-studio');
+    const studio = host.querySelector<HTMLElement>('[data-testid="interview-studio"]')!;
+    const previousUrl = window.location.href;
+    await click('continue-learning');
+    expect(host.querySelector('[data-testid="lesson"]')).not.toBeNull();
+    expect(studio.isConnected && studio.hidden).toBe(true);
+    await click('back-lesson');
+    expect(host.querySelector('[data-testid="interview-studio"]')).toBe(studio);
+    expect(studio.hidden).toBe(false);
+    await click('continue-learning');
+    await act(async () => {
+      window.history.replaceState(null, '', previousUrl);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(host.querySelector('[data-testid="lesson"]')).toBeNull();
+    expect(host.querySelector('[data-testid="interview-studio"]')).toBe(studio);
+    expect(studio.hidden).toBe(false);
+    await click('close-studio');
     expect(host.querySelector('[data-testid="interview-studio"]')).toBeNull();
   });
 
