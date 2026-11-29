@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, String, Text, UniqueConstraint
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
+
+from offerpilot.models import Base
 
 
-class PracticeBase(DeclarativeBase):
-    """Staged metadata: activation must land together with backup compatibility."""
-
-
-class StandalonePracticeAttempt(PracticeBase):
+class StandalonePracticeAttempt(Base):
     __tablename__ = "standalone_practice_attempts"
     __table_args__ = (
         UniqueConstraint("owner", "topic", "id"),
@@ -41,7 +39,7 @@ class StandalonePracticeAttempt(PracticeBase):
     revision: Mapped[int]
 
 
-class StandalonePracticeReceipt(PracticeBase):
+class StandalonePracticeReceipt(Base):
     """Only command fingerprints, not the key or text, accompany the attempt."""
 
     __tablename__ = "standalone_practice_receipts"

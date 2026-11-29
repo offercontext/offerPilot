@@ -144,6 +144,9 @@ def _additive_schema() -> tuple[tuple[str, dict[tuple[str, str, str, str], str]]
     from offerpilot.application_strategy.models import ApplicationStrategyChange, ApplicationStrategyReceipt
     from offerpilot.confirmed_memory.models import ConfirmedMemoryVersionMetadata
     from offerpilot.models import InterviewVoiceSession, MockInterviewAnswerAcceptance
+    from offerpilot.standalone_practice.models import (
+        StandalonePracticeAttempt, StandalonePracticeReceipt,
+    )
 
     sqlite = dialect()
 
@@ -164,6 +167,10 @@ def _additive_schema() -> tuple[tuple[str, dict[tuple[str, str, str, str], str]]
         )),
         ("application_strategy_v1", entries(
             cast(Table, ApplicationStrategyChange.__table__), cast(Table, ApplicationStrategyReceipt.__table__),
+        )),
+        ("standalone_practice_v1", entries(
+            cast(Table, StandalonePracticeAttempt.__table__),
+            cast(Table, StandalonePracticeReceipt.__table__),
         )),
     )
 
@@ -220,10 +227,13 @@ def validate_database(root: Path, reference_db: Path, *, allow_predecessor: bool
         if actual_schema != expected_schema:
             actual, expected = set(actual_schema), set(expected_schema)
             absent = expected - actual
-            memory, voice, strategy = (set(ddl) for _, ddl in _additive_schema())
-            # Admit only the ordered historical omissions. Partial strategy objects,
-            # a missing older feature with strategy present, or altered DDL are not predecessors.
-            supported = (strategy, strategy | voice, strategy | voice | memory)
+            # Only a complete suffix of historical additive features may be absent.
+            # Never accept half a migration, a missing older feature, or altered DDL.
+            supported: list[set[tuple[str, str, str, str]]] = []
+            suffix: set[tuple[str, str, str, str]] = set()
+            for _, ddl in reversed(_additive_schema()):
+                suffix = suffix.union(ddl)
+                supported.append(suffix)
             if not (allow_predecessor and actual <= expected and absent in supported):
                 raise ValueError("archive_schema_mismatch")
         if db.execute("PRAGMA quick_check").fetchall() != [("ok",)] or db.execute(
