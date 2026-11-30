@@ -52,6 +52,7 @@ export default function StandalonePracticeView({ onBack }: { onBack: () => void 
   const answerId = useId();
   const optionName = useId();
   const attempt = snapshot?.attempt;
+  const previous = snapshot?.comparison?.previous;
   const hasUnresolved = Boolean(retry || notice === 'needs_read');
 
   function apply(next: Snapshot) {
@@ -183,10 +184,10 @@ export default function StandalonePracticeView({ onBack }: { onBack: () => void 
                 {showLesson ? t("收起示范") : t("回看示范")}</Button>
             </div>
           </form>
-        </> : <>
+        </> : !previous ? <>
           <h2>{t("你的首答原文")}</h2>
           <p className={styles.original} data-testid="standalone-first-answer">{attempt.answer}</p>
-        </>}
+        </> : null}
         {attempt.phase === 'choice' ? <form onSubmit={(event) => {
           event.preventDefault();
           if (choice && !disabled) send({ action: 'choose', attempt_id: attempt.attempt_id,
@@ -205,9 +206,25 @@ export default function StandalonePracticeView({ onBack }: { onBack: () => void 
         </form> : null}
         {attempt.phase === 'feedback' ? <section aria-labelledby={titleId + '-feedback'}>
           <h2 id={titleId + '-feedback'} tabIndex={-1} ref={feedbackRef}>{t(outcomes[attempt.outcome])}</h2>
-          <p>{t("你的选择：{option}", { option: t(attempt.choices.find((item) => item.id === attempt.choice_id)?.label ?? '') })}</p>
+          {!previous ? <p>{t("你的选择：{option}", { option: t(attempt.choices.find((item) => item.id === attempt.choice_id)?.label ?? '') })}</p> : null}
           <p>{t(attempt.reason)}</p>
           <p>{t("下一步：{step}", { step: t(attempt.next_step) })}</p>
+          {previous ? <section aria-labelledby={titleId + '-comparison'} data-testid="standalone-comparison">
+            <h3 id={titleId + '-comparison'}>{t("对照两次首答")}</h3>
+            <div className={styles.comparison}>
+              <section aria-labelledby={titleId + '-expired'} className={styles.comparisonItem}>
+                <h4 id={titleId + '-expired'}>{t("上一题：回执已过期")}</h4>
+                <p className={styles.original} data-testid="standalone-previous-answer">{previous.answer}</p>
+                <p>{t("你的选择：{option}", { option: t(previous.selected) })}</p>
+                <p>{t(outcomes[previous.outcome])}</p>
+              </section>
+              <section aria-labelledby={titleId + '-retained'} className={styles.comparisonItem}>
+                <h4 id={titleId + '-retained'}>{t("本题：回执仍保留")}</h4>
+                <p className={styles.original} data-testid="standalone-first-answer">{attempt.answer}</p>
+                <p>{t("你的选择：{option}", { option: t(attempt.choices.find((item) => item.id === attempt.choice_id)?.label ?? '') })}</p>
+              </section>
+            </div>
+          </section> : null}
           <p>{t("说明只针对所选方案；首答原文没有评分，也不代表掌握程度。")}</p>
           {attempt.reviewed_before_answer ? <p>{t("你在提交首答前回看了示范。")}</p> : null}
           <div className={styles.actions}>

@@ -83,7 +83,7 @@ def register_standalone_practice_routes(
             return denied
         return _respond({
             "lesson": {"id": V1.id, "version": V1.version, "source_ref": V1.source_ref},
-            "attempt": repository.get(_OWNER),
+            **repository.read_snapshot(_OWNER),
         })
 
     @app.post(_PATH)

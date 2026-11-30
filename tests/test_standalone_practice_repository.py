@@ -216,3 +216,40 @@ def test_competing_transfer_and_retest_only_create_one_attempt(engine: Engine) -
     active = repo.get(_OWNER)
     assert active is not None and winners == [active["attempt_id"]]
     assert _counts(engine) == (2, 4)
+
+
+def test_comparison_requires_the_exact_transfer_receipt(engine: Engine) -> None:
+    from hashlib import sha256
+
+    repo = PracticeRepository(sessionmaker(engine))
+    a = repo.execute(_OWNER, key=_key(1), command=Start()).attempt
+    aid = int(str(a["attempt_id"]))
+    repo.execute(_OWNER, key=_key(2), command=SaveAnswer(aid, 0, "not the transfer source"))
+    repo.execute(_OWNER, key=_key(3), command=Choose(aid, 1, "uncertain"))
+    b = repo.execute(_OWNER, key=_key(4), command=Retest(aid, 2)).attempt
+    bid = int(str(b["attempt_id"]))
+    repo.execute(_OWNER, key=_key(5), command=SaveAnswer(bid, 0, _ANSWER))
+    repo.execute(_OWNER, key=_key(6), command=Choose(bid, 1, "reconcile_business_outcome"))
+    c = repo.execute(_OWNER, key=_key(7), command=Transfer(bid, 2)).attempt
+    cid = int(str(c["attempt_id"]))
+    repo.execute(_OWNER, key=_key(8), command=SaveAnswer(cid, 0, "retained answer"))
+    repo.execute(_OWNER, key=_key(9), command=Choose(cid, 1, "query_same_key"))
+    assert repo.read_snapshot("workspace-b") == {"attempt": None}
+    snapshot = repo.read_snapshot(_OWNER)
+    assert snapshot["comparison"] == {"previous": {
+        "answer": _ANSWER,
+        "selected": V1.choices[1].label,
+        "outcome": "supported",
+    }}
+    assert repo.read_snapshot(_OWNER) == snapshot
+    assert _counts(engine) == (3, 9)
+
+    # Encoding saved by #95; do not derive the test oracle from the implementation.
+    digest = sha256(_key(7).encode()).hexdigest()
+    pinned = sha256(('{"input":{"attempt_id":%d,"revision":2},"kind":"transfer.v1"}' % bid).encode()).hexdigest()
+    with engine.begin() as db:
+        assert db.scalar(text("SELECT fingerprint FROM standalone_practice_receipts WHERE key_digest=:k"),
+                         {"k": digest}) == pinned
+        db.execute(text("DELETE FROM standalone_practice_receipts WHERE key_digest=:k"), {"k": digest})
+    assert repo.read_snapshot(_OWNER) == {"attempt": snapshot["attempt"]}
+    assert _counts(engine) == (3, 8)

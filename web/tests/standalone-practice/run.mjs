@@ -162,11 +162,14 @@ try {
   const finish = async (tab, answer, option) => {
     await area(tab).getByRole('textbox').fill(answer);
     await btn(tab, 'Save your answer and show choices').click();
+    await area(tab).getByRole('radio', { name: option }).waitFor();
+    assert.equal(await area(tab).getByTestId('standalone-comparison').count(), 0);
     await area(tab).getByRole('radio', { name: option }).check();
     await btn(tab, 'Confirm your choice and see the explanation').click();
     await area(tab).getByRole('heading', { name: 'The selected option follows this question’s rule' }).waitFor();
   };
-  await finish(page, 'Check the business record.', /business facts/);
+  const previousText = '  先找原记录 / verify the existing record.\n\n最后再决定。';
+  await finish(page, previousText, /business facts/);
   await btn(page, 'Try a different scenario').click();
   await area(page).getByRole('textbox').waitFor();
   const c = await current();
@@ -177,11 +180,31 @@ try {
   await page.reload();
   await area(page).getByRole('textbox').waitFor();
   check('refresh retains the new scenario', (await current()).attempt_id === c.attempt_id);
-  await finish(page, '  Check the original key.  ', /Look up the receipt for the original key/);
+  const retainedText = '  查原回执 / check the original key.\nrequest-' + 'a'.repeat(280) + '  ';
+  await finish(page, retainedText, /Look up the receipt for the original key/);
   check('contrast uses its own rule, preserves the first answer, and does not offer a fake fresh scenario',
-    (await current()).answer === '  Check the original key.  ' && (await current()).outcome === 'supported'
+    (await current()).answer === retainedText && (await current()).outcome === 'supported'
     && await btn(page, 'Try a different scenario').count() === 0);
+  const comparison = area(page).getByTestId('standalone-comparison');
+  const oldAnswer = comparison.getByRole('region', { name: 'Previous scenario: receipt expired' });
+  const newAnswer = comparison.getByRole('region', { name: 'Current scenario: receipt retained' });
+  check('comparison shows exactly one copy of each original under its scenario and keeps earlier practice separate',
+    await oldAnswer.getByTestId('standalone-previous-answer').textContent() === previousText
+    && await newAnswer.getByTestId('standalone-first-answer').textContent() === retainedText
+    && await area(page).getByTestId('standalone-first-answer').count() === 1
+    && !(await oldAnswer.textContent()).includes('我还不确定'));
+  await page.setViewportSize({ width: 1000, height: 820 });
+  check('mixed bilingual multiline answers with long request IDs wrap at narrowed desktop width',
+    await comparison.evaluate((el) => el.scrollWidth <= el.clientWidth + 1
+      && [...el.querySelectorAll('p')].every((p) => p.scrollWidth <= p.clientWidth + 1)));
+  await page.evaluate(() => localStorage.setItem('offerpilot.locale', 'zh-CN'));
+  await page.reload();
+  await comparison.getByRole('heading', { name: '对照两次首答' }).waitFor();
+  check('reload and locale change keep both originals unchanged and do not save again',
+    await comparison.getByTestId('standalone-previous-answer').textContent() === previousText
+    && await comparison.getByTestId('standalone-first-answer').textContent() === retainedText);
   await page.screenshot({ path: path.join(out, 'contrast-feedback.png'), fullPage: true });
+  await page.setViewportSize({ width: 1360, height: 1000 });
 
   report.database = JSON.parse(execFileSync(python, ['-c', `
 import json, sqlite3, sys

@@ -89,6 +89,14 @@ _COMMAND_KIND = {
 }
 
 
+def _fingerprint(command: Command) -> str:
+    encoded = json.dumps(
+        {"kind": _COMMAND_KIND[type(command)], "input": asdict(command)},
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    )
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
 class PracticeRepository:
     def __init__(
         self,
@@ -106,6 +114,47 @@ class PracticeRepository:
             row = self._current(session, owner)
             return self._view(session, row) if row is not None else None
 
+    def read_snapshot(self, owner: str) -> dict[str, object]:
+        with self._factory() as session:
+            # sqlite3 legacy mode does not BEGIN for a SELECT. Keep the current
+            # row, predecessor and receipt on one short, deferred snapshot.
+            session.execute(text("BEGIN"))
+            row = self._current(session, owner)
+            if row is None:
+                return {"attempt": None}
+            snapshot: dict[str, object] = {"attempt": self._view(session, row)}
+            previous = self._verified_comparison_source(session, row)
+            if previous is not None:
+                snapshot["comparison"] = {"previous": previous}
+            return snapshot
+
+    def _verified_comparison_source(
+        self, session: Session, current: StandalonePracticeAttempt,
+    ) -> dict[str, object] | None:
+        if (current.phase != "feedback" or self._domain(current).identity != RETAINED.identity
+                or self._lessons.get(RETAINED.identity) != RETAINED or self._lessons.get(V1.identity) != V1):
+            return None
+        table = StandalonePracticeAttempt
+        source = session.scalar(select(table).where(
+            table.owner == current.owner, table.topic == current.topic, table.id < current.id,
+        ).order_by(table.id.desc()).limit(1))
+        # #95 always writes transfer and receipt in one transaction. Adjacency
+        # proposes a predecessor; only the exact archived command proves it.
+        if source is None or source.phase != "feedback" or self._domain(source).identity != V1.identity:
+            return None
+        receipt = StandalonePracticeReceipt
+        proven = session.scalar(select(receipt.attempt_id).where(
+            receipt.owner == current.owner, receipt.topic == current.topic,
+            receipt.attempt_id == current.id,
+            receipt.fingerprint == _fingerprint(Transfer(source.id, source.revision)),
+        ).limit(1))
+        if proven is None:
+            return None
+        selected = next((option.label for option in V1.choices if option.id == source.choice_id), None)
+        if selected is None:
+            return None
+        return {"answer": source.answer, "selected": selected, "outcome": source.outcome}
+
     def execute(self, owner: str, *, key: str, command: Command) -> WriteResult:
         if not _KEY.fullmatch(key):
             raise ValueError("Invalid practice request key")
@@ -122,11 +171,7 @@ class PracticeRepository:
 
         topic = self._default.id
         digest = hashlib.sha256(key.encode("ascii")).hexdigest()
-        encoded = json.dumps(
-            {"kind": _COMMAND_KIND[type(command)], "input": asdict(command)},
-            sort_keys=True, separators=(",", ":"), ensure_ascii=False,
-        )
-        fingerprint = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        fingerprint = _fingerprint(command)
 
         with self._factory() as session:
             # Serialize the receipt lookup, revision check, and write across processes.
