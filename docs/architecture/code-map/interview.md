@@ -11,6 +11,7 @@
 | 面试列表、待面试、已完成、找不到某场面试 | `ApplicationEvent(event_type=interview)` 的聚合展示 | [InterviewV01View](../../../web/src/components/InterviewV01View.tsx)、[interviews service](../../../web/src/services/interviews.ts)、[InterviewIndexRepository.list](../../../src/offerpilot/repositories/interview_index.py) |
 | 面试准备、建议、资料不足 | 选定事件/JD/简历及可选资料后生成的准备 Proposal | 下文“准备建议” |
 | 快速模拟、文字问答、下一题、重复追问、结束复盘 | `InterviewPracticeCase` 或事件绑定的 `MockInterviewAttempt` / `MockInterviewTurn` | [模拟问答排查链](interview-mock.md) |
+| 独立专项学习、幂等与重试、续做首答 | 不隶属于投递、模拟案例或专项 Plan 的固定练习 | 下文“独立专项学习” |
 | 录音、转写、连续语音、确认转写 | 语音采集/转写状态先于回答提交，最后汇入 Studio 问答链 | 下文“语音输入” |
 | 真实面试复盘、原始记录 | `InterviewNote` | [ReviewFormDrawer](../../../web/src/components/ReviewFormDrawer.tsx)、[notes service](../../../web/src/services/notes.ts)、[NotesRepository](../../../src/offerpilot/repositories/notes.py) |
 | AI 复盘建议、待确认结果 | `InterviewReviewProposal`，与原始复盘记录分开 | 下文“复盘建议与下一轮准备” |
@@ -46,6 +47,14 @@
 - 快速模拟：先创建冻结岗位/简历资料的 `InterviewPracticeCase`；后端 `start_quick_practice_attempt`。入口与 case 请求见 [InterviewPracticeHome](../../../web/src/components/InterviewPracticeHome.tsx)、[interviewPracticeCases service](../../../web/src/services/interviewPracticeCases.ts)、[case Repository](../../../src/offerpilot/repositories/interview_practice_cases.py)。
 
 出题、回答、结束反馈、未知结果恢复以及数据表的详细映射在[模拟问答排查链](interview-mock.md)。不要因为 UI 共用 Studio，就把两类请求的归属 ID 混用。
+
+### 独立专项学习
+
+- [InterviewPracticeHome](../../../web/src/components/InterviewPracticeHome.tsx) 的独立入口和快速模拟结束后的中性入口均打开 [StandalonePracticeView](../../../web/src/features/standalonePractice/StandalonePracticeView.tsx)，不把复盘内容带入专项。刷新按地址和当前工作区恢复；写入或旧回执重放后，[服务](../../../web/src/features/standalonePractice/service.ts) 仅读取并展示最新进度，不用旧写响应覆盖当前练习。
+- [专项 API](../../../src/offerpilot/standalone_practice/api.py) 使用应用的工作区鉴权。GET 不写入；显式开始、保存首答、选项提交分别推进。未保存首答不返回选项，未提交选择不返回反馈。
+- [题目快照](../../../src/offerpilot/standalone_practice/lesson.py) 锁定题目、来源和规则版本。固定反馈只解释被选方案；自由文本原样保存、不评分。旧题版本不可用时保留既有记录，不套新规则。
+- [练习 Repository](../../../src/offerpilot/standalone_practice/repository.py) 按当前练习及修订号锁定写入；操作与散列回执同时提交，旧操作重放不替换当前练习。没有投递、简历、模拟案例、专项 Plan 和模型依赖。
+- 回归：[阶段与重放](../../../tests/test_standalone_practice_api.py)、[并发与原文](../../../tests/test_standalone_practice_repository.py)、[历史备份恢复](../../../tests/test_standalone_practice_backup.py)。
 
 ## 4. 语音输入
 

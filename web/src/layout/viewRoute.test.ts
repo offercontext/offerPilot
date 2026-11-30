@@ -26,6 +26,12 @@ describe('workspace view deep links', () => {
     expect(readWorkspaceViewFromUrl('http://localhost/#%E0%A4%A')).toBe('dashboard');
   });
 
+  it('retains only the interview subroute on interview history entries', () => {
+    const url = 'http://localhost/?view=interview&standalone-practice=idempotency-retry&source=desktop';
+    expect(workspaceViewUrl('interview', url)).toContain('standalone-practice=idempotency-retry');
+    expect(workspaceViewUrl('settings', url)).toBe('/?view=settings&source=desktop');
+  });
+
   it('writes the canonical id without discarding unrelated query state', () => {
     expect(workspaceViewUrl('applications-list', 'http://localhost/app?source=desktop#section'))
       .toBe('/app?source=desktop&view=applications-list#section');

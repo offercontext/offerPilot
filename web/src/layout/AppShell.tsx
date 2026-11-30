@@ -57,7 +57,9 @@ import type { EvidenceTarget } from '@/components/ChatPanel/model';
 import CommandPalette from './CommandPalette';
 import { moduleTabsForView, type ViewMode } from './navigation';
 import {
+  pushStandalonePracticeRoute,
   pushWorkspaceView,
+  readStandalonePracticeRoute,
   readInitialWorkspaceView,
   subscribeToWorkspaceView,
 } from './viewRoute';
@@ -748,6 +750,7 @@ const KnowledgeSourcesView = lazy(() => import('@/components/KnowledgeSourcesVie
 const ExperienceMaterialsView = lazy(() => import('@/components/ExperienceMaterialsView'));
 const QuestionBankView = lazy(() => import('@/components/QuestionBankView'));
 const InterviewPracticeView = lazy(() => import('@/components/InterviewPracticeView'));
+const StandalonePracticeView = lazy(() => import('@/features/standalonePractice/StandalonePracticeView'));
 const OfferCenterView = lazy(() => import('@/components/OfferCenterView'));
 const DashboardView = lazy(() => import('@/features/dashboard/DashboardView'));
 const RemindersView = lazy(() => import('@/features/reminders/RemindersView'));
@@ -1075,6 +1078,7 @@ function AppShellContent() {
     }
   }, [coreTaskController]);
   const [view, setView] = useState<ViewMode>(readInitialWorkspaceView);
+  const [standalonePracticeOpen, setStandalonePracticeOpen] = useState(readStandalonePracticeRoute);
   const [desktopAISettingsRequest, setDesktopAISettingsRequest] = useState(0);
   useEffect(() => { if (view !== 'settings') setDesktopAISettingsRequest(0); }, [view]);
   const isPilotView = view === 'pilot';
@@ -1354,18 +1358,24 @@ function AppShellContent() {
   }, []);
 
   useEffect(() => subscribeToWorkspaceView((nextView) => {
+    setStandalonePracticeOpen(readStandalonePracticeRoute());
     if (nextView === currentViewRef.current) return;
     // Browser history changes bypass navigateToView; invalidate pending exact-task reads before React unmounts their source.
     exactTaskNavigationEpoch.current += 1;
+    if (currentViewRef.current === 'interview' && standalonePracticeOpen) {
+      setInterviewStudioContext(null);
+      setInterviewStudioHaruVisible(false);
+    }
     skipNextHistorySyncRef.current = true;
     closeCoreTaskSurface();
     setSelected(null);
     setEvidenceFocus(null);
     setView(nextView);
-  }), [closeCoreTaskSurface]);
+  }), [closeCoreTaskSurface, standalonePracticeOpen]);
 
   useEffect(() => {
     if (!isPilotView) lastNonPilotViewRef.current = view;
+    if (view !== 'interview') setStandalonePracticeOpen(false);
   }, [isPilotView, view]);
 
   useEffect(() => {
@@ -1603,7 +1613,7 @@ function AppShellContent() {
     if (nextView !== 'pilot') lastNonPilotViewRef.current = nextView;
     const activeBeforeNavigation = coreTaskController.getState().active;
     closeCoreTaskSurface();
-    if (activeBeforeNavigation?.ref.taskId === 'interview.free_practice') {
+    if (activeBeforeNavigation?.ref.taskId === 'interview.free_practice' || (standalonePracticeOpen && nextView !== 'interview')) {
       setInterviewStudioContext(null);
       setInterviewStudioHaruVisible(false);
     }
@@ -2019,6 +2029,20 @@ function AppShellContent() {
       surfaceGuard: taskSurfaceGuardRef.current,
     });
     return result;
+  };
+
+  const openStandalonePractice = ({ retainDebrief = false }: { retainDebrief?: boolean } = {}) => {
+    if (!retainDebrief) {
+      setInterviewStudioContext(null);
+      closeCoreTaskSurface();
+    }
+    setInterviewStudioHaruVisible(false);
+    setSelected(null);
+    setEvidenceFocus(null);
+    setVoiceCoachingGrowthOpen(false);
+    pushStandalonePracticeRoute(true);
+    setStandalonePracticeOpen(true);
+    setView('interview');
   };
 
   const openFreePractice = (mode: 'quick' | 'review' = 'quick'): CoreTaskLaunchResult => {
@@ -2575,7 +2599,12 @@ function AppShellContent() {
             />
           )}
           {view === 'questions' && <QuestionBankView practiceRequestToken={questionPracticeRequestToken} />}
-          {view === 'interview' && (voiceCoachingGrowthOpen ? (
+          {view === 'interview' && (standalonePracticeOpen ? (
+            <StandalonePracticeView onBack={() => {
+              pushStandalonePracticeRoute(false);
+              setStandalonePracticeOpen(false);
+            }} />
+          ) : voiceCoachingGrowthOpen ? (
             <VoiceCoachingGrowthView
               onBack={() => setVoiceCoachingGrowthOpen(false)}
               onPractice={() => {
@@ -2641,6 +2670,7 @@ function AppShellContent() {
               }}
               onOpenEventEditor={openInterviewEventEditor}
               onOpenFreePractice={openFreePractice}
+              onOpenStandalonePractice={() => openStandalonePractice()}
               onOpenReadinessPractice={(focus) => openReadinessPractice({ ...focus, ownerGeneration: 0 })}
               onOpenQuestionPractice={() => {
                 navigateToView('questions');
@@ -2902,6 +2932,8 @@ function AppShellContent() {
             const active = coreTaskController.getState().active;
             if (active?.ref.taskId === 'interview.free_practice') closeCoreTaskSurface();
           }}
+          suspended={view === 'interview' && standalonePracticeOpen}
+          onContinueStandalonePractice={() => openStandalonePractice({ retainDebrief: true })}
           onToggleHaru={() => setInterviewStudioHaruVisible((visible) => !visible)}
           onActivityChange={setPilotMascotActivity}
           onEvidenceVisibilityChange={setInterviewStudioEvidenceOpen}

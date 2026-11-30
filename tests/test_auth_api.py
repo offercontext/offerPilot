@@ -105,3 +105,17 @@ def test_application_strategy_routes_stay_behind_app_auth(tmp_path):
         # With authentication, the actual routes run and reject nonexistent evidence.
         assert client.get(path, headers=auth).json() == {"error_code": "application_strategy_evidence_unavailable"}
         assert client.post(path, headers=auth, json=data).status_code == 404
+
+
+def test_standalone_practice_keeps_the_app_auth_and_never_needs_a_case(tmp_path):
+    save_config(tmp_path, Config(auth_enabled=True, auth_token="synthetic-practice-token"))
+    path = "/api/standalone-practice/idempotency-retry"
+    auth = {"Authorization": "Bearer synthetic-practice-token"}
+    start = {"action": "start", "idempotency_key": "auth-start-practice"}
+    with TestClient(create_app(data_dir=tmp_path)) as client:
+        assert client.get(path).status_code == 401
+        assert client.post(path, json=start).status_code == 401
+        empty = client.get(path, headers=auth)
+        assert empty.status_code == 200 and empty.json()["attempt"] is None
+        created = client.post(path, headers=auth, json=start)
+        assert created.status_code == 200 and created.json()["attempt"]["phase"] == "prompt"

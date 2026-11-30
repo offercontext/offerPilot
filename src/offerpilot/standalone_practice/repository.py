@@ -1,0 +1,219 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
+from typing import cast
+
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from offerpilot.standalone_practice.lesson import (
+    LESSONS,
+    V1,
+    Attempt,
+    Lesson,
+    Outcome,
+    Phase,
+    choose,
+    project,
+    save_first_answer,
+)
+from offerpilot.standalone_practice.models import StandalonePracticeAttempt, StandalonePracticeReceipt
+
+_KEY = re.compile(r"[A-Za-z0-9_-]{16,128}")
+_MAX_ID = 2**63 - 1
+
+
+class PracticeConflict(ValueError):
+    """The command cannot advance the current attempt."""
+
+
+@dataclass(frozen=True)
+class Start:
+    pass
+
+
+@dataclass(frozen=True)
+class Retest:
+    attempt_id: int
+    revision: int
+
+
+@dataclass(frozen=True)
+class ReviewLesson:
+    attempt_id: int
+    revision: int
+
+
+@dataclass(frozen=True)
+class SaveAnswer:
+    attempt_id: int
+    revision: int
+    answer: str
+
+
+@dataclass(frozen=True)
+class Choose:
+    attempt_id: int
+    revision: int
+    choice_id: str
+
+
+Command = Start | Retest | ReviewLesson | SaveAnswer | Choose
+
+
+@dataclass(frozen=True)
+class WriteResult:
+    attempt: dict[str, object]
+    replayed: bool
+    is_current: bool
+
+
+_COMMAND_KIND = {
+    Start: "start.v1",
+    Retest: "retest.v1",
+    ReviewLesson: "review_lesson.v1",
+    SaveAnswer: "save_answer.v1",
+    Choose: "choose.v1",
+}
+
+
+class PracticeRepository:
+    def __init__(
+        self,
+        factory: sessionmaker[Session],
+        *,
+        default: Lesson = V1,
+        lessons: Mapping[tuple[str, int, str, str], Lesson] = LESSONS,
+    ) -> None:
+        self._factory = factory
+        self._default = default
+        self._lessons = lessons
+
+    def get(self, owner: str) -> dict[str, object] | None:
+        with self._factory() as session:
+            row = self._current(session, owner)
+            return self._view(row) if row is not None else None
+
+    def execute(self, owner: str, *, key: str, command: Command) -> WriteResult:
+        if not _KEY.fullmatch(key):
+            raise ValueError("Invalid practice request key")
+        if not isinstance(command, Start):
+            if type(command.attempt_id) is not int or not 0 < command.attempt_id <= _MAX_ID:
+                raise ValueError("Invalid practice attempt id")
+            if type(command.revision) is not int or not 0 <= command.revision <= 3:
+                raise ValueError("Invalid practice revision")
+        if isinstance(command, SaveAnswer):
+            if not command.answer.strip() or len(command.answer.encode("utf-8")) > 8_000:
+                raise ValueError("Invalid first answer")
+        if isinstance(command, Choose) and not 0 < len(command.choice_id) <= 64:
+            raise ValueError("Invalid practice choice")
+
+        topic = self._default.id
+        digest = hashlib.sha256(key.encode("ascii")).hexdigest()
+        encoded = json.dumps(
+            {"kind": _COMMAND_KIND[type(command)], "input": asdict(command)},
+            sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        )
+        fingerprint = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+        with self._factory() as session:
+            # Serialize the receipt lookup, revision check, and write across processes.
+            session.execute(text("BEGIN IMMEDIATE"))
+            current = self._current(session, owner)
+            receipt = session.get(StandalonePracticeReceipt, (owner, topic, digest))
+            if receipt is not None:
+                if receipt.fingerprint != fingerprint:
+                    raise PracticeConflict("Practice key was used with different input")
+                result = session.get(StandalonePracticeAttempt, receipt.attempt_id)
+                if result is None or result.owner != owner or result.topic != topic:
+                    raise PracticeConflict("Practice receipt cannot be resolved")
+                is_current = current is not None and current.id == result.id
+                return WriteResult(self._view(result), True, is_current)
+
+            if isinstance(command, Start):
+                if current is not None:
+                    raise PracticeConflict("Practice has already started")
+                result = self._new_attempt(session, owner)
+            else:
+                if (current is None or current.id != command.attempt_id
+                        or current.revision != command.revision):
+                    raise PracticeConflict("Practice attempt or revision changed")
+                if isinstance(command, Retest):
+                    if current.phase != "feedback":
+                        raise PracticeConflict("Finish the current attempt before retesting")
+                    result = self._new_attempt(session, owner)
+                else:
+                    self._advance(current, command)
+                    result = current
+
+            session.add(StandalonePracticeReceipt(
+                owner=owner, topic=topic, key_digest=digest,
+                attempt_id=result.id, fingerprint=fingerprint,
+            ))
+            view = self._view(result)
+            session.commit()
+            return WriteResult(view, False, True)
+
+    def _current(self, session: Session, owner: str) -> StandalonePracticeAttempt | None:
+        table = StandalonePracticeAttempt
+        return session.scalar(select(table).where(
+            table.owner == owner, table.topic == self._default.id,
+        ).order_by(table.id.desc()).limit(1))
+
+    def _new_attempt(self, session: Session, owner: str) -> StandalonePracticeAttempt:
+        if self._lessons.get(self._default.identity) != self._default:
+            raise PracticeConflict("Practice version unavailable")
+        topic, version, rubric, question_id = self._default.identity
+        row = StandalonePracticeAttempt(
+            owner=owner, topic=topic, lesson_version=version, rubric=rubric, question_id=question_id,
+            phase="prompt", reviewed_before_answer=False, revision=0,
+        )
+        session.add(row)
+        session.flush()
+        return row
+
+    @staticmethod
+    def _domain(row: StandalonePracticeAttempt) -> Attempt:
+        return Attempt(
+            (row.topic, row.lesson_version, row.rubric, row.question_id),
+            cast(Phase, row.phase), row.answer, row.choice_id, cast(Outcome | None, row.outcome),
+        )
+
+    def _advance(
+        self, row: StandalonePracticeAttempt, command: ReviewLesson | SaveAnswer | Choose,
+    ) -> None:
+        attempt = self._domain(row)
+        lesson = self._lessons.get(attempt.identity)
+        if lesson is None or lesson.identity != attempt.identity:
+            raise PracticeConflict("Practice version unavailable")
+        if isinstance(command, ReviewLesson):
+            if attempt.phase != "prompt" or row.reviewed_before_answer:
+                raise PracticeConflict("Only the first review before answering can be recorded")
+            row.reviewed_before_answer = True
+        else:
+            if isinstance(command, SaveAnswer):
+                if attempt.phase != "prompt":
+                    raise PracticeConflict("The original answer is already locked")
+                attempt = save_first_answer(attempt, command.answer)
+            else:
+                if attempt.phase != "choice":
+                    raise PracticeConflict("A choice is not available at this stage")
+                attempt = choose(lesson, attempt, command.choice_id)
+            row.phase = attempt.phase
+            row.answer = attempt.answer
+            row.choice_id = attempt.choice_id
+            row.outcome = attempt.outcome
+        row.revision += 1
+
+    def _view(self, row: StandalonePracticeAttempt) -> dict[str, object]:
+        attempt = self._domain(row)
+        return {
+            **project(self._lessons.get(attempt.identity), attempt),
+            "attempt_id": row.id,
+            "revision": row.revision,
+            "reviewed_before_answer": row.reviewed_before_answer,
+        }
