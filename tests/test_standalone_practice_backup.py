@@ -16,7 +16,7 @@ from offerpilot import backup_restore as restore
 from offerpilot.backup_archive import _schema, stage_archive, workspace_files
 from offerpilot.backup_export import export_archive
 from offerpilot.db import init_database
-from offerpilot.standalone_practice.repository import PracticeRepository, SaveAnswer, Start
+from offerpilot.standalone_practice.repository import Choose, PracticeRepository, SaveAnswer, Start, Transfer
 from tests.test_backup_install import cold
 from tests.test_memory_metadata_backup import pack
 
@@ -24,8 +24,8 @@ _PRE_PRACTICE_SCHEMA = "04ebc324a76dd834fe2481e8da67c522aac2f7ece78d3828dea09750
 _ANSWER = "  保留原句：先去核对业务回执。\r\n"
 
 
-@pytest.mark.parametrize("old", [False, True])
-def test_standalone_practice_backup_and_replay_after_cold_restore(tmp_path: Path, old: bool):
+@pytest.mark.parametrize(("old", "contrast"), [(False, False), (False, True), (True, False)])
+def test_standalone_practice_backup_and_replay_after_cold_restore(tmp_path: Path, old: bool, contrast: bool):
     source = tmp_path / "source"
     session = init_database(source / "data.db")
     with session.begin() as db:
@@ -35,6 +35,12 @@ def test_standalone_practice_backup_and_replay_after_cold_restore(tmp_path: Path
     attempt_id = int(str(first.attempt["attempt_id"]))
     save = SaveAnswer(attempt_id, 0, _ANSWER)
     saved = repo.execute("workspace", key="synthetic-backup-answer", command=save)
+    if contrast:
+        repo.execute("workspace", key="synthetic-backup-choose", command=Choose(attempt_id, 1, "uncertain"))
+        new = repo.execute("workspace", key="synthetic-backup-transfer", command=Transfer(attempt_id, 2))
+        contrast_id = int(str(new.attempt["attempt_id"]))
+        save = SaveAnswer(contrast_id, 0, _ANSWER)
+        saved = repo.execute("workspace", key="synthetic-backup-contrast-answer", command=save)
     session.kw["bind"].dispose()
 
     archive = tmp_path / "backup.zip"
@@ -76,13 +82,18 @@ def test_standalone_practice_backup_and_replay_after_cold_restore(tmp_path: Path
             "SELECT description FROM schema_migrations WHERE version='test-marker'",
         )) == "original"
         count = db.scalar(text("SELECT count(*) FROM standalone_practice_receipts"))
-        assert count == (0 if old else 2)
+        assert count == (0 if old else 5 if contrast else 2)
         assert not db.execute(text("PRAGMA foreign_key_check")).fetchall()
     if old:
         assert restored.get("workspace") is None
     else:
         assert restored.get("workspace") == saved.attempt
-        replayed = restored.execute("workspace", key="synthetic-backup-answer", command=save)
+        key = "synthetic-backup-contrast-answer" if contrast else "synthetic-backup-answer"
+        replayed = restored.execute("workspace", key=key, command=save)
+        if contrast:
+            assert replayed.attempt["identity"][-1] == "retry_timeout.v1"
+            old_attempt = restored.execute("workspace", key="synthetic-backup-start", command=Start())
+            assert not old_attempt.is_current and old_attempt.attempt["answer"] == _ANSWER
         assert replayed.replayed and replayed.attempt["answer"] == _ANSWER
         assert replayed.attempt["phase"] == "choice" and "outcome" not in replayed.attempt
     sessions.kw["bind"].dispose()

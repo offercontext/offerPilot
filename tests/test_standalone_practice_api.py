@@ -85,3 +85,46 @@ def test_practice_endpoint_rejects_foreign_origin_and_invalid_input_without_echo
         ).status_code == 422
         assert client.get(_PATH).json()["attempt"] is None
         assert client.post(_PATH, headers={"Origin": "http://testserver"}, json=_START).status_code == 200
+
+
+def test_switch_to_fixed_contrast_preserves_both_attempts(tmp_path: Path):
+    with TestClient(_app(tmp_path)) as client:
+        def post(action, key, attempt=None, **extra):
+            target = {} if attempt is None else {
+                "attempt_id": attempt["attempt_id"], "expected_revision": attempt["revision"],
+            }
+            return client.post(_PATH, json={
+                **target, **extra, "action": action, "idempotency_key": "contrast-test-" + key,
+            })
+
+        first = post("start", "start").json()["attempt"]
+        assert post("transfer", "too-early", first).status_code == 409
+        expiry = post("save_answer", "expiry-answer", first, answer="  核对业务结果\n").json()["attempt"]
+        expiry = post("choose", "expiry-choice", expiry,
+                      choice_id="reconcile_business_outcome").json()["attempt"]
+        assert expiry["transfer_available"] is True
+        assert post("transfer", "pin-forgery", expiry, question_id="invented").status_code == 422
+        contrast = post("transfer", "switch", expiry).json()["attempt"]
+        assert contrast["identity"][-1] == "retry_timeout.v1"
+        assert contrast["attempt_id"] != expiry["attempt_id"]
+        assert set(contrast).isdisjoint({"answer", "choices", "outcome", "transfer_available"})
+        assert post("transfer", "switch", expiry).json() == {
+            "attempt": contrast, "replayed": True, "is_current": True,
+        }
+        assert post("retest", "stale-retest", expiry).status_code == 409
+        saved = post("save_answer", "contrast-answer", contrast, answer="  查原键\n").json()["attempt"]
+        assert "reason" not in saved and "outcome" not in saved
+        assert post("choose", "old-choice", saved, choice_id="reconcile_business_outcome").status_code == 422
+    with TestClient(_app(tmp_path)) as client:
+        assert client.get(_PATH).json()["attempt"] == saved
+        done = post("choose", "contrast-choice", saved, choice_id="query_same_key").json()["attempt"]
+        assert done["outcome"] == "supported" and done["transfer_available"] is False
+        assert post("transfer", "again-switch", done).status_code == 409
+        repeated = post("retest", "same-question", done).json()["attempt"]
+        assert repeated["identity"] == contrast["identity"]
+        assert repeated["attempt_id"] not in (expiry["attempt_id"], contrast["attempt_id"])
+    with closing(sqlite3.connect(tmp_path / "data.db")) as db:
+        assert db.execute("SELECT question_id, answer FROM standalone_practice_attempts ORDER BY id").fetchall() == [
+            ("expired_receipt.v1", "  核对业务结果\n"), ("retry_timeout.v1", "  查原键\n"), ("retry_timeout.v1", None),
+        ]
+        assert db.execute("SELECT count(*) FROM standalone_practice_receipts").fetchone() == (7,)

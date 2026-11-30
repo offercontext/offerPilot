@@ -19,6 +19,7 @@ from offerpilot.standalone_practice.repository import (
     ReviewLesson,
     SaveAnswer,
     Start,
+    Transfer,
 )
 
 _OWNER = "workspace-a"
@@ -189,3 +190,29 @@ def test_missing_version_preserves_first_answer_and_never_uses_new_rubric(engine
     with pytest.raises(PracticeConflict, match="unavailable"):
         upgraded.execute(_OWNER, key=_key(3), command=Choose(attempt_id, 1, V1.supported))
     assert _counts(engine) == (1, 2)
+
+
+def test_competing_transfer_and_retest_only_create_one_attempt(engine: Engine) -> None:
+    repo = PracticeRepository(sessionmaker(engine))
+    started = repo.execute(_OWNER, key=_key(1), command=Start())
+    attempt_id = int(str(started.attempt["attempt_id"]))
+    repo.execute(_OWNER, key=_key(2), command=SaveAnswer(attempt_id, 0, _ANSWER))
+    repo.execute(_OWNER, key=_key(3), command=Choose(attempt_id, 1, "uncertain"))
+    with pytest.raises(PracticeConflict):
+        repo.execute("workspace-b", key=_key(4), command=Transfer(attempt_id, 2))
+
+    barrier = Barrier(2)
+
+    def compete(i: int) -> object:
+        command = Transfer(attempt_id, 2) if i == 4 else Retest(attempt_id, 2)
+        barrier.wait(timeout=5)
+        try:
+            return repo.execute(_OWNER, key=_key(i), command=command).attempt["attempt_id"]
+        except PracticeConflict:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        winners = [item for item in pool.map(compete, (4, 5)) if item is not None]
+    active = repo.get(_OWNER)
+    assert active is not None and winners == [active["attempt_id"]]
+    assert _counts(engine) == (2, 4)

@@ -36,6 +36,19 @@ const standalonePractice: Record<string, string> = {
   "你在提交首答前回看了示范。": "You reviewed the example before saving your first answer.",
   "用同一道题再练一次": "Try the same question again",
   "先核对 24 小时去重承诺，再想想过期后怎样核对原操作的业务结果。": "Check the 24-hour deduplication guarantee, then consider how to verify the original business outcome after it expires.",
+  "换一个场景再测": "Try a different scenario",
+  "客户端提交投递记录后等候响应超时，不知道服务端是否已保存。接口仍保存原幂等键的回执，并支持查询或以同一个键重放同一请求。你会先怎么做，依据是什么？": "The client times out after submitting a job application record and does not know whether it was saved. The API still holds the original idempotency receipt and supports looking it up or replaying the same request with the same key. What would you do first, and why?",
+  "投递请求超时，写入结果未知。在回执仍保留的前提下，怎样恢复这次请求？": "The submission times out and the save outcome is unknown. How should you recover while the receipt is still available?",
+  "换一个键，再提交同一笔投递。": "Use a new key to submit the same application again.",
+  "新键不会关联原操作，投递可能已经保存。": "A new key does not refer to the original operation, which may already have saved the application.",
+  "保留原请求身份，核对原键的回执。": "Keep the original request identity and check the original key's receipt.",
+  "查询原键回执，或按接口约定以原键重放原请求。": "Look up the receipt for the original key, or replay the original request with that key as the API allows.",
+  "回执仍有效，原键能关联原操作。超时本身不能说明写入失败。": "The receipt is still valid, so the original key identifies the original operation. A timeout alone does not show that the save failed.",
+  "如果原请求仍在处理，按接口约定等待或再查回执。": "If the original request is still processing, wait or check the receipt again as the API allows.",
+  "把超时当作保存失败，直接重新投递。": "Treat the timeout as a failed save and submit the application again.",
+  "客户端没收到响应，不代表服务端没保存。": "The server may have saved the application even if the client did not receive a response.",
+  "先用原操作的回执区分已处理、仍在处理和未知。": "Use the original receipt to distinguish processed, still processing, and unknown.",
+  "先想清楚响应超时说明了什么，以及有效回执能核对什么。": "Identify what the timeout tells you and what the valid receipt can verify.",
 };
 
 export default standalonePractice;

@@ -159,6 +159,30 @@ try {
     && report.httpActions.join(',') === 'start,review_lesson,save_answer,choose,retest,choose');
   await page.screenshot({ path: path.join(out, 'retest-prompt.png'), fullPage: true });
 
+  const finish = async (tab, answer, option) => {
+    await area(tab).getByRole('textbox').fill(answer);
+    await btn(tab, 'Save your answer and show choices').click();
+    await area(tab).getByRole('radio', { name: option }).check();
+    await btn(tab, 'Confirm your choice and see the explanation').click();
+    await area(tab).getByRole('heading', { name: 'The selected option follows this question’s rule' }).waitFor();
+  };
+  await finish(page, 'Check the business record.', /business facts/);
+  await btn(page, 'Try a different scenario').click();
+  await area(page).getByRole('textbox').waitFor();
+  const c = await current();
+  check('explicit scenario switch presents a different question without the prior answer or choices',
+    c.identity[3] === 'retry_timeout.v1' && c.attempt_id !== b.attempt_id && c.phase === 'prompt'
+    && await area(page).getByRole('radio').count() === 0
+    && await area(page).getByTestId('standalone-first-answer').count() === 0);
+  await page.reload();
+  await area(page).getByRole('textbox').waitFor();
+  check('refresh retains the new scenario', (await current()).attempt_id === c.attempt_id);
+  await finish(page, '  Check the original key.  ', /Look up the receipt for the original key/);
+  check('contrast uses its own rule, preserves the first answer, and does not offer a fake fresh scenario',
+    (await current()).answer === '  Check the original key.  ' && (await current()).outcome === 'supported'
+    && await btn(page, 'Try a different scenario').count() === 0);
+  await page.screenshot({ path: path.join(out, 'contrast-feedback.png'), fullPage: true });
+
   report.database = JSON.parse(execFileSync(python, ['-c', `
 import json, sqlite3, sys
 c = sqlite3.connect(sys.argv[1])
@@ -167,9 +191,9 @@ tables = ('applications', 'application_events', 'resumes', 'mock_interview_attem
           'standalone_practice_attempts', 'standalone_practice_receipts')
 print(json.dumps({table: c.execute('SELECT count(*) FROM ' + table).fetchone()[0] for table in tables}))
 `, path.join(data, 'data.db')], { encoding: 'utf8' }));
-  check('two attempts and exactly five committed receipts; no unrelated business data',
+  check('three attempts and exactly ten committed receipts; no unrelated business data',
     Object.entries(report.database).every(([key, value]) => value === (
-      key.endsWith('practice_attempts') ? 2 : key.endsWith('practice_receipts') ? 5 : 0)));
+      key.endsWith('practice_attempts') ? 3 : key.endsWith('practice_receipts') ? 10 : 0)));
   check('no model call for direct standalone practice', await readFile(audit).then(() => false, (err) => err.code === 'ENOENT'));
 
   await writeFile(path.join(data, 'enable-quick-mock-fixture'), '');
@@ -212,7 +236,7 @@ print(json.dumps({table: c.execute('SELECT count(*) FROM ' + table).fetchone()[0
   const exactFeedback = await feedback.textContent();
   for (const method of ['lesson button', 'browser Back']) {
     await btn(page, '继续专项学习').click();
-    await area(page).getByRole('textbox').waitFor();
+    await area(page).getByTestId('standalone-first-answer').waitFor();
     assert.equal(await studio.isVisible(), false);
     if (method === 'lesson button') await btn(page, '返回面试练习').click();
     else await page.goBack();

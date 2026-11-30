@@ -82,7 +82,32 @@ V1 = Lesson(
     ),
     supported='reconcile_business_outcome',
 )
-LESSONS = MappingProxyType({V1.identity: V1})
+# This is a contrasting case, not a new version of the expiry question.
+RETAINED = Lesson(
+    id=V1.id,
+    version=V1.version,
+    rubric=V1.rubric,
+    question_id="retry_timeout.v1",
+    source_ref=V1.source_ref,
+    prompt="客户端提交投递记录后等候响应超时，不知道服务端是否已保存。接口仍保存原幂等键的回执，并支持查询或以同一个键重放同一请求。你会先怎么做，依据是什么？",
+    choice_prompt="投递请求超时，写入结果未知。在回执仍保留的前提下，怎样恢复这次请求？",
+    choices=(
+        Choice("new_key_retry", "换一个键，再提交同一笔投递。",
+               "新键不会关联原操作，投递可能已经保存。",
+               "保留原请求身份，核对原键的回执。"),
+        Choice("query_same_key", "查询原键回执，或按接口约定以原键重放原请求。",
+               "回执仍有效，原键能关联原操作。超时本身不能说明写入失败。",
+               "如果原请求仍在处理，按接口约定等待或再查回执。"),
+        Choice("assume_failed", "把超时当作保存失败，直接重新投递。",
+               "客户端没收到响应，不代表服务端没保存。",
+               "先用原操作的回执区分已处理、仍在处理和未知。"),
+        Choice("uncertain", "我还不确定",
+               "你选择了不确定，尚不判断方案是否符合本题规则。",
+               "先想清楚响应超时说明了什么，以及有效回执能核对什么。"),
+    ),
+    supported="query_same_key",
+)
+LESSONS = MappingProxyType({lesson.identity: lesson for lesson in (V1, RETAINED)})
 
 
 def save_first_answer(attempt: Attempt, answer: str) -> Attempt:
