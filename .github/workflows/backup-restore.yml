@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   restore:
-    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/20261112-backup-complete-restore' || github.event.pull_request.head.ref == 'feat/20261116-memory-metadata-contract' || github.event.pull_request.head.ref == 'feat/20261013-realtime-voice-interview' || github.event.pull_request.head.ref == 'feat/20261128-application-strategy-followthrough' || github.event.pull_request.head.ref == 'feat/20261129-standalone-practice-loop')
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/20261112-backup-complete-restore' || github.event.pull_request.head.ref == 'feat/20261116-memory-metadata-contract' || github.event.pull_request.head.ref == 'feat/20261013-realtime-voice-interview' || github.event.pull_request.head.ref == 'feat/20261128-application-strategy-followthrough' || github.event.pull_request.head.ref == 'feat/20261129-standalone-practice-loop' || github.event.pull_request.head.ref == 'feat/20261130-standalone-contrast-scenario')
     strategy:
       fail-fast: false
       matrix:

@@ -31,14 +31,14 @@ export type Attempt = (AttemptBase & {
   | (ChoiceFields & { phase: 'choice' })
   | (ChoiceFields & {
     phase: 'feedback'; choice_id: string; outcome: Outcome; reason: string;
-    next_step: string; text_assessment: 'not_evaluated';
+    next_step: string; text_assessment: 'not_evaluated'; transfer_available?: boolean;
   })
 ));
 
 export type Snapshot = { lesson: LessonLink; attempt: Attempt | null };
 type Target = { attempt_id: number; expected_revision: number };
 export type Action = { action: 'start' } | (Target & (
-  { action: 'review_lesson' | 'retest' }
+  { action: 'review_lesson' | 'retest' | 'transfer' }
   | { action: 'save_answer'; answer: string }
   | { action: 'choose'; choice_id: string }
 ));

@@ -213,6 +213,9 @@ export default function StandalonePracticeView({ onBack }: { onBack: () => void 
           <div className={styles.actions}>
             <Button type="text" disabled={disabled} aria-expanded={showLesson} onClick={explain}>
               {showLesson ? t("收起示范") : t("回看示范")}</Button>
+            {attempt.transfer_available ? <Button type="primary" disabled={disabled} onClick={() => send({
+              action: 'transfer', attempt_id: attempt.attempt_id, expected_revision: attempt.revision,
+            })}>{t("换一个场景再测")}</Button> : null}
             <Button disabled={disabled} onClick={() => send({ action: 'retest', attempt_id: attempt.attempt_id,
               expected_revision: attempt.revision })}>{t("用同一道题再练一次")}</Button>
           </div>

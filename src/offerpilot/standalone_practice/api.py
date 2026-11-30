@@ -18,6 +18,7 @@ from offerpilot.standalone_practice.repository import (
     ReviewLesson,
     SaveAnswer,
     Start,
+    Transfer,
 )
 
 _PATH = "/api/standalone-practice/idempotency-retry"
@@ -47,6 +48,10 @@ class _Retest(_Current):
     action: Literal["retest"]
 
 
+class _Transfer(_Current):
+    action: Literal["transfer"]
+
+
 class _ReviewLesson(_Current):
     action: Literal["review_lesson"]
 
@@ -61,7 +66,7 @@ class _Choose(_Current):
     choice_id: StrictStr = Field(min_length=1, max_length=64)
 
 
-_Write = _Start | _Retest | _ReviewLesson | _SaveAnswer | _Choose
+_Write = _Start | _Retest | _Transfer | _ReviewLesson | _SaveAnswer | _Choose
 _PAYLOAD: TypeAdapter[_Write] = TypeAdapter(Annotated[_Write, Field(discriminator="action")])
 
 
@@ -123,6 +128,8 @@ def _to_command(payload: _Write) -> Command:
     target = (payload.attempt_id, payload.expected_revision)
     if isinstance(payload, _Retest):
         return Retest(*target)
+    if isinstance(payload, _Transfer):
+        return Transfer(*target)
     if isinstance(payload, _ReviewLesson):
         return ReviewLesson(*target)
     if isinstance(payload, _SaveAnswer):

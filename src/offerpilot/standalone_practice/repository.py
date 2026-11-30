@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from offerpilot.standalone_practice.lesson import (
     LESSONS,
+    RETAINED,
     V1,
     Attempt,
     Lesson,
@@ -43,6 +44,12 @@ class Retest:
 
 
 @dataclass(frozen=True)
+class Transfer:
+    attempt_id: int
+    revision: int
+
+
+@dataclass(frozen=True)
 class ReviewLesson:
     attempt_id: int
     revision: int
@@ -62,7 +69,7 @@ class Choose:
     choice_id: str
 
 
-Command = Start | Retest | ReviewLesson | SaveAnswer | Choose
+Command = Start | Retest | Transfer | ReviewLesson | SaveAnswer | Choose
 
 
 @dataclass(frozen=True)
@@ -75,6 +82,7 @@ class WriteResult:
 _COMMAND_KIND = {
     Start: "start.v1",
     Retest: "retest.v1",
+    Transfer: "transfer.v1",
     ReviewLesson: "review_lesson.v1",
     SaveAnswer: "save_answer.v1",
     Choose: "choose.v1",
@@ -96,7 +104,7 @@ class PracticeRepository:
     def get(self, owner: str) -> dict[str, object] | None:
         with self._factory() as session:
             row = self._current(session, owner)
-            return self._view(row) if row is not None else None
+            return self._view(session, row) if row is not None else None
 
     def execute(self, owner: str, *, key: str, command: Command) -> WriteResult:
         if not _KEY.fullmatch(key):
@@ -132,20 +140,28 @@ class PracticeRepository:
                 if result is None or result.owner != owner or result.topic != topic:
                     raise PracticeConflict("Practice receipt cannot be resolved")
                 is_current = current is not None and current.id == result.id
-                return WriteResult(self._view(result), True, is_current)
+                return WriteResult(self._view(session, result), True, is_current)
 
             if isinstance(command, Start):
                 if current is not None:
                     raise PracticeConflict("Practice has already started")
-                result = self._new_attempt(session, owner)
+                result = self._new_attempt(session, owner, self._default)
             else:
                 if (current is None or current.id != command.attempt_id
                         or current.revision != command.revision):
                     raise PracticeConflict("Practice attempt or revision changed")
-                if isinstance(command, Retest):
+                if isinstance(command, (Retest, Transfer)):
                     if current.phase != "feedback":
-                        raise PracticeConflict("Finish the current attempt before retesting")
-                    result = self._new_attempt(session, owner)
+                        raise PracticeConflict("Finish the current attempt before starting another")
+                    identity = self._domain(current).identity
+                    lesson = self._lessons.get(identity)
+                    if lesson is None:
+                        raise PracticeConflict("Practice version unavailable")
+                    if isinstance(command, Transfer):
+                        if not self._can_transfer(session, current):
+                            raise PracticeConflict("A new contrasting scenario is not available")
+                        lesson = RETAINED
+                    result = self._new_attempt(session, owner, lesson)
                 else:
                     self._advance(current, command)
                     result = current
@@ -154,7 +170,7 @@ class PracticeRepository:
                 owner=owner, topic=topic, key_digest=digest,
                 attempt_id=result.id, fingerprint=fingerprint,
             ))
-            view = self._view(result)
+            view = self._view(session, result)
             session.commit()
             return WriteResult(view, False, True)
 
@@ -164,10 +180,10 @@ class PracticeRepository:
             table.owner == owner, table.topic == self._default.id,
         ).order_by(table.id.desc()).limit(1))
 
-    def _new_attempt(self, session: Session, owner: str) -> StandalonePracticeAttempt:
-        if self._lessons.get(self._default.identity) != self._default:
+    def _new_attempt(self, session: Session, owner: str, lesson: Lesson) -> StandalonePracticeAttempt:
+        if lesson.id != self._default.id or self._lessons.get(lesson.identity) != lesson:
             raise PracticeConflict("Practice version unavailable")
-        topic, version, rubric, question_id = self._default.identity
+        topic, version, rubric, question_id = lesson.identity
         row = StandalonePracticeAttempt(
             owner=owner, topic=topic, lesson_version=version, rubric=rubric, question_id=question_id,
             phase="prompt", reviewed_before_answer=False, revision=0,
@@ -209,11 +225,26 @@ class PracticeRepository:
             row.outcome = attempt.outcome
         row.revision += 1
 
-    def _view(self, row: StandalonePracticeAttempt) -> dict[str, object]:
+    def _can_transfer(self, session: Session, row: StandalonePracticeAttempt) -> bool:
+        if (row.phase != "feedback" or self._domain(row).identity != V1.identity
+                or self._lessons.get(V1.identity) != V1
+                or self._lessons.get(RETAINED.identity) != RETAINED):
+            return False
+        table = StandalonePracticeAttempt
+        seen = select(table.id).where(
+            table.owner == row.owner, table.topic == row.topic,
+            table.question_id == RETAINED.question_id,
+        ).limit(1)
+        return session.scalar(seen) is None
+
+    def _view(self, session: Session, row: StandalonePracticeAttempt) -> dict[str, object]:
         attempt = self._domain(row)
-        return {
+        result = {
             **project(self._lessons.get(attempt.identity), attempt),
             "attempt_id": row.id,
             "revision": row.revision,
             "reviewed_before_answer": row.reviewed_before_answer,
         }
+        if attempt.phase == "feedback" and result["status"] == "available":
+            result["transfer_available"] = self._can_transfer(session, row)
+        return result
