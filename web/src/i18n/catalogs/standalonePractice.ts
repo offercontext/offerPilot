@@ -49,6 +49,9 @@ const standalonePractice: Record<string, string> = {
   "客户端没收到响应，不代表服务端没保存。": "The server may have saved the application even if the client did not receive a response.",
   "先用原操作的回执区分已处理、仍在处理和未知。": "Use the original receipt to distinguish processed, still processing, and unknown.",
   "先想清楚响应超时说明了什么，以及有效回执能核对什么。": "Identify what the timeout tells you and what the valid receipt can verify.",
+  "对照两次首答": "Compare your first answers",
+  "上一题：回执已过期": "Previous scenario: receipt expired",
+  "本题：回执仍保留": "Current scenario: receipt retained",
 };
 
 export default standalonePractice;

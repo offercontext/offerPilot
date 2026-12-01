@@ -31,3 +31,15 @@
 .title:focus {
   outline-offset: 4px;
 }
+
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+  margin-block-end: 16px;
+}
+.comparisonItem {
+  min-width: 0;
+  border-inline-start: 2px solid var(--op-border, currentColor);
+  padding-inline-start: 12px;
+}

@@ -35,7 +35,11 @@ export type Attempt = (AttemptBase & {
   })
 ));
 
-export type Snapshot = { lesson: LessonLink; attempt: Attempt | null };
+export type Snapshot = {
+  lesson: LessonLink;
+  attempt: Attempt | null;
+  comparison?: { previous: { answer: string; selected: string; outcome: Outcome } };
+};
 type Target = { attempt_id: number; expected_revision: number };
 export type Action = { action: 'start' } | (Target & (
   { action: 'review_lesson' | 'retest' | 'transfer' }

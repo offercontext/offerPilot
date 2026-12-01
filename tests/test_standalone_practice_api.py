@@ -108,6 +108,7 @@ def test_switch_to_fixed_contrast_preserves_both_attempts(tmp_path: Path):
         assert contrast["identity"][-1] == "retry_timeout.v1"
         assert contrast["attempt_id"] != expiry["attempt_id"]
         assert set(contrast).isdisjoint({"answer", "choices", "outcome", "transfer_available"})
+        assert "comparison" not in client.get(_PATH).json()
         assert post("transfer", "switch", expiry).json() == {
             "attempt": contrast, "replayed": True, "is_current": True,
         }
@@ -116,13 +117,22 @@ def test_switch_to_fixed_contrast_preserves_both_attempts(tmp_path: Path):
         assert "reason" not in saved and "outcome" not in saved
         assert post("choose", "old-choice", saved, choice_id="reconcile_business_outcome").status_code == 422
     with TestClient(_app(tmp_path)) as client:
-        assert client.get(_PATH).json()["attempt"] == saved
-        done = post("choose", "contrast-choice", saved, choice_id="query_same_key").json()["attempt"]
+        view = client.get(_PATH).json()
+        assert view["attempt"] == saved and "comparison" not in view
+        done_response = post("choose", "contrast-choice", saved, choice_id="query_same_key").json()
+        assert "comparison" not in done_response and "comparison" not in done_response["attempt"]
+        done = done_response["attempt"]
         assert done["outcome"] == "supported" and done["transfer_available"] is False
+        previous = client.get(_PATH).json()["comparison"]["previous"]
+        assert previous["answer"] == "  核对业务结果\n"
+        assert previous["outcome"] == "supported" and "业务事实" in previous["selected"]
         assert post("transfer", "again-switch", done).status_code == 409
         repeated = post("retest", "same-question", done).json()["attempt"]
         assert repeated["identity"] == contrast["identity"]
         assert repeated["attempt_id"] not in (expiry["attempt_id"], contrast["attempt_id"])
+        replay = post("choose", "contrast-choice", saved, choice_id="query_same_key").json()
+        assert replay == {"attempt": done, "replayed": True, "is_current": False}
+        assert "comparison" not in client.get(_PATH).json()
     with closing(sqlite3.connect(tmp_path / "data.db")) as db:
         assert db.execute("SELECT question_id, answer FROM standalone_practice_attempts ORDER BY id").fetchall() == [
             ("expired_receipt.v1", "  核对业务结果\n"), ("retry_timeout.v1", "  查原键\n"), ("retry_timeout.v1", None),
