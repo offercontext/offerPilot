@@ -17,6 +17,7 @@ from sqlalchemy import Table
 from zipfile import ZipFile
 
 from offerpilot.backup_paths import archive_parts, validate_archive_index
+from offerpilot.backup_schema import canonical_schema_row
 
 MAX_COMPRESSED = 256 * 1024 * 1024
 MAX_EXPANDED = 1024 * 1024 * 1024
@@ -134,8 +135,9 @@ def _open_readonly(path: Path, *, immutable: bool = True) -> sqlite3.Connection:
 
 
 def _schema(db: sqlite3.Connection) -> list[tuple[Any, ...]]:
-    return db.execute("SELECT type,name,tbl_name,sql FROM sqlite_master "
+    rows = db.execute("SELECT type,name,tbl_name,sql FROM sqlite_master "
                       "WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name").fetchall()
+    return [canonical_schema_row(row) for row in rows]
 
 
 def _additive_schema() -> tuple[tuple[str, dict[tuple[str, str, str, str], str]], ...]:
