@@ -91,6 +91,7 @@ class SpeechProcessor(FrameProcessor):
         self.command_lock = asyncio.Lock()
         self.cancel_speech = threading.Event()
         self.command_task: asyncio.Task | None = None
+        self.pending_sync: dict | None = None
         self.question_id = ""
         self.playback_receipts = deque(maxlen=8)  # Approximate browser receipts, memory only.
 
@@ -170,6 +171,13 @@ class SpeechProcessor(FrameProcessor):
                 turn = snapshot.get("turn")
                 if not turn or turn["turn_status"] != "awaiting_answer":
                     return
+                # A replay's snapshot can predate a next-question sync received while inspecting.
+                if (
+                    kind == "repeat"
+                    and self.pending_sync is not None
+                    and turn["turn_no"] < self.pending_sync["turn_no"]
+                ):
+                    return
                 if turn["turn_no"] != self.engine.turn_no:
                     async with self.engine.lock:
                         self.engine.begin(turn["turn_no"])
@@ -216,15 +224,32 @@ class SpeechProcessor(FrameProcessor):
             except Exception:  # noqa: BLE001 -- isolate native audio/model failure
                 await self.engine.manual("麦克风或识别异常，请切换手动输入。")
         elif isinstance(frame, InputTransportMessageFrame):
-            if self.command_task is None or self.command_task.done():
+            message = frame.message
+            if self.command_task is not None and not self.command_task.done():
+                # The browser only sends each automatic turn transition once. Retain one
+                # latest next-turn sync without queuing repeated playback or stale controls.
+                if isinstance(message, dict) and message.get("type") == "sync":
+                    turn_no = message.get("turn_no")
+                    if (
+                        type(turn_no) is int
+                        and turn_no > self.engine.turn_no
+                        and (self.pending_sync is None or turn_no >= self.pending_sync["turn_no"])
+                    ):
+                        self.pending_sync = message
+                return
 
-                async def command():
-                    try:
-                        await self.command(frame.message)
-                    except (httpx.HTTPError, ValueError, KeyError):
-                        await self.engine.manual("会话已变化，请暂停并恢复当前题目。")
+            async def commands(current):
+                try:
+                    while current is not None:
+                        await self.command(current)
+                        current, self.pending_sync = self.pending_sync, None
+                except (httpx.HTTPError, ValueError, KeyError):
+                    self.pending_sync = None
+                    await self.engine.manual("会话已变化，请暂停并恢复当前题目。")
+                finally:
+                    self.pending_sync = None
 
-                self.command_task = asyncio.create_task(command())
+            self.command_task = asyncio.create_task(commands(message))
         else:
             await self.push_frame(frame, direction)
 
