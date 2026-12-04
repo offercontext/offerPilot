@@ -1,0 +1,48 @@
+name: Standalone practice synthetic Chromium acceptance
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: standalone-practice-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  practice:
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/20261129-standalone-practice-loop' || github.event.pull_request.head.ref == 'feat/20261130-standalone-contrast-scenario' || github.event.pull_request.head.ref == 'feat/20261130-practice-answer-comparison')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.12.19'
+      - run: uv sync --frozen --group dev
+      - run: npm ci --prefix web --ignore-scripts
+      - run: uv run pytest -q tests/test_standalone_practice_lesson.py tests/test_standalone_practice_repository.py tests/test_standalone_practice_api.py tests/test_auth_api.py
+      - run: npm run build --prefix web
+      - name: Install Chromium and CJK fonts
+        working-directory: web
+        run: |
+          npx --no-install playwright-core install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - run: node web/tests/standalone-practice/run.mjs artifacts/standalone-practice-browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: standalone-practice-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/standalone-practice-browser
+          if-no-files-found: warn
+          retention-days: 14

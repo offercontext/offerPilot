@@ -3,12 +3,13 @@ import { t, useLocale, getLocale } from '@/i18n';
 import ProactiveInbox from '@/components/ProactiveInbox';
 import { useReminderCandidates } from '@/lib/useReminderCandidates';
 import JobMailInbox from '@/features/jobMail/JobMailInbox';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Input, Select } from 'antd';
 import dayjs from 'dayjs';
 import { listApplications } from '@/services/applications';
 import { listEvents } from '@/services/events';
+import { eventCollectionEvidence } from '@/lib/eventCollectionEvidence';
 import { listOffers } from '@/services/offers';
 import { getPracticeStats } from '@/services/questions';
 import {
@@ -22,9 +23,13 @@ import ActionDetailDrawer from '@/features/pipeline/ActionDetailDrawer';
 import type { ViewMode } from '@/layout/navigation';
 import styles from './reminders.module.css';
 
+import type { OpenMailInterviewPreparation } from '@/types/jobMail';
+
 interface Props {
+  onOpenInterviewPreparation?: OpenMailInterviewPreparation;
   onNavigate: (v: ViewMode) => void;
   onOpenDetailById: (id: number) => void;
+  onOpenReviewReminder?: (item: PipelineInsight, action: ActionCommand, isCurrent: () => boolean) => void;
 }
 
 const GROUPS: { key: PipelinePriority; label: string }[] = [
@@ -72,10 +77,15 @@ function findInsightAction(item: PipelineInsight, actionId: string): DetailActio
   );
 }
 
-export default function RemindersView({ onNavigate, onOpenDetailById }: Props) {
+export default function RemindersView({ onNavigate, onOpenDetailById, onOpenInterviewPreparation, onOpenReviewReminder }: Props) {
   useLocale();
   const [now, setNow] = useState(() => dayjs());
   const [selectedInsightId, setSelectedInsightId] = useState<string | null>(null);
+  const reviewIntent = useRef(0);
+  const selectInsight = (id: string | null) => {
+    reviewIntent.current += 1;
+    setSelectedInsightId(id);
+  };
   const [kind, setKind] = useState<PipelineInsightKind | 'all'>('all');
   const [keyword, setKeyword] = useState('');
 
@@ -85,7 +95,8 @@ export default function RemindersView({ onNavigate, onOpenDetailById }: Props) {
   }, []);
 
   const { data: rawApps = [] } = useQuery({ queryKey: ['applications'], queryFn: () => listApplications() });
-  const { data: rawEvents = [] } = useQuery({ queryKey: ['events'], queryFn: () => listEvents() });
+  const eventsQ = useQuery({ queryKey: ['events'], queryFn: () => listEvents() });
+  const { events } = eventCollectionEvidence(eventsQ);
   const { data: rawOffers = [] } = useQuery({ queryKey: ['offers'], queryFn: () => listOffers() });
   const reminderCandidatesQ = useReminderCandidates();
   const practiceStatsQ = useQuery({
@@ -96,7 +107,6 @@ export default function RemindersView({ onNavigate, onOpenDetailById }: Props) {
 
   // Backend serializes empty []T as JSON `null`; coalesce to [] for safe iteration.
   const apps = rawApps ?? [];
-  const events = rawEvents ?? [];
   const offers = rawOffers ?? [];
 
   const insights = useMemo(
@@ -129,7 +139,7 @@ export default function RemindersView({ onNavigate, onOpenDetailById }: Props) {
 
   useEffect(() => {
     if (selectedInsightId && !selectedInsight) {
-      setSelectedInsightId(null);
+      selectInsight(null);
     }
   }, [selectedInsight, selectedInsightId]);
 
@@ -137,7 +147,12 @@ export default function RemindersView({ onNavigate, onOpenDetailById }: Props) {
     const action = findInsightAction(item, actionId);
     const appId = action.appId ?? item.appId;
 
-    setSelectedInsightId(null);
+    if (action.target === 'interview_review') {
+      const intent = ++reviewIntent.current;
+      onOpenReviewReminder?.(item, action, () => intent === reviewIntent.current);
+      return;
+    }
+    selectInsight(null);
     if (action.target === 'board' && appId) {
       onOpenDetailById(appId);
       return;
@@ -150,7 +165,7 @@ export default function RemindersView({ onNavigate, onOpenDetailById }: Props) {
       <ActionDetailDrawer
         insight={selectedInsight}
         open={!!selectedInsight}
-        onClose={() => setSelectedInsightId(null)}
+        onClose={() => selectInsight(null)}
         onRunAction={runInsightAction}
       />
     );
@@ -158,7 +173,7 @@ export default function RemindersView({ onNavigate, onOpenDetailById }: Props) {
 
   return (
     <div className={styles.wrap}>
-      <JobMailInbox onNavigate={onNavigate} onOpenDetailById={onOpenDetailById} />
+      <JobMailInbox onOpenInterviewPreparation={onOpenInterviewPreparation} onNavigate={onNavigate} onOpenDetailById={onOpenDetailById} />
       <ProactiveInbox representedCandidateIds={filteredInsights.filter((item) => item.candidate).map((item) => item.id)} />
       {reminderCandidatesQ.isPending && <div role="status">{t("正在加载提醒")}</div>}
       {reminderCandidatesQ.isError && <div role="alert">
@@ -196,7 +211,7 @@ export default function RemindersView({ onNavigate, onOpenDetailById }: Props) {
                   type="button"
                   className={styles.item}
                   style={{ animationDelay: `${i * 40}ms` }}
-                  onClick={() => setSelectedInsightId(item.id)}
+                  onClick={() => selectInsight(item.id)}
                 >
                   <span className={`${styles.dot} ${styles[item.priority]}`} aria-hidden />
                   <span className={styles.body}>

@@ -1,0 +1,45 @@
+.view {
+  max-width: 820px;
+  padding: 24px;
+}
+.card {
+  padding: 24px;
+  margin-block: 16px;
+  border: 1px solid var(--op-border, currentColor);
+  border-radius: 12px;
+}
+.layout {
+  display: grid;
+  gap: 16px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.original {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.option {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-block: 9px;
+}
+.title:focus {
+  outline-offset: 4px;
+}
+
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+  margin-block-end: 16px;
+}
+.comparisonItem {
+  min-width: 0;
+  border-inline-start: 2px solid var(--op-border, currentColor);
+  padding-inline-start: 12px;
+}

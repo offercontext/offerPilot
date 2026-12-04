@@ -24,6 +24,8 @@ from offerpilot.knowledge import note_lifecycle as _knowledge_note_lifecycle  # 
 from offerpilot.external_agents import models as _external_agent_models  # noqa: F401
 from offerpilot.external_agents.migration import ensure_business_schema
 from offerpilot.training_evidence import models as _training_evidence_models  # noqa: F401
+from offerpilot.application_strategy import models as _application_strategy_models  # noqa: F401
+from offerpilot.standalone_practice import models as _standalone_practice_models  # noqa: F401
 
 SessionFactory = sessionmaker[Session]
 
@@ -118,6 +120,14 @@ def init_database(db_path: Path) -> SessionFactory:
     mock_interview_migration_needed = _prepare_event_bound_mock_interview_migration(engine)
     _reset_knowledge_legacy_tables(engine, db_path.parent)
     Base.metadata.create_all(engine)
+    _record_migration(
+        engine, "0043_standalone_practice",
+        "Add standalone lesson attempts and content-free replay receipts",
+    )
+    _record_migration(
+        engine, "0042_application_strategy_changes",
+        "Add isolated user-confirmed application strategy changes and replay receipts",
+    )
     _record_migration(
         engine, "0041_interview_voice_sessions",
         "Add scoped voice session ownership and answer acceptance provenance",
@@ -2757,10 +2767,8 @@ def _ensure_review_to_readiness_feedback_schema(
         )
 
         create_offer_compensation_pair = (
-            """
-                OR (parent.tool_name = 'create_offer'
-                    AND NEW.tool_name = 'undo:create_offer')
-            """
+            " OR\n"
+            "                (parent.tool_name = 'create_offer' AND NEW.tool_name = 'undo:create_offer')"
             if create_offer_migration_exists
             else ""
         )
@@ -2781,8 +2789,7 @@ def _ensure_review_to_readiness_feedback_schema(
                  AND NEW.tool_name = 'undo:create_application') OR
                 (parent.tool_name = 'create_application_event'
                  AND NEW.tool_name = 'undo:create_application_event') OR
-                (parent.tool_name = 'add_note' AND NEW.tool_name = 'undo:add_note')
-                {create_offer_compensation_pair}
+                (parent.tool_name = 'add_note' AND NEW.tool_name = 'undo:add_note'){create_offer_compensation_pair}
               )) OR
               (parent.adapter_kind = 'product_action' AND (
                 (parent.tool_name = 'confirm_interview_story'

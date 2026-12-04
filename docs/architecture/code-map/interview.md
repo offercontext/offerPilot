@@ -11,6 +11,7 @@
 | 面试列表、待面试、已完成、找不到某场面试 | `ApplicationEvent(event_type=interview)` 的聚合展示 | [InterviewV01View](../../../web/src/components/InterviewV01View.tsx)、[interviews service](../../../web/src/services/interviews.ts)、[InterviewIndexRepository.list](../../../src/offerpilot/repositories/interview_index.py) |
 | 面试准备、建议、资料不足 | 选定事件/JD/简历及可选资料后生成的准备 Proposal | 下文“准备建议” |
 | 快速模拟、文字问答、下一题、重复追问、结束复盘 | `InterviewPracticeCase` 或事件绑定的 `MockInterviewAttempt` / `MockInterviewTurn` | [模拟问答排查链](interview-mock.md) |
+| 独立专项学习、幂等与重试、续做首答 | 不隶属于投递、模拟案例或专项 Plan 的固定练习 | 下文“独立专项学习” |
 | 录音、转写、连续语音、确认转写 | 语音采集/转写状态先于回答提交，最后汇入 Studio 问答链 | 下文“语音输入” |
 | 真实面试复盘、原始记录 | `InterviewNote` | [ReviewFormDrawer](../../../web/src/components/ReviewFormDrawer.tsx)、[notes service](../../../web/src/services/notes.ts)、[NotesRepository](../../../src/offerpilot/repositories/notes.py) |
 | AI 复盘建议、待确认结果 | `InterviewReviewProposal`，与原始复盘记录分开 | 下文“复盘建议与下一轮准备” |
@@ -27,6 +28,7 @@
 | 层 | 位置与符号 | 本层需要确认的事实 |
 |---|---|---|
 | 页面入口 | [InterviewReadinessCenter](../../../web/src/features/interviewReadiness/InterviewReadinessCenter.tsx)、[InterviewPreparationProposalDrawer](../../../web/src/components/InterviewPreparationProposalDrawer.tsx) | 用户选择的事件、简历、JD 和可选资料，以及被禁用的真实原因 |
+| 查看已保存的投递材料 | [SavedSubmissionMaterials](../../../web/src/features/interviewReadiness/SavedSubmissionMaterials.tsx) → [listSubmissionSnapshots](../../../web/src/services/applicationOutcomes.ts) → `GET /api/applications/{app_id}/submission-snapshots` | 仅在有效真实面试中显式展开后按锁定投递读取，再显式选记录；展示冻结的简历和完整 JD，不代表用人方回执、不改变本次准备，不写入或调用模型 |
 | 前端请求 | [interviewPreparationProposals.ts](../../../web/src/services/interviewPreparationProposals.ts) | 请求体与 `idempotency_key`，是否重用原尝试 |
 | HTTP | [api.py](../../../src/offerpilot/api.py)：`create_interview_preparation_proposal`、`_interview_preparation_request_payload` | `POST /api/applications/{app_id}/interview-preparation-proposals`；参数解析、当前 JD 版本、前置校验发生在模型调用前 |
 | 业务与恢复 | [InterviewPreparationProposalsRepository](../../../src/offerpilot/repositories/interview_preparation_proposals.py)：`preflight`、`create_generated`、`_handle_existing`、`_call_and_store` | 读取/恢复原尝试、冻结来源、生成权与来源有效性；不要把 pending 或未知当作安全创建新任务的信号 |
@@ -45,6 +47,14 @@
 - 快速模拟：先创建冻结岗位/简历资料的 `InterviewPracticeCase`；后端 `start_quick_practice_attempt`。入口与 case 请求见 [InterviewPracticeHome](../../../web/src/components/InterviewPracticeHome.tsx)、[interviewPracticeCases service](../../../web/src/services/interviewPracticeCases.ts)、[case Repository](../../../src/offerpilot/repositories/interview_practice_cases.py)。
 
 出题、回答、结束反馈、未知结果恢复以及数据表的详细映射在[模拟问答排查链](interview-mock.md)。不要因为 UI 共用 Studio，就把两类请求的归属 ID 混用。
+
+### 独立专项学习
+
+- [InterviewPracticeHome](../../../web/src/components/InterviewPracticeHome.tsx) 的独立入口和快速模拟结束后的中性入口均打开 [StandalonePracticeView](../../../web/src/features/standalonePractice/StandalonePracticeView.tsx)，不把复盘内容带入专项。刷新按地址和当前工作区恢复；写入或旧回执重放后，[服务](../../../web/src/features/standalonePractice/service.ts) 仅读取并展示最新进度，不用旧写响应覆盖当前练习。
+- [专项 API](../../../src/offerpilot/standalone_practice/api.py) 使用应用的工作区鉴权。GET 不写入；显式开始、保存首答、选项提交分别推进。未保存首答不返回选项，未提交选择不返回反馈。原场景完成后可显式换到回执仍有效的不同情境；同题重练沿用当前尝试的原题。 完成换场景题后，GET 通过原换题回执核实前一题，才提供只读首答对照；POST 和旧回执重放不返回这对答案。
+- [题目快照](../../../src/offerpilot/standalone_practice/lesson.py) 锁定题目、来源和规则版本。固定反馈只解释被选方案；自由文本原样保存、不评分。旧题版本不可用时保留既有记录，不套新规则。
+- [练习 Repository](../../../src/offerpilot/standalone_practice/repository.py) 按当前练习及修订号锁定写入；操作与散列回执同时提交，旧操作重放不替换当前练习。换场景和同题重练共享当前尝试校验，服务端固定选题，不接收客户端指定的题目。没有投递、简历、模拟案例、专项 Plan 和模型依赖。
+- 回归：[阶段与重放](../../../tests/test_standalone_practice_api.py)、[并发与原文](../../../tests/test_standalone_practice_repository.py)、[历史备份恢复](../../../tests/test_standalone_practice_backup.py)。
 
 ## 4. 语音输入
 

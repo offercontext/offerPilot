@@ -17,6 +17,7 @@ from sqlalchemy import Table
 from zipfile import ZipFile
 
 from offerpilot.backup_paths import archive_parts, validate_archive_index
+from offerpilot.backup_schema import canonical_schema_row
 
 MAX_COMPRESSED = 256 * 1024 * 1024
 MAX_EXPANDED = 1024 * 1024 * 1024
@@ -134,15 +135,20 @@ def _open_readonly(path: Path, *, immutable: bool = True) -> sqlite3.Connection:
 
 
 def _schema(db: sqlite3.Connection) -> list[tuple[Any, ...]]:
-    return db.execute("SELECT type,name,tbl_name,sql FROM sqlite_master "
+    rows = db.execute("SELECT type,name,tbl_name,sql FROM sqlite_master "
                       "WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name").fetchall()
+    return [canonical_schema_row(row) for row in rows]
 
 
 def _additive_schema() -> tuple[tuple[str, dict[tuple[str, str, str, str], str]], ...]:
     from sqlalchemy.dialects.sqlite import dialect
     from sqlalchemy.schema import CreateIndex, CreateTable
+    from offerpilot.application_strategy.models import ApplicationStrategyChange, ApplicationStrategyReceipt
     from offerpilot.confirmed_memory.models import ConfirmedMemoryVersionMetadata
     from offerpilot.models import InterviewVoiceSession, MockInterviewAnswerAcceptance
+    from offerpilot.standalone_practice.models import (
+        StandalonePracticeAttempt, StandalonePracticeReceipt,
+    )
 
     sqlite = dialect()
 
@@ -160,6 +166,13 @@ def _additive_schema() -> tuple[tuple[str, dict[tuple[str, str, str, str], str]]
         ("memory_metadata_v1", entries(cast(Table, ConfirmedMemoryVersionMetadata.__table__))),
         ("interview_voice_v1", entries(
             cast(Table, InterviewVoiceSession.__table__), cast(Table, MockInterviewAnswerAcceptance.__table__),
+        )),
+        ("application_strategy_v1", entries(
+            cast(Table, ApplicationStrategyChange.__table__), cast(Table, ApplicationStrategyReceipt.__table__),
+        )),
+        ("standalone_practice_v1", entries(
+            cast(Table, StandalonePracticeAttempt.__table__),
+            cast(Table, StandalonePracticeReceipt.__table__),
         )),
     )
 
@@ -216,12 +229,14 @@ def validate_database(root: Path, reference_db: Path, *, allow_predecessor: bool
         if actual_schema != expected_schema:
             actual, expected = set(actual_schema), set(expected_schema)
             absent = expected - actual
-            memory, voice = (set(ddl) for _, ddl in _additive_schema())
-            # Supported history: previous master did not have any voice schema;
-            # the older master also lacked the confirmed memory metadata table.
-            if not (allow_predecessor and actual <= expected and (
-                absent == voice or absent == memory | voice
-            )):
+            # Only a complete suffix of historical additive features may be absent.
+            # Never accept half a migration, a missing older feature, or altered DDL.
+            supported: list[set[tuple[str, str, str, str]]] = []
+            suffix: set[tuple[str, str, str, str]] = set()
+            for _, ddl in reversed(_additive_schema()):
+                suffix = suffix.union(ddl)
+                supported.append(suffix)
+            if not (allow_predecessor and actual <= expected and absent in supported):
                 raise ValueError("archive_schema_mismatch")
         if db.execute("PRAGMA quick_check").fetchall() != [("ok",)] or db.execute(
             "PRAGMA foreign_key_check"

@@ -94,6 +94,7 @@ export function readInitialWorkspaceView(): ViewMode {
 export function workspaceViewUrl(view: ViewMode, input: string | URL): string {
   const url = input instanceof URL ? new URL(input) : new URL(input, 'http://localhost');
   url.searchParams.set('view', view);
+  if (view !== 'interview') url.searchParams.delete('standalone-practice');
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -113,4 +114,23 @@ export function subscribeToWorkspaceView(onChange: (view: ViewMode) => void): ()
     window.removeEventListener('popstate', sync);
     window.removeEventListener('hashchange', sync);
   };
+}
+
+
+const PRACTICE_QUERY = 'standalone-practice';
+const PRACTICE_TOPIC = 'idempotency-retry';
+
+export function readStandalonePracticeRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  const url = new URL(window.location.href);
+  return readWorkspaceViewFromUrl(url) === 'interview'
+    && url.searchParams.get(PRACTICE_QUERY) === PRACTICE_TOPIC;
+}
+
+export function pushStandalonePracticeRoute(open: boolean): void {
+  const url = new URL(window.location.href);
+  url.searchParams.set('view', 'interview');
+  if (open) url.searchParams.set(PRACTICE_QUERY, PRACTICE_TOPIC);
+  else url.searchParams.delete(PRACTICE_QUERY);
+  if (url.href !== window.location.href) window.history.pushState({ view: 'interview' }, '', url);
 }

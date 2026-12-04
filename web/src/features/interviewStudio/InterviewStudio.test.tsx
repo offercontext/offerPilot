@@ -174,13 +174,16 @@ describe('InterviewStudio continuous voice integration', () => {
     serviceSpies.saveVoiceReview.mockClear();
   });
 
-  it.each(['off', 'blocked', 'audible'])('keeps questions visible and advances exactly once with %s playback', async (playbackMode) => {
+  it.each(['off', 'blocked', 'audible', 'leave while audible'])('keeps questions visible and advances exactly once with %s playback', async (playbackMode) => {
     const readQuestions = playbackMode !== 'off';
+    const audible = playbackMode === 'audible' || playbackMode === 'leave while audible';
     const revision = 'interview-realtime-v1';
-    const capability = vi.mocked(voiceCapabilities).mockResolvedValueOnce({
+    const availableVoice = {
       available: true, reason: '', consent_revision: revision, audio_processing: 'offerpilot_host',
       third_party_speech: false, stores_audio: false,
-    });
+    } as const;
+    const capability = vi.mocked(voiceCapabilities).mockResolvedValueOnce(availableVoice);
+    if (playbackMode === 'leave while audible') capability.mockResolvedValueOnce(availableVoice);
     const grant = { session_id: 'session', attempt_id: 41, epoch: 3, token: 't'.repeat(64), consent_revision: revision };
     vi.mocked(createVoiceSession).mockResolvedValueOnce(grant);
     vi.mocked(voiceOffer).mockResolvedValueOnce({ type: 'answer', sdp: 'synthetic' });
@@ -195,11 +198,14 @@ describe('InterviewStudio continuous voice integration', () => {
     const originalMedia = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: capture } });
     const play = playbackMode === 'blocked' ? vi.fn().mockRejectedValue(new Error('autoplay denied')) : vi.fn().mockResolvedValue(undefined);
-    const makeAudio = vi.fn<(node: { muted: boolean }) => void>();
+    const pauseAudio = vi.fn();
+    const closePeer = vi.fn();
+    const makeAudio = vi.fn<(node: { muted: boolean; srcObject: object | null }) => void>();
     vi.stubGlobal('Audio', class {
       play = play;
-      pause = vi.fn();
+      pause = pauseAudio;
       muted = false;
+      srcObject: object | null = null;
       currentTime = 0;
       constructor() { makeAudio(this); }
     });
@@ -212,7 +218,7 @@ describe('InterviewStudio continuous voice integration', () => {
       async createOffer() { return {}; }
       async setLocalDescription() { /* fake transport */ }
       async setRemoteDescription() { this.ontrack?.({ streams: [{}] }); channel.onopen?.(); }
-      close = vi.fn();
+      close = closePeer;
     });
     const receive = (data: object) => channel.onmessage?.({ data: JSON.stringify(data) });
     try {
@@ -247,7 +253,7 @@ describe('InterviewStudio continuous voice integration', () => {
       });
       expect(play).toHaveBeenCalledTimes(Number(readQuestions));
       expect(host!.textContent!.split('题目无法朗读，请阅读文字。').length - 1).toBe(Number(playbackMode === 'blocked'));
-      if (playbackMode === 'audible') {
+      if (audible) {
         const audio = makeAudio.mock.calls[0][0];
         expect(audio.muted).toBe(false);
         await act(async () => { receive({ type: 'interrupted', playback_id: 2 }); });
@@ -269,7 +275,7 @@ describe('InterviewStudio continuous voice integration', () => {
       expect(serviceSpies.nextQuestion).toHaveBeenCalledOnce();
       expect(conversation?.textContent).toContain('你如何验证修复？');
       expect(stop).not.toHaveBeenCalled();
-      if (playbackMode === 'audible') {
+      if (audible) {
         await act(async () => {
           receive({ type: 'playback', turn_no: 1, playback_id: 4, question_id: 'stale-first' });
           receive({ type: 'playback_issue', reason: 'failed', turn_no: 1 });
@@ -278,6 +284,39 @@ describe('InterviewStudio continuous voice integration', () => {
         expect(host!.textContent).not.toContain('题目无法朗读');
         await act(async () => { receive({ type: 'playback', turn_no: 2, playback_id: 3, question_id: 'second' }); });
         expect(play).toHaveBeenCalledTimes(2);
+      }
+
+      if (playbackMode === 'leave while audible') {
+        const lateMessage = channel.onmessage!;
+        const audio = makeAudio.mock.calls[0][0];
+        expect(audio.muted).toBe(false);
+        expect(audio.srcObject).not.toBeNull();
+        pauseAudio.mockClear();
+        await act(async () => { host!.querySelector<HTMLButtonElement>('[role="tab"][aria-controls="interview-evidence-panel"]')!.click(); });
+        expect(host!.querySelector('[aria-label="本轮依据"]')).not.toBeNull();
+        expect(stop).toHaveBeenCalled();
+        expect(pauseAudio).toHaveBeenCalled();
+        expect(audio.srcObject).toBeNull();
+        expect(channel.close).toHaveBeenCalled();
+        expect(closePeer).toHaveBeenCalled();
+        expect(voiceSessionAction).toHaveBeenCalledWith(grant, 'close');
+
+        await act(async () => {
+          lateMessage({ data: JSON.stringify({ type: 'candidate', turn_no: 2, text: '退出后到达的转写' }) });
+          lateMessage({ data: JSON.stringify({ type: 'playback', turn_no: 2, playback_id: 4, question_id: 'second' }) });
+          button('返回回答').click();
+        });
+        expect(serviceSpies.answer).toHaveBeenCalledOnce();
+        expect(serviceSpies.nextQuestion).toHaveBeenCalledOnce();
+        expect(play).toHaveBeenCalledTimes(2);
+        expect(capture).toHaveBeenCalledOnce();
+        expect(host!.textContent).toContain('你如何验证修复？');
+        expect(host!.textContent).not.toContain('退出后到达的转写');
+        expect(button('开启实时对话').disabled).toBe(true);
+        await act(async () => { check('授权本次连接自动记录回答').click(); });
+        expect(button('开启实时对话').disabled).toBe(false);
+        expect(capture).toHaveBeenCalledOnce();
+        return;
       }
 
       await act(async () => {
@@ -437,6 +476,7 @@ describe('InterviewStudio continuous voice integration', () => {
         <InterviewStudio
           context={{ kind: 'application_event', applicationId: 7, eventId: 8, resumeId: 9, jdVersionId: 10, jdText: '需要排障与回滚能力。' }}
           onClose={vi.fn()}
+          onContinueStandalonePractice={vi.fn()}
         />,
       );
       await Promise.resolve();
@@ -448,6 +488,55 @@ describe('InterviewStudio continuous voice integration', () => {
 
     expect(host!.querySelector('[data-interview-studio-status]')?.textContent).toContain('复盘已完成，暂无可验证建议');
     expect(host!.querySelector('[data-interview-feedback-result]')?.textContent).toContain('本轮没有生成可验证的复盘建议');
+    expect(host!.textContent).not.toContain('继续专项学习');
+  });
+
+  it.each(['normal', 'safe_empty'])('offers a neutral standalone link for quick %s feedback', async (status) => {
+    const continueLearning = vi.fn();
+    const close = vi.fn();
+    serviceSpies.finish.mockResolvedValueOnce({
+      proposal_id: 101,
+      proposal_status: status,
+      proposal_hash: 'test-feedback',
+      proposal: {
+        schema_version: 'mock-interview-feedback-v1',
+        proposal_status: status,
+        strengths: [], practice_points: [], follow_up_questions: [], next_practice_steps: [],
+      },
+    });
+    const context = { kind: 'quick_practice', caseId: 19, resumeId: 9, jdText: 'Synthetic', positionName: 'Synthetic' } as const;
+    const renderStudio = (suspended = false) => root!.render(<InterviewStudio
+      context={context}
+      onClose={close}
+      onContinueStandalonePractice={continueLearning}
+      suspended={suspended}
+    />);
+    const background = document.createElement('button');
+    await act(async () => {
+      root = createRoot(host = document.createElement('div'));
+      document.body.appendChild(host);
+      renderStudio();
+    });
+    expect(host!.textContent).not.toContain('继续专项学习');
+    await act(async () => button('结束并生成复盘').click());
+    await act(async () => button('继续专项学习').click());
+    expect(continueLearning).toHaveBeenCalledOnce();
+    const studio = host!.querySelector<HTMLElement>('[data-interview-studio]')!;
+    const feedback = studio.querySelector<HTMLElement>('[data-interview-feedback-result]')!;
+    host!.prepend(background);
+    await act(async () => renderStudio(true));
+    expect(studio.style.display).toBe('none');
+    background.focus();
+    expect(document.activeElement).toBe(background);
+    await act(async () => renderStudio());
+    expect(studio.style.display).toBe('');
+    expect(host!.querySelector('[data-interview-feedback-result]')).toBe(feedback);
+    expect(document.activeElement).toBe(feedback);
+    expect(background.inert).toBe(true);
+    expect(close).not.toHaveBeenCalled();
+    expect(serviceSpies.start).toHaveBeenCalledOnce();
+    expect(serviceSpies.finish).toHaveBeenCalledOnce();
+    expect(serviceSpies.answer).not.toHaveBeenCalled();
   });
 
   it('surfaces terminal feedback failures above the scroller and focuses recovery', async () => {

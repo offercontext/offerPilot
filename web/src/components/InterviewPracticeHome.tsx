@@ -11,6 +11,7 @@ export type InterviewPracticeMode = 'quick' | 'review';
 export type InterviewPracticeHomeFocus = Omit<AdaptivePracticeFocus, 'ownerGeneration'>;
 export interface InterviewPracticeHomeProps {
   target?: { applicationId: number; eventId: number; label: string };
+  onOpenStandalonePractice?: () => void;
   onOpenPractice?: (mode: InterviewPracticeMode) => void;
   onOpenFocus?: (focus: InterviewPracticeHomeFocus) => void;
   onOpenQuestions?: () => void;
@@ -20,7 +21,7 @@ export interface InterviewPracticeHomeProps {
 }
 
 /** Read-only entry projection. Writing, models and voice remain with their existing task owners. */
-export default function InterviewPracticeHome({ target, onOpenPractice, onOpenFocus, onOpenQuestions, dueCount, dueLoading, dueError }: InterviewPracticeHomeProps) {
+export default function InterviewPracticeHome({ target, onOpenStandalonePractice, onOpenPractice, onOpenFocus, onOpenQuestions, dueCount, dueLoading, dueError }: InterviewPracticeHomeProps) {
   useLocale();
   const [plans, setPlans] = useState<AdaptivePracticePlan[]>([]);
   const [plansState, setPlansState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -58,6 +59,11 @@ export default function InterviewPracticeHome({ target, onOpenPractice, onOpenFo
     <h3 id="free-practice-title">{t("现在练习")}</h3>
     <p>{t("快速模拟、已确认复盘重点和题库复习各自保留记录；选择入口不会自动调用模型。")}</p>
     <div className={styles.grid}>
+      {onOpenStandalonePractice ? <article>
+        <h4>{t("专项学习：幂等与重试")}</h4>
+        <p>{t("无需岗位或简历。读一个例子，独立练习并保留进度。")}</p>
+        <Button type="primary" onClick={onOpenStandalonePractice}>{t("打开专项学习")}</Button>
+      </article> : null}
       <article><h4>{t("继续练习")}</h4>
         {plansState === 'loading' ? <p role="status">{t("正在读取练习记录…")}</p> : plansState === 'error' ? <p role="alert">{t("练习记录暂时无法读取。")}</p> : continuing ? <>
           <p>{continuing.title}</p><Button disabled={continueFocus ? !onOpenFocus : !onOpenPractice} onClick={() => continueFocus ? onOpenFocus?.(continueFocus) : onOpenPractice?.('review')}>{t("继续上次练习")}</Button>

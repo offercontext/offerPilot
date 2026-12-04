@@ -15,6 +15,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Layout, Spin, Tabs, message } from 'antd';
 import { listApplications } from '@/services/applications';
 import { listEvents } from '@/services/events';
+import { eventCollectionEvidence, type EventCollectionState } from '@/lib/eventCollectionEvidence';
+import { listNotesByApp } from '@/services/notes';
+import { exactReviewReminder, resolveExactReviewNote } from '@/lib/interviewReviewReminder';
 import { listOffers } from '@/services/offers';
 import { ONBOARDING_QUERY_KEY } from '@/services/onboarding';
 import { listResumes } from '@/services/resumes';
@@ -54,7 +57,9 @@ import type { EvidenceTarget } from '@/components/ChatPanel/model';
 import CommandPalette from './CommandPalette';
 import { moduleTabsForView, type ViewMode } from './navigation';
 import {
+  pushStandalonePracticeRoute,
   pushWorkspaceView,
+  readStandalonePracticeRoute,
   readInitialWorkspaceView,
   subscribeToWorkspaceView,
 } from './viewRoute';
@@ -62,6 +67,7 @@ import {
   derivePipelineInsights,
   toLegacyActionItems,
   type PipelineInsight,
+  type ActionCommand,
 } from '@/lib/pipelineInsights';
 import { getPracticeStats } from '@/services/questions';
 import { useReminderCandidates, REMINDER_CANDIDATES_QUERY_KEY } from '@/lib/useReminderCandidates';
@@ -744,6 +750,7 @@ const KnowledgeSourcesView = lazy(() => import('@/components/KnowledgeSourcesVie
 const ExperienceMaterialsView = lazy(() => import('@/components/ExperienceMaterialsView'));
 const QuestionBankView = lazy(() => import('@/components/QuestionBankView'));
 const InterviewPracticeView = lazy(() => import('@/components/InterviewPracticeView'));
+const StandalonePracticeView = lazy(() => import('@/features/standalonePractice/StandalonePracticeView'));
 const OfferCenterView = lazy(() => import('@/components/OfferCenterView'));
 const DashboardView = lazy(() => import('@/features/dashboard/DashboardView'));
 const RemindersView = lazy(() => import('@/features/reminders/RemindersView'));
@@ -769,7 +776,7 @@ type UniqueInterviewEventResult =
   | { readonly ok: true; readonly event: ScheduleEvent }
   | { readonly ok: false };
 
-export type InterviewEventSourceState = 'loading' | 'error' | 'ready' | 'absent' | 'unknown';
+export type InterviewEventSourceState = EventCollectionState | 'absent';
 
 export interface ExactInterviewTaskInput {
   readonly taskId: 'application.interview_prepare' | 'application.interview_review';
@@ -1071,6 +1078,7 @@ function AppShellContent() {
     }
   }, [coreTaskController]);
   const [view, setView] = useState<ViewMode>(readInitialWorkspaceView);
+  const [standalonePracticeOpen, setStandalonePracticeOpen] = useState(readStandalonePracticeRoute);
   const [desktopAISettingsRequest, setDesktopAISettingsRequest] = useState(0);
   useEffect(() => { if (view !== 'settings') setDesktopAISettingsRequest(0); }, [view]);
   const isPilotView = view === 'pilot';
@@ -1106,6 +1114,8 @@ function AppShellContent() {
   const [pilotInterviewReviewApplicationId, setPilotInterviewReviewApplicationId] = useState<number | null>(null);
   const [pilotInterviewPreparationApplicationId, setPilotInterviewPreparationApplicationId] = useState<number | null>(null);
   const [pilotInterviewPreparationEventId, setPilotInterviewPreparationEventId] = useState<number | null>(null);
+  const [mailInterviewSeed, setMailInterviewSeed] = useState<{ generation: number; app: Application; event: ScheduleEvent; appsRevision: number; eventsRevision: number } | null>(null);
+  const exactTaskNavigationEpoch = useRef(0);
   const [interviewPreparationSelection, setInterviewPreparationSelection] = useState<InterviewPreparationSelection | null>(null);
   const [interviewStudioContext, setInterviewStudioContext] = useState<(RealInterviewStudioContext | QuickPracticeStudioContext) | null>(null);
   const [interviewStudioHaruVisible, setInterviewStudioHaruVisible] = useState(false);
@@ -1183,15 +1193,24 @@ function AppShellContent() {
   // and request an explicit save-and-exit confirmation.
   useDesktopUpdateSafety(() => readDesktopUpdateSafety(() => desktopUpdateInputRef.current()));
 
+  const qc = useQueryClient();
   const { data: mailPendingCount = 0 } = useQuery({ queryKey: JOB_MAIL_COUNT_KEY, queryFn: getJobMailPendingCount, retry: false, refetchInterval: 30_000 });
-  const { data: applications = [], isLoading, isError: appsError } = useQuery({
+  const { data: applications = [], isLoading, isError: appsError, dataUpdatedAt: appsUpdatedAt } = useQuery({
     queryKey: ['applications'],
     queryFn: () => listApplications(),
   });
-  const { data: eventsData, isLoading: eventsLoading, isError: eventsError } = useQuery({
+  const { data: eventsData, isLoading: eventsLoading, isError: eventsError, dataUpdatedAt: eventsUpdatedAt } = useQuery({
     queryKey: ['events'],
     queryFn: () => listEvents(),
   });
+  const appsRevision = qc.getQueryState?.(['applications'])?.dataUpdateCount ?? appsUpdatedAt;
+  const eventsRevision = qc.getQueryState?.(['events'])?.dataUpdateCount ?? eventsUpdatedAt;
+  const mailSourceRevisions = useRef({ appsRevision, eventsRevision });
+  mailSourceRevisions.current = { appsRevision, eventsRevision };
+  // A fresh click bridges an older shell cache, but cannot override a later
+  // authoritative refresh (including deletion/cancellation) indefinitely.
+  const currentMailSeed = mailInterviewSeed && mailInterviewSeed.appsRevision === appsRevision
+    && mailInterviewSeed.eventsRevision === eventsRevision ? mailInterviewSeed : null;
   const { data: offersData, isLoading: offersLoading, isError: offersError } = useQuery({
     queryKey: ['offers'],
     queryFn: () => listOffers(),
@@ -1234,13 +1253,10 @@ function AppShellContent() {
   // explicit null-coalesce is needed to keep downstream iterators safe.
   const apps = Array.isArray(applications) ? applications : [];
   const evs = Array.isArray(eventsData) ? eventsData : [];
-  const eventSourceState: InterviewEventSourceState = eventsLoading
-    ? 'loading'
-    : eventsError
-      ? 'error'
-      : Array.isArray(eventsData)
-        ? 'ready'
-        : 'unknown';
+  const eventEvidence = eventCollectionEvidence({
+    data: eventsData, isLoading: eventsLoading, isError: eventsError,
+  });
+  const { state: eventSourceState, events: completeEvents } = eventEvidence;
   const ofrs = Array.isArray(offersData) ? offersData : [];
   const resumes = Array.isArray(resumesData) ? resumesData : [];
   const [suggestionSessionStates, setSuggestionSessionStates] = useState<Record<string, SuggestionSessionState>>({});
@@ -1299,7 +1315,6 @@ function AppShellContent() {
   };
 
 
-  const qc = useQueryClient();
   const refreshWorkspaceData = () => {
     void qc.invalidateQueries({ queryKey: ['applications'] });
     void qc.invalidateQueries({ queryKey: ['events'] });
@@ -1343,16 +1358,24 @@ function AppShellContent() {
   }, []);
 
   useEffect(() => subscribeToWorkspaceView((nextView) => {
+    setStandalonePracticeOpen(readStandalonePracticeRoute());
     if (nextView === currentViewRef.current) return;
+    // Browser history changes bypass navigateToView; invalidate pending exact-task reads before React unmounts their source.
+    exactTaskNavigationEpoch.current += 1;
+    if (currentViewRef.current === 'interview' && standalonePracticeOpen) {
+      setInterviewStudioContext(null);
+      setInterviewStudioHaruVisible(false);
+    }
     skipNextHistorySyncRef.current = true;
     closeCoreTaskSurface();
     setSelected(null);
     setEvidenceFocus(null);
     setView(nextView);
-  }), [closeCoreTaskSurface]);
+  }), [closeCoreTaskSurface, standalonePracticeOpen]);
 
   useEffect(() => {
     if (!isPilotView) lastNonPilotViewRef.current = view;
+    if (view !== 'interview') setStandalonePracticeOpen(false);
   }, [isPilotView, view]);
 
   useEffect(() => {
@@ -1369,14 +1392,17 @@ function AppShellContent() {
 
   const reminderCandidatesQ = useReminderCandidates();
   const pipelineActions = useMemo(
-    () => derivePipelineInsights({ apps, events: evs, offers: ofrs, practiceStats,
+    () => derivePipelineInsights({ apps, events: completeEvents, offers: ofrs, practiceStats,
       reminderCandidates: reminderCandidatesQ.isError ? [] : reminderCandidatesQ.data, now }),
-    [apps, evs, ofrs, practiceStats, reminderCandidatesQ.data, reminderCandidatesQ.isError, now, getLocale()]
+    [apps, completeEvents, ofrs, practiceStats, reminderCandidatesQ.data, reminderCandidatesQ.isError, now, getLocale()]
   );
   const actions = useMemo(() => toLegacyActionItems(pipelineActions), [pipelineActions]);
 
+  const mailSelectedApp = currentMailSeed && coreTaskSurfaceState.active?.generation === currentMailSeed.generation
+    && coreTaskSurfaceState.active.ref.taskId === 'application.interview_prepare'
+    && coreTaskSurfaceState.active.ref.applicationId === currentMailSeed.app.id ? currentMailSeed.app : null;
   const selectedApp = selected
-    ? apps.find((a) => a.id === selected.id) ?? null
+    ? (mailSelectedApp?.id === selected.id ? mailSelectedApp : apps.find((a) => a.id === selected.id)) ?? null
     : null;
   const selectedNextStepSuggestions = selectedApp
     ? deriveNextStepSuggestions(buildNextStepFacts(selectedApp.id), 'detail', now.toDate())
@@ -1465,11 +1491,11 @@ function AppShellContent() {
   }, [selectedApp?.id, view]);
 
   useEffect(() => {
-    if (selected && !apps.some((app) => app.id === selected.id)) {
+    if (selected && !selectedApp) {
       closeCoreTaskSurface();
       setSelected(null);
     }
-  }, [apps, closeCoreTaskSurface, selected]);
+  }, [selectedApp, closeCoreTaskSurface, selected]);
 
   const shouldShowContextualPilot = view !== 'pilot';
   const contextualPilotRailMode = shouldShowContextualPilot
@@ -1583,10 +1609,11 @@ function AppShellContent() {
   };
 
   const navigateToView = (nextView: ViewMode, { preserveEvidenceFocus = false }: { preserveEvidenceFocus?: boolean } = {}) => {
+    exactTaskNavigationEpoch.current += 1;
     if (nextView !== 'pilot') lastNonPilotViewRef.current = nextView;
     const activeBeforeNavigation = coreTaskController.getState().active;
     closeCoreTaskSurface();
-    if (activeBeforeNavigation?.ref.taskId === 'interview.free_practice') {
+    if (activeBeforeNavigation?.ref.taskId === 'interview.free_practice' || (standalonePracticeOpen && nextView !== 'interview')) {
       setInterviewStudioContext(null);
       setInterviewStudioHaruVisible(false);
     }
@@ -1804,7 +1831,7 @@ function AppShellContent() {
     openApplicationDetail(app);
   };
 
-  function openExactInterviewTask(request: TaskLaunchRequest): CoreTaskLaunchResult {
+  function openExactInterviewTask(request: TaskLaunchRequest, fresh?: { app: Application; event: ScheduleEvent; appsRevision: number; eventsRevision: number }): CoreTaskLaunchResult {
     const { ref } = request;
     const applicationId = ref.applicationId;
     const eventId = ref.eventId;
@@ -1817,13 +1844,17 @@ function AppShellContent() {
     ) {
       return { kind: 'invalid', reason: 'invalid_task_identity' };
     }
-    const app = apps.find((item) => item.id === applicationId);
+    const active = coreTaskController.getState().active;
+    const seed = fresh ?? (currentMailSeed && active?.generation === currentMailSeed.generation
+      && currentMailSeed.app.id === applicationId && currentMailSeed.event.id === eventId
+      ? currentMailSeed : null);
+    const app = seed?.app ?? apps.find((item) => item.id === applicationId);
     const exactEvent = resolveExecutableInterviewTask({
       taskId: ref.taskId,
       applicationId: applicationId!,
       eventId: eventId!,
-      events: eventsData,
-      sourceState: eventSourceState,
+      events: seed ? [seed.event] : eventsData,
+      sourceState: seed ? 'ready' : eventSourceState,
       now: now.valueOf(),
     });
     if (!app || !exactEvent.ok) {
@@ -1832,6 +1863,7 @@ function AppShellContent() {
     }
     const result = launchCoreTask(request);
     if (result.kind !== 'launched' && result.kind !== 'focused_existing') return result;
+    if (fresh && request.source === 'job_mail') setMailInterviewSeed({ ...fresh, generation: result.generation });
     setPilotApplicationContext(null);
     setPilotInterviewPreparationApplicationId(null);
     setPilotInterviewPreparationEventId(null);
@@ -1871,6 +1903,91 @@ function AppShellContent() {
     setView('board');
     return result;
   }
+
+  // Mail receipts identify an exact persisted event, never a default neighbouring
+  // interview. Read current sources on click; late reads cannot take over a route.
+  const openMailInterviewPreparation = async (applicationId: number, eventId: number, isCurrent: () => boolean): Promise<boolean> => {
+    const epoch = ++exactTaskNavigationEpoch.current;
+    const owner = coreTaskController.getState().active;
+    const readRevisions = () => ({
+      appsRevision: qc.getQueryState?.(['applications'])?.dataUpdateCount ?? mailSourceRevisions.current.appsRevision,
+      eventsRevision: qc.getQueryState?.(['events'])?.dataUpdateCount ?? mailSourceRevisions.current.eventsRevision,
+    });
+    const started = readRevisions();
+    const [currentApps, currentEvents] = await Promise.all([
+      listApplications(), listEvents({ application_id: applicationId }),
+    ]);
+    if (!isCurrent() || epoch !== exactTaskNavigationEpoch.current || coreTaskController.getState().active !== owner) return false;
+    const finished = readRevisions();
+    if (started.appsRevision !== finished.appsRevision || started.eventsRevision !== finished.eventsRevision) return false;
+    const matches = currentApps.filter((app) => app.id === applicationId && !app.deleted_at);
+    const exact = resolveExecutableInterviewTask({ taskId: 'application.interview_prepare', applicationId, eventId,
+      events: currentEvents, sourceState: 'ready', now: Date.now() });
+    if (matches.length !== 1 || !exact.ok) return false;
+    const result = openExactInterviewTask({ ref: { taskId: 'application.interview_prepare', applicationId, eventId },
+      source: 'job_mail', focus: 'current' }, { app: matches[0], event: exact.event, ...started });
+    return result.kind === 'launched' || result.kind === 'focused_existing';
+  };
+
+  const openReviewReminder = async (item: PipelineInsight, action: ActionCommand, isCurrent = () => true) => {
+    const target = exactReviewReminder(item, action, Date.now());
+    const warn = () => message.warning(liveText(() => t("这条复盘提醒已变化或暂时无法核对，请刷新提醒或打开日历核对。")));
+    if (!target) { warn(); return; }
+    const { applicationId, eventId, scheduledAt } = target;
+    const epoch = ++exactTaskNavigationEpoch.current;
+    const startView = currentViewRef.current;
+    const owner = coreTaskController.getState().active;
+    const current = () => isCurrent() && epoch === exactTaskNavigationEpoch.current
+      && startView === currentViewRef.current && owner === coreTaskController.getState().active;
+    const eventKey = ['events', applicationId];
+    const noteKey = ['notes', applicationId];
+    const readRevisions = () => [ ['applications'], ['events'], eventKey, noteKey ].map(key => {
+      const query = qc.getQueryState(key);
+      return `${query?.dataUpdateCount ?? 0}:${query?.errorUpdateCount ?? 0}`;
+    }).join('|');
+    const revision = readRevisions();
+    try {
+      const [freshApps, events, notes] = await Promise.all([
+        listApplications(), listEvents({ application_id: applicationId }), listNotesByApp(applicationId),
+      ]);
+      if (!current()) return;
+      const matches = Array.isArray(freshApps) ? freshApps.filter(app => app?.id === applicationId) : [];
+      const app = matches.length === 1 ? matches[0] : null;
+      const exact = resolveExecutableInterviewTask({ taskId: 'application.interview_review', applicationId, eventId,
+        events, sourceState: 'ready', now: Date.now() });
+      const note = resolveExactReviewNote(notes, applicationId, eventId);
+      // Date.parse retains milliseconds; the server's Unix timestamp can also
+      // retain finer digits. Match only the same parsed millisecond.
+      const eventMs = exact.ok ? Date.parse(exact.event.scheduled_at) : Number.NaN;
+      const scheduleMatches = scheduledAt >= eventMs / 1000 && scheduledAt < (eventMs + 1) / 1000;
+      if (revision !== readRevisions() || !app || app.deleted_at || app.closed_at || app.status === 'closed'
+        || !apps.some(row => row.id === applicationId) || !exact.ok || exact.event.status !== 'done'
+        || !note.ready || !scheduleMatches
+        || !exactReviewReminder(item, action, Date.now())) { warn(); return; }
+      if (hasLivePilotWork() || (owner?.ref.taskId === 'application.interview_review'
+        && owner.ref.applicationId === applicationId && owner.ref.eventId === eventId
+        && owner.request.source !== 'review_reminder')) {
+        message.warning(liveText(() => t("当前任务还有未完成内容，请先处理后再切换投递")));
+        return;
+      }
+      const result = openExactInterviewTask({
+        ref: { taskId: 'application.interview_review', applicationId, eventId },
+        source: 'review_reminder',
+        focus: note.note ? 'history' : 'current',
+      }, { app, event: exact.event, appsRevision, eventsRevision });
+      if (result.kind === 'replacement_denied') {
+        message.warning(liveText(() => t("当前任务还有未完成内容，请先处理后再切换投递")));
+        return;
+      }
+      if (result.kind !== 'launched' && result.kind !== 'focused_existing') return;
+      // Bind the existing owner to the just-checked app-scoped sources. The
+      // mounted task revalidates both before it offers create or history.
+      qc.setQueryData(eventKey, events);
+      qc.setQueryData(noteKey, notes);
+    } catch {
+      if (current()) warn();
+    }
+  };
 
   function launchTaskFromApplicationDetail(request: TaskLaunchRequest): CoreTaskLaunchResult {
     return request.ref.taskId === 'application.interview_prepare'
@@ -1912,6 +2029,20 @@ function AppShellContent() {
       surfaceGuard: taskSurfaceGuardRef.current,
     });
     return result;
+  };
+
+  const openStandalonePractice = ({ retainDebrief = false }: { retainDebrief?: boolean } = {}) => {
+    if (!retainDebrief) {
+      setInterviewStudioContext(null);
+      closeCoreTaskSurface();
+    }
+    setInterviewStudioHaruVisible(false);
+    setSelected(null);
+    setEvidenceFocus(null);
+    setVoiceCoachingGrowthOpen(false);
+    pushStandalonePracticeRoute(true);
+    setStandalonePracticeOpen(true);
+    setView('interview');
   };
 
   const openFreePractice = (mode: 'quick' | 'review' = 'quick'): CoreTaskLaunchResult => {
@@ -2133,6 +2264,10 @@ function AppShellContent() {
   };
 
   const runPipelineAction = (item: PipelineInsight) => {
+    if (item.primaryAction.target === 'interview_review') {
+      void openReviewReminder(item, item.primaryAction);
+      return;
+    }
     if (item.primaryAction.target === 'board' && item.appId) {
       goDetailById(item.appId);
       return;
@@ -2285,15 +2420,20 @@ function AppShellContent() {
     ? coreTaskSurfaceState.active
     : null;
   const activeInterviewPreparationApplication = activeInterviewPreparation?.ref.applicationId
-    ? apps.find((item) => item.id === activeInterviewPreparation.ref.applicationId) ?? null
+    ? (currentMailSeed?.generation === activeInterviewPreparation.generation ? currentMailSeed.app
+      : apps.find((item) => item.id === activeInterviewPreparation.ref.applicationId)) ?? null
     : null;
   const activeInterviewPreparationEvent = activeInterviewPreparation?.ref.eventId
     ? (() => {
-      const resolved = resolveUniqueInterviewEvent(
-        activeInterviewPreparation.ref.applicationId ?? 0,
-        activeInterviewPreparation.ref.eventId ?? 0,
-        evs,
-      );
+      const resolved = (mailInterviewSeed?.generation === activeInterviewPreparation.generation || activeInterviewPreparation.request.source === 'job_mail')
+        ? resolveExecutableInterviewTask({ taskId: 'application.interview_prepare',
+          applicationId: activeInterviewPreparation.ref.applicationId ?? 0,
+          eventId: activeInterviewPreparation.ref.eventId ?? 0,
+          events: currentMailSeed?.generation === activeInterviewPreparation.generation ? [currentMailSeed.event] : evs,
+          sourceState: currentMailSeed?.generation === activeInterviewPreparation.generation ? 'ready' : eventSourceState,
+          now: now.valueOf() })
+        : resolveUniqueInterviewEvent(activeInterviewPreparation.ref.applicationId ?? 0,
+          activeInterviewPreparation.ref.eventId ?? 0, evs);
       return resolved.ok ? resolved.event : null;
     })()
     : null;
@@ -2391,12 +2531,13 @@ function AppShellContent() {
           {view === 'dashboard' && (
             <DashboardView
               applications={apps}
-              events={evs}
+              eventEvidence={eventEvidence}
               offers={ofrs}
               practiceStats={practiceStats}
-              dataState={{ eventsLoading, eventsError, offersLoading, offersError, practiceLoading, practiceError }}
+              dataState={{ offersLoading, offersError, practiceLoading, practiceError }}
               onNavigate={navigateToView}
               onOpenDetailById={goDetailById}
+              onOpenReviewReminder={openReviewReminder}
               onAddApplication={() => setAddOpen(true)}
               onOnboardingAction={handleOnboardingAction}
             />
@@ -2430,7 +2571,7 @@ function AppShellContent() {
             />
           )}
           {view === 'reminders' && (
-            <RemindersView onNavigate={navigateToView} onOpenDetailById={goDetailById} />
+            <RemindersView onOpenReviewReminder={openReviewReminder} onOpenInterviewPreparation={openMailInterviewPreparation} onNavigate={navigateToView} onOpenDetailById={goDetailById} />
           )}
           {view === 'offers' && (
             <OfferCenterView
@@ -2458,7 +2599,12 @@ function AppShellContent() {
             />
           )}
           {view === 'questions' && <QuestionBankView practiceRequestToken={questionPracticeRequestToken} />}
-          {view === 'interview' && (voiceCoachingGrowthOpen ? (
+          {view === 'interview' && (standalonePracticeOpen ? (
+            <StandalonePracticeView onBack={() => {
+              pushStandalonePracticeRoute(false);
+              setStandalonePracticeOpen(false);
+            }} />
+          ) : voiceCoachingGrowthOpen ? (
             <VoiceCoachingGrowthView
               onBack={() => setVoiceCoachingGrowthOpen(false)}
               onPractice={() => {
@@ -2524,6 +2670,7 @@ function AppShellContent() {
               }}
               onOpenEventEditor={openInterviewEventEditor}
               onOpenFreePractice={openFreePractice}
+              onOpenStandalonePractice={() => openStandalonePractice()}
               onOpenReadinessPractice={(focus) => openReadinessPractice({ ...focus, ownerGeneration: 0 })}
               onOpenQuestionPractice={() => {
                 navigateToView('questions');
@@ -2785,6 +2932,8 @@ function AppShellContent() {
             const active = coreTaskController.getState().active;
             if (active?.ref.taskId === 'interview.free_practice') closeCoreTaskSurface();
           }}
+          suspended={view === 'interview' && standalonePracticeOpen}
+          onContinueStandalonePractice={() => openStandalonePractice({ retainDebrief: true })}
           onToggleHaru={() => setInterviewStudioHaruVisible((visible) => !visible)}
           onActivityChange={setPilotMascotActivity}
           onEvidenceVisibilityChange={setInterviewStudioEvidenceOpen}
@@ -2837,3 +2986,4 @@ function AppShellContent() {
     </DndContext>
   );
 }
+

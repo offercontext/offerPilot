@@ -6562,6 +6562,19 @@
       "level": "test",
       "estimated_seconds": null
     },
+    "web/src/layout/AppShell.reviewReminder.test.tsx": {
+      "modules": [
+        "frontend"
+      ],
+      "priority": "p0",
+      "surface": "frontend",
+      "requires": [],
+      "risk_tags": [
+        "conservative_initial_baseline"
+      ],
+      "level": "test",
+      "estimated_seconds": null
+    },
     "web/src/layout/AppShell.test.ts": {
       "modules": [
         "frontend"
@@ -9941,6 +9954,21 @@
       "estimated_seconds": null
     },
     "tests/test_backup_restore_control.py": {
+      "modules": [
+        "backend_misc"
+      ],
+      "priority": "p0",
+      "surface": "backend",
+      "requires": [],
+      "risk_tags": [
+        "persistence",
+        "recovery",
+        "authorization"
+      ],
+      "level": "test",
+      "estimated_seconds": null
+    },
+    "tests/test_backup_schema_stability.py": {
       "modules": [
         "backend_misc"
       ],

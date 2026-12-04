@@ -91,3 +91,31 @@ def test_put_settings_preserves_blank_auth_token(tmp_path):
     assert response.json()["has_auth_token"] is True
     assert "auth_token" not in response.json()
     assert load_config(tmp_path).auth_token == "existing-token"
+
+
+def test_application_strategy_routes_stay_behind_app_auth(tmp_path):
+    save_config(tmp_path, Config(auth_enabled=True, auth_token="synthetic-strategy-token"))
+    path = "/api/applications/1/outcomes/1/strategy"
+    auth = {"Authorization": "Bearer synthetic-strategy-token"}
+    data = {"action": "propose", "idempotency_key": "strategy-auth-key", "proposal": "确认一次下一步"}
+    with TestClient(create_app(data_dir=tmp_path)) as client:
+        assert client.get(path).status_code == 401
+        assert client.get(path + "/target-snapshots?target_application_id=2").status_code == 401
+        assert client.post(path, json=data).status_code == 401
+        # With authentication, the actual routes run and reject nonexistent evidence.
+        assert client.get(path, headers=auth).json() == {"error_code": "application_strategy_evidence_unavailable"}
+        assert client.post(path, headers=auth, json=data).status_code == 404
+
+
+def test_standalone_practice_keeps_the_app_auth_and_never_needs_a_case(tmp_path):
+    save_config(tmp_path, Config(auth_enabled=True, auth_token="synthetic-practice-token"))
+    path = "/api/standalone-practice/idempotency-retry"
+    auth = {"Authorization": "Bearer synthetic-practice-token"}
+    start = {"action": "start", "idempotency_key": "auth-start-practice"}
+    with TestClient(create_app(data_dir=tmp_path)) as client:
+        assert client.get(path).status_code == 401
+        assert client.post(path, json=start).status_code == 401
+        empty = client.get(path, headers=auth)
+        assert empty.status_code == 200 and empty.json()["attempt"] is None
+        created = client.post(path, headers=auth, json=start)
+        assert created.status_code == 200 and created.json()["attempt"]["phase"] == "prompt"
