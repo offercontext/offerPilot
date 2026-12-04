@@ -9968,6 +9968,21 @@
       "level": "test",
       "estimated_seconds": null
     },
+    "tests/test_backup_schema_stability.py": {
+      "modules": [
+        "backend_misc"
+      ],
+      "priority": "p0",
+      "surface": "backend",
+      "requires": [],
+      "risk_tags": [
+        "persistence",
+        "recovery",
+        "authorization"
+      ],
+      "level": "test",
+      "estimated_seconds": null
+    },
     "tests/test_workspace_lock.py": {
       "modules": [
         "backend_misc"
