@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { connectMedia, RealtimeVoiceController } from './realtimeVoiceController';
+import { RealtimeVoiceController } from './realtimeVoiceController';
 import { voiceOffer } from '@/services/interviewVoice';
 
 vi.mock('@/services/interviewVoice', async () => {
