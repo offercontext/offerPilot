@@ -220,6 +220,7 @@ export async function connectMedia(
     message({ type: 'browser_playback_issue' });
   };
   let closed = false;
+  const handshake = new AbortController();
   let playback = -1;
   let playbackStart = -1;
   let questionId: unknown;
@@ -240,7 +241,7 @@ export async function connectMedia(
         currentTurn = data.turn_no;
         if (audio) audio.muted = true;
       }
-      if (channel.readyState === 'open') channel.send(JSON.stringify(data));
+      if (!closed && channel.readyState === 'open') channel.send(JSON.stringify(data));
     },
     mute: () => {
       if (!audio) return;
@@ -249,7 +250,10 @@ export async function connectMedia(
         position_seconds: Math.max(0, audio.currentTime - playbackStart) });
     },
     close: () => {
+      if (closed) return;
       closed = true;
+      signal.removeEventListener('abort', media.close);
+      handshake.abort(new Error('Voice connection cancelled'));
       clearInterval(ping);
       stream?.getTracks().forEach((track) => track.stop());
       if (audio) { audio.pause(); audio.srcObject = null; }
@@ -269,9 +273,12 @@ export async function connectMedia(
     const opened = await navigator.mediaDevices.getUserMedia({ audio: {
       echoCancellation: true, noiseSuppression: true, autoGainControl: true,
     } });
-    stream = opened;
     // getUserMedia cannot be aborted while a native permission dialog is open.
-    if (signal.aborted) throw new Error('Voice connection cancelled');
+    if (closed) {
+      opened.getTracks().forEach((track) => track.stop());
+      throw new Error('Voice connection cancelled');
+    }
+    stream = opened;
     opened.getTracks().forEach((track) => {
       peer.addTrack(track, opened);
       track.onended = () => { if (!closed) disconnected(); };
@@ -288,6 +295,7 @@ export async function connectMedia(
     };
     channel.onclose = () => { if (!closed) disconnected(); };
     channel.onmessage = (event) => {
+      if (closed) return;
       try {
         const data = JSON.parse(event.data);
         if (audio && data.type === 'interrupted') {
@@ -308,26 +316,46 @@ export async function connectMedia(
         message(data);
       } catch { /* malformed data is never a business command */ }
     };
-    const open = new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Media connection timeout')), 15000);
-      channel.onopen = () => {
-        clearTimeout(timer);
-        ping = setInterval(() => { if (channel.readyState === 'open') channel.send('ping'); }, 1000);
-        media.send({ type: 'ready', read_questions: readQuestions && !browserPlaybackFailed }); resolve();
-      };
+    // The deadline covers negotiation and channel readiness, not just the final await.
+    const timer = setTimeout(() => handshake.abort(new Error('Media connection timeout')), 15000);
+    let iceTimer: ReturnType<typeof setTimeout> | undefined;
+    let rejectOnAbort: () => void = () => undefined;
+    const cancelled = new Promise<never>((_resolve, reject) => {
+      rejectOnAbort = () => reject(handshake.signal.reason);
+      handshake.signal.addEventListener('abort', rejectOnAbort, { once: true });
     });
-    // Attach a rejection handler while SDP exchange is still in flight.
-    void open.catch(() => undefined);
-    await peer.setLocalDescription(await peer.createOffer());
-    if (peer.iceGatheringState !== 'complete') await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('ICE gathering timeout')), 6000);
-      peer.onicegatheringstatechange = () => {
-        if (peer.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); }
-      };
+    const open = new Promise<void>((resolve) => {
+      if (channel.readyState === 'open') resolve();
+      else channel.onopen = () => resolve();
     });
-    const answer = await voiceOffer(grant, peer.localDescription!.sdp);
-    await peer.setRemoteDescription(answer);
-    await open;
+    const negotiate = async () => {
+      const offer = await peer.createOffer();
+      handshake.signal.throwIfAborted();
+      await peer.setLocalDescription(offer);
+      handshake.signal.throwIfAborted();
+      if (peer.iceGatheringState !== 'complete') await new Promise<void>((resolve, reject) => {
+        iceTimer = setTimeout(() => reject(new Error('ICE gathering timeout')), 6000);
+        peer.onicegatheringstatechange = () => {
+          if (peer.iceGatheringState === 'complete') { clearTimeout(iceTimer); resolve(); }
+        };
+      });
+      handshake.signal.throwIfAborted();
+      const answer = await voiceOffer(grant, peer.localDescription!.sdp, handshake.signal);
+      handshake.signal.throwIfAborted();
+      await peer.setRemoteDescription(answer);
+    };
+    try {
+      await Promise.race([Promise.all([negotiate(), open]), cancelled]);
+      handshake.signal.throwIfAborted();
+      media.send({ type: 'ready', read_questions: readQuestions && !browserPlaybackFailed });
+      ping = setInterval(() => { if (!closed && channel.readyState === 'open') channel.send('ping'); }, 1000);
+    } finally {
+      clearTimeout(timer);
+      clearTimeout(iceTimer);
+      peer.onicegatheringstatechange = null;
+      channel.onopen = null;
+      handshake.signal.removeEventListener('abort', rejectOnAbort);
+    }
     return media;
   } catch (error) { signal.removeEventListener('abort', media.close); media.close(); throw error; }
 }

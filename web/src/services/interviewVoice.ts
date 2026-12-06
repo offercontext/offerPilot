@@ -38,8 +38,8 @@ export async function createVoiceSession(input: {
 export async function voiceSessionAction(grant: VoiceGrant, action: 'heartbeat' | 'close') {
   await http.post(`/sessions/${grant.session_id}/${action}`, { token: grant.token });
 }
-export async function voiceOffer(grant: VoiceGrant, sdp: string): Promise<RTCSessionDescriptionInit> {
-  return (await http.post(`/sessions/${grant.session_id}/offer`, { token: grant.token, sdp, type: 'offer' })).data;
+export async function voiceOffer(grant: VoiceGrant, sdp: string, signal?: AbortSignal): Promise<RTCSessionDescriptionInit> {
+  return (await http.post(`/sessions/${grant.session_id}/offer`, { token: grant.token, sdp, type: 'offer' }, { signal })).data;
 }
 export function automaticAcceptance(grant: VoiceGrant): AnswerAcceptance {
   return {
