@@ -7,6 +7,7 @@ import { t, useLocale } from '@/i18n';
 
 interface Props {
   state: RealtimeState;
+  turnNo?: number;
   disabled: boolean;
   onStart: (revision: string, takeover: boolean, readQuestions: boolean) => void;
   onPause: () => void;
@@ -61,7 +62,7 @@ export default function RealtimeVoicePanel(props: Props) {
         <div>
           <strong>{props.state.supplemental ? t('待处理补充（未保存）') : t('实时转写（可能有误）')}</strong>
           <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{props.state.transcript}</p>
-          {!running && !props.state.locked && !props.state.supplemental ? <Button disabled={props.disabled} onClick={() => props.onManual(props.state.transcript)}>{t('带入文字框手动核对')}</Button> : null}
+          {!running && !props.state.locked && !props.state.supplemental && props.turnNo !== undefined && props.state.turnNo === props.turnNo ? <Button disabled={props.disabled} onClick={() => props.onManual(props.state.transcript)}>{t('带入文字框手动核对')}</Button> : null}
           {!running && !props.state.locked ? <Button type="link" disabled={props.disabled} onClick={props.onDiscard}>{props.state.supplemental ? t('已阅读补充，继续当前题') : t('放弃此转写，重新收音')}</Button> : null}
           {props.state.supplemental ? <Alert type="warning" message={t('原回答若已保存，不能覆盖；这些补充不会自动进入下一题。需要修正原回答时请重新练习。')} /> : null}
         </div>

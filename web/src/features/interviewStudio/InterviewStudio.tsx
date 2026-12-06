@@ -1143,6 +1143,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
               <div className={styles.answerWorkspaceBody}>
                 <RealtimeVoicePanel
                   state={realtimeState}
+                  turnNo={state?.turnNo}
                   disabled={!state || !attemptId || working || continuousInProgress || Boolean(startError) || Boolean(terminalFailure) || !['question_ready', 'answering', 'transcript_review'].includes(state?.phase ?? '') || Boolean(state?.answer.trim()) || voiceDirty}
                   onStart={(consentRevision, takeover, readQuestions) => {
                     setMobileWorkspaceOpen(true);
@@ -1152,7 +1153,12 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
                   onStop={() => realtimeController.stopForReview()}
                   onRepeat={() => realtimeController.repeat()}
                   onDiscard={() => realtimeController.discardTranscript()}
-                  onManual={(text) => { update({ type: 'answer_mode', mode: 'voice' }); update({ type: 'transcript_ready', answer: text }); }}
+                  onManual={(text) => {
+                    const voice = realtimeController.state;
+                    if (!state || voice.turnNo !== state.turnNo || voice.supplemental || voice.locked || voice.transcript !== text) return;
+                    update({ type: 'answer_mode', mode: 'voice' });
+                    update({ type: 'transcript_ready', answer: text });
+                  }}
                 />
                 <ContinuousVoiceModePanel
                   status={continuousState.status}

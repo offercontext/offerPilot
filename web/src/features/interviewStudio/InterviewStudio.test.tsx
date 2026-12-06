@@ -39,6 +39,7 @@ vi.mock('@/services/interviewVoice', async (importOriginal) => ({
 
 vi.mock('@/features/mockInterviewVoice/VoiceAnswerComposer', () => ({
   default: (props: {
+    textValue: string;
     continuousCommand?: { id: number; type: string };
     onContinuousEvent?: (event: { type: string; commandId: number; message?: string }) => void;
     onVoiceReviewConfirmed?: (text: string, summary: unknown) => void;
@@ -54,7 +55,7 @@ vi.mock('@/features/mockInterviewVoice/VoiceAnswerComposer', () => ({
         props.onContinuousEvent?.({ type: 'review_available', commandId: command.id });
       }
     }, [props.continuousCommand, props.onContinuousEvent]);
-    return <button type="button" onClick={() => props.onVoiceReviewConfirmed?.('我先定位日志，再完成回滚。', {
+    return <button type="button" data-test-composer-value={props.textValue} onClick={() => props.onVoiceReviewConfirmed?.('我先定位日志，再完成回滚。', {
       totalDurationMs: 1000,
       voicedDurationMs: 800,
       pauseCount: 1,
@@ -174,8 +175,11 @@ describe('InterviewStudio continuous voice integration', () => {
     serviceSpies.saveVoiceReview.mockClear();
   });
 
-  it.each(['off', 'blocked', 'audible', 'leave while audible'])('keeps questions visible and advances exactly once with %s playback', async (playbackMode) => {
-    const readQuestions = playbackMode !== 'off';
+  it.each(['off', 'blocked', 'audible', 'leave while audible', 'pause before save ack', 'stop before save ack', 'stop before candidate', 'pause before unknown save'])('keeps questions visible and advances exactly once with %s playback', async (playbackMode) => {
+    const unknownSave = playbackMode === 'pause before unknown save';
+    const pauseBeforeAck = playbackMode === 'pause before save ack' || playbackMode === 'stop before save ack' || unknownSave;
+    const stopBeforeCandidate = playbackMode === 'stop before candidate';
+    const readQuestions = playbackMode !== 'off' && !pauseBeforeAck && !stopBeforeCandidate;
     const audible = playbackMode === 'audible' || playbackMode === 'leave while audible';
     const revision = 'interview-realtime-v1';
     const availableVoice = {
@@ -267,13 +271,63 @@ describe('InterviewStudio continuous voice integration', () => {
       expect(voiceSessionAction).not.toHaveBeenCalled();
       expect(serviceSpies.answer).not.toHaveBeenCalled();
 
+      const original = '我先定位日志，再完成回滚。';
+      if (stopBeforeCandidate) {
+        await act(async () => { receive({ type: 'transcript', turn_no: 1, revision: 1, text: original }); });
+        await act(async () => { button('结束收音并核对文字').click(); });
+        expect(stop).toHaveBeenCalled();
+        await act(async () => { button('带入文字框手动核对').click(); });
+        expect(conversation?.textContent).toContain('请介绍一次排障经历。');
+        expect(host!.querySelector('[data-test-composer-value]')?.getAttribute('data-test-composer-value')).toBe(original);
+        expect(serviceSpies.answer).not.toHaveBeenCalled();
+        expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+        return;
+      }
+      let acknowledge!: (value: { ok: boolean }) => void;
+      let rejectSave!: (error: unknown) => void;
+      if (pauseBeforeAck) {
+        serviceSpies.answer.mockImplementationOnce(() => new Promise((resolve, reject) => { acknowledge = resolve; rejectSave = reject; }));
+      }
       await act(async () => {
-        receive({ type: 'candidate', turn_no: 1, text: '我先定位日志，再完成回滚。' });
+        receive({ type: 'candidate', turn_no: 1, text: original });
         receive({ type: 'candidate', turn_no: 1, text: '重复消息不得保存' });
       });
       expect(serviceSpies.answer).toHaveBeenCalledOnce();
+      if (pauseBeforeAck) {
+        expect(serviceSpies.answer).toHaveBeenCalledWith(expect.objectContaining({ turnNo: 1, answerText: original }));
+        expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+        await act(async () => { button(playbackMode === 'stop before save ack' ? '结束收音并核对文字' : '暂停并撤销自动记录').click(); });
+        expect(stop).toHaveBeenCalled();
+        expect(voiceSessionAction).toHaveBeenCalledWith(grant, 'close');
+        expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+        expect(conversation?.textContent).not.toContain('你如何验证修复？');
+        if (unknownSave) {
+          await act(async () => { rejectSave(new Error('synthetic connection loss')); });
+          expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+          expect(conversation?.textContent).not.toContain('你如何验证修复？');
+          const firstRequest = serviceSpies.answer.mock.calls[0][0];
+          const recovery = JSON.parse(sessionStorage.getItem('offerpilot:interview-studio:business-recovery:real:7:8')!);
+          expect(recovery.state).toMatchObject({ turnNo: 1, turnKey: firstRequest.turnKey, answer: original, answerAcceptance: firstRequest.acceptance });
+          await act(async () => { button('使用原尝试恢复').click(); });
+          expect(serviceSpies.answer).toHaveBeenCalledTimes(2);
+          expect(serviceSpies.answer.mock.calls[1][0]).toEqual(firstRequest);
+          expect(serviceSpies.nextQuestion).toHaveBeenCalledOnce();
+          expect(conversation?.textContent).toContain('你如何验证修复？');
+          expect(host!.querySelector('[data-test-composer-value]')?.getAttribute('data-test-composer-value')).toBe('');
+          return;
+        }
+        await act(async () => { acknowledge({ ok: true }); });
+      }
+      expect(serviceSpies.answer).toHaveBeenCalledOnce();
       expect(serviceSpies.nextQuestion).toHaveBeenCalledOnce();
       expect(conversation?.textContent).toContain('你如何验证修复？');
+      if (pauseBeforeAck) {
+        expect(Array.from(host!.querySelectorAll('button')).some((item) => item.textContent?.includes('带入文字框手动核对'))).toBe(false);
+        expect(host!.querySelector('[data-test-composer-value]')?.getAttribute('data-test-composer-value')).toBe('');
+        expect(channel.send).not.toHaveBeenCalledWith(expect.stringContaining('"type":"sync"'));
+        expect(capture).toHaveBeenCalledOnce();
+        return;
+      }
       expect(stop).not.toHaveBeenCalled();
       if (audible) {
         await act(async () => {

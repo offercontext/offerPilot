@@ -11,6 +11,7 @@ export interface RealtimeState {
   status: 'idle' | 'connecting' | 'listening' | 'waiting' | 'submitting' | 'paused' | 'manual';
   locked: boolean;
   transcript: string;
+  turnNo?: number;
   supplemental: boolean;
   message: string;
   revocationPending?: boolean;
@@ -67,7 +68,7 @@ export class RealtimeVoiceController {
     this.turnNo = input.turnNo;
     this.sealedTurn = 0;
     this.lastRevision = -1;
-    this.patch({ status: 'connecting', locked: true, message: '', transcript: '', supplemental: false, revocationPending: false, readQuestions, playbackIssue: undefined });
+    this.patch({ status: 'connecting', locked: true, message: '', transcript: '', turnNo: input.turnNo, supplemental: false, revocationPending: false, readQuestions, playbackIssue: undefined });
     try {
       const grant = await this.deps.create({ ...input, requestKey: this.deps.key() });
       if (generation !== this.generation) {
@@ -149,13 +150,19 @@ export class RealtimeVoiceController {
     }
   }
   questionReady(turnNo: number) {
-    if (turnNo === this.turnNo || !this.media || !this.grant || !this.state.locked) return;
+    if (turnNo === this.turnNo) return;
+    if (!this.media || !this.grant || !this.state.locked) {
+      // Saving can advance the Studio after the user has already closed media.
+      // This is no longer a draft for the current question; keep only true supplements.
+      if (this.state.transcript && !this.state.supplemental) this.patch({ transcript: '' });
+      return;
+    }
     if (this.state.supplemental && this.state.transcript) {
       void this.pause('有待处理的补充文字，请先人工处理。', true); return;
     }
     this.turnNo = turnNo;
     this.lastRevision = -1;
-    this.patch({ status: 'listening', transcript: '', supplemental: false, message: '正在听取回答。',
+    this.patch({ status: 'listening', transcript: '', turnNo, supplemental: false, message: '正在听取回答。',
       playbackIssue: this.state.playbackIssue === 'browser' ? 'browser' : undefined });
     this.media.send({ type: 'sync', turn_no: turnNo, read_questions: this.state.readQuestions && this.state.playbackIssue !== 'browser' });
   }

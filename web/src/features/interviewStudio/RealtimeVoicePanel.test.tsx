@@ -13,7 +13,7 @@ it('requires per-connection consent and resets opt-in narration after a pause', 
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const host = document.createElement('div'); document.body.append(host);
   const root = createRoot(host);
-  const props = { disabled: false, onStart: vi.fn(), onPause: vi.fn(), onStop: vi.fn(),
+  const props = { turnNo: 1, disabled: false, onStart: vi.fn(), onPause: vi.fn(), onStop: vi.fn(),
     onRepeat: vi.fn(), onManual: vi.fn(), onDiscard: vi.fn() };
   const render = async (locked: boolean) => act(async () => {
     root.render(<RealtimeVoicePanel {...props} state={{ ...initialRealtimeState, locked, status: locked ? 'listening' : 'paused' }} />);
@@ -40,12 +40,12 @@ it('switches authored status and consent copy without translating transcripts or
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const host = document.createElement('div'); document.body.append(host);
   const root = createRoot(host);
-  const props = { disabled: false, onStart: vi.fn(), onPause: vi.fn(), onStop: vi.fn(),
+  const props = { turnNo: 1, disabled: false, onStart: vi.fn(), onPause: vi.fn(), onStop: vi.fn(),
     onRepeat: vi.fn(), onManual: vi.fn(), onDiscard: vi.fn() };
   try {
     await act(async () => {
       root.render(<RealtimeVoicePanel {...props} state={{ ...initialRealtimeState,
-        status: 'manual', transcript: '正在听取回答。', message: '已暂停。重新开启需要再次授权本场自动记录。',
+        status: 'manual', turnNo: 1, transcript: '正在听取回答。', message: '已暂停。重新开启需要再次授权本场自动记录。',
         revocationPending: true }} />);
     });
     await act(async () => setLocale('en-US'));
