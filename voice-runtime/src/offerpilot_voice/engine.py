@@ -9,7 +9,6 @@ from collections import deque
 
 import numpy as np
 
-
 WAIT_PHRASES = ("让我想一下", "等一下", "等一等", "letmethink")
 
 
