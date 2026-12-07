@@ -10,11 +10,18 @@ from collections import deque
 import numpy as np
 
 
+WAIT_PHRASES = ("让我想一下", "等一下", "等一等", "letmethink")
+
+
+def normalize_control(text: str) -> str:
+    return re.sub(r"[\s，。！？,.!?]", "", text).lower()
+
+
 def control_intent(text: str) -> str | None:
-    clean = re.sub(r"[\s，。！？,.!?]", "", text).lower()
+    clean = normalize_control(text)
     if clean in {"请重复题目", "再说一遍", "重复一下", "repeat", "repeatthequestion"}:
         return "repeat"
-    if any(value in clean for value in ("让我想一下", "等一下", "等一等", "letmethink")):
+    if any(value in clean for value in WAIT_PHRASES):
         return "wait"
     if any(value in clean for value in ("解释题意", "什么意思", "没听懂", "纠正刚才", "修改刚才")):
         return "manual"
@@ -68,6 +75,7 @@ class TurnEngine:
             self.spoke = True
             if self.phase == "waiting":
                 self.phase = "listening"
+                await self.emit("speech_resumed", turn_no=self.turn_no, revision=self.revision)
         self.was_speaking = speaking
         async with self.lock:
             self.partial = await asyncio.to_thread(self.models.transcribe, self.stream, samples)
@@ -129,14 +137,26 @@ class TurnEngine:
             if not text:
                 await self.manual("未取得最终文字，请使用手动输入。")
                 return
+            # Only a command occupying its entire finalized ASR chunk is safe
+            # to discard. Never delete answer text using a length heuristic.
+            if normalize_control(final) in WAIT_PHRASES:
+                self.prefix = self.prefix[: -len(final)]
+                self.spoke = False
+                self.phase = "waiting"
+                await self.emit(
+                    "control", intent="wait", text=final.strip(),
+                    retained_text=self.text, turn_no=self.turn_no, revision=revision,
+                )
+                return
             intent = control_intent(text)
+            if intent == "wait":
+                await self.manual("识别到等待指令与回答混在一起，请核对文字后手动处理。")
+                return
             if intent:
-                self.phase = "waiting" if intent == "wait" else "manual"
+                self.phase = "manual"
                 await self.emit("control", intent=intent, text=text, turn_no=self.turn_no)
-                if intent in {"repeat", "wait"}:
-                    # Preserve a preceding answer if a wait request occurs after real content.
-                    self.prefix = text if intent == "wait" and len(text) > 20 else ""
-                    self.partial = ""
+                if intent == "repeat":
+                    self.prefix = self.partial = ""
                     self.spoke = False
                     self.phase = "waiting"
                 return

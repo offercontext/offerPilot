@@ -125,8 +125,20 @@ export class RealtimeVoiceController {
       this.lastRevision = data.revision;
       this.patch({ transcript: typeof data.text === 'string' ? data.text : '',
         supplemental: data.supplemental === true });
+    } else if (data.type === 'speech_resumed') {
+      const revision = data.revision;
+      if (this.state.status !== 'waiting' || typeof revision !== 'number'
+          || !Number.isSafeInteger(revision) || revision <= this.lastRevision) return;
+      this.lastRevision = revision;
+      this.patch({ status: 'listening', message: '正在听取回答，可随时暂停或切换人工核对。' });
     } else if (data.type === 'control') {
-      this.patch({ status: 'waiting', transcript: '', message: '继续思考，准备好后直接开口。' });
+      const revision = data.revision;
+      if (typeof revision === 'number' && Number.isSafeInteger(revision)) {
+        if (revision < this.lastRevision) return;
+        this.lastRevision = revision;
+      }
+      const transcript = data.intent === 'wait' && typeof data.retained_text === 'string' ? data.retained_text : '';
+      this.patch({ status: 'waiting', transcript, message: '继续思考，准备好后直接开口。' });
       if (data.intent === 'repeat') this.repeat();
     } else if (data.type === 'candidate') {
       if (this.businessPending || this.sealedTurn === this.turnNo || !['listening', 'waiting'].includes(this.state.status)) return;

@@ -43,6 +43,7 @@ const realtimeVoice: Record<string, string> = {
   "已达到五分钟，请核对文字后手动提交。": "The five-minute limit has been reached. Review the transcript and submit manually.",
   "媒体数据中断，请核对文字后手动提交。": "Audio data was interrupted. Review the transcript and submit manually.",
   "未取得最终文字，请使用手动输入。": "No final transcript was received. Enter your answer manually.",
+  "识别到等待指令与回答混在一起，请核对文字后手动处理。": "A possible wait request was detected within your answer. Review the transcript and continue manually.",
   "回答较短，可能是等待或重播指令，请核对文字后手动处理。": "This short transcript may be a request to wait or replay. Review it and continue manually.",
   "结束检测或识别失败，请核对文字；不会自动提交。": "Turn detection or transcription failed. Review the transcript; it will not be submitted automatically.",
   "题目播报失败，请使用文字题目。": "Question playback failed. Use the written question.",

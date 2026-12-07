@@ -154,3 +154,88 @@ async def test_short_misrecognized_commands_require_manual_review():
         assert engine.phase == "manual"
         assert not any(e["type"] == "candidate" for e in events)
         await engine.close()
+
+
+@pytest.mark.asyncio
+async def test_mixed_wait_keeps_the_entire_final_chunk_for_manual_review():
+    for text in (
+        "先检查日志，等一下",
+        "我先核对订单号再比较支付回调的时间和错误原因，等一下",
+        "我会在界面显示等一下，然后检查后台任务是否已经完成",
+    ):
+        models = Models(text)
+        engine, events = setup(models)
+        try:
+            await audio(engine, 0.08, speaking=True)
+            await audio(engine, 1.0)
+            assert engine.phase == "manual"
+            assert engine.text == text
+            assert [(e["type"], e["text"]) for e in events if e["type"] == "manual"] == [
+                ("manual", text),
+            ]
+            models.text = "然后我还会检查订单有没有被重复扣款"
+            await audio(engine, 0.08, speaking=True)
+            await audio(engine, 1.0)
+            assert not any(e["type"] in {"candidate", "control"} for e in events)
+        finally:
+            await engine.close()
+
+
+@pytest.mark.asyncio
+async def test_isolated_wait_preserves_answer_finalized_before_speech_resumed():
+    opening = "我先核对订单号和回调。"
+    continuation = "然后我还会检查订单有没有被重复扣款"
+    models = Models(opening)
+    engine, events = setup(models)
+    try:
+        original_stream = engine.stream
+        await audio(engine, 0.08, speaking=True)
+        async with asyncio.timeout(3):
+            while engine.stream is original_stream:
+                await audio(engine, 0.02)
+        # Resume during the candidate's settle window, after that ASR stream finalized.
+        models.text = "等一下"
+        await audio(engine, 0.32, speaking=True)
+        await audio(engine, 1.0)
+        assert engine.phase == "waiting"
+        assert engine.text == opening
+        assert [
+            (e["intent"], e["text"], e["retained_text"]) for e in events if e["type"] == "control"
+        ] == [
+            ("wait", "等一下", opening),
+        ]
+        assert not any(e["type"] == "candidate" for e in events)
+
+        models.text = continuation
+        await audio(engine, 0.08, speaking=True)
+        await audio(engine, 1.0)
+        assert [e["text"] for e in events if e["type"] == "candidate"] == [
+            opening + continuation,
+        ]
+    finally:
+        await engine.close()
+
+
+@pytest.mark.asyncio
+async def test_wait_status_resumes_once_on_speech_not_silent_captions():
+    models = Models("让我想一下")
+    engine, events = setup(models)
+    try:
+        await audio(engine, 0.08, speaking=True)
+        await audio(engine, 1.0)
+        wait = next(event for event in events if event.get("intent") == "wait")
+        assert engine.phase == "waiting"
+        await audio(engine, 0.25)
+        assert all(event["type"] != "speech_resumed" for event in events)
+
+        models.text = "我先核对订单号，再去看支付回调的参数"
+        await audio(engine, 0.13, speaking=True)
+        resumed = [event for event in events if event["type"] == "speech_resumed"]
+        assert len(resumed) == 1
+        assert resumed[0]["turn_no"] == wait["turn_no"] == 1
+        assert resumed[0]["revision"] > wait["revision"]
+        assert all(event["type"] != "candidate" for event in events)
+        await audio(engine, 1.0)
+        assert [event["text"] for event in events if event["type"] == "candidate"] == [models.text]
+    finally:
+        await engine.close()
