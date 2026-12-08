@@ -27,6 +27,14 @@ def control_intent(text: str) -> str | None:
     return None
 
 
+def join_transcript(left: str, right: str) -> str:
+    # ASR trims each finalized stream; keep Latin words separate without
+    # adding spaces inside Mandarin or changing existing punctuation.
+    if left and right and all(char.isascii() and char.isalnum() for char in (left[-1], right[0])):
+        return left + " " + right
+    return left + right
+
+
 class TurnEngine:
     def __init__(self, models, emit, interrupt):
         self.models, self.emit, self.interrupt = models, emit, interrupt
@@ -47,7 +55,7 @@ class TurnEngine:
 
     @property
     def text(self):
-        return (self.prefix + self.partial).strip()
+        return join_transcript(self.prefix, self.partial).strip()
 
     def begin(self, turn_no: int):
         if self.text or (self.phase == "accepted" and self.spoke):
@@ -123,7 +131,8 @@ class TurnEngine:
                     np.zeros(0, dtype=np.float32),
                     final=True,
                 )
-                self.prefix += final
+                previous_prefix = self.prefix
+                self.prefix = join_transcript(previous_prefix, final)
                 self.partial = ""
                 self.stream = self.models.stream()
             await asyncio.sleep(0.25)
@@ -139,7 +148,7 @@ class TurnEngine:
             # Only a command occupying its entire finalized ASR chunk is safe
             # to discard. Never delete answer text using a length heuristic.
             if normalize_control(final) in WAIT_PHRASES:
-                self.prefix = self.prefix[: -len(final)]
+                self.prefix = previous_prefix
                 self.spoke = False
                 self.phase = "waiting"
                 await self.emit(
