@@ -787,7 +787,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
   const submitAnswer = async (answerOverride?: string, realtime?: RealtimeAnswer): Promise<'saved' | 'unknown' | 'failed'> => {
     const answer = (answerOverride ?? state?.answer ?? '').trim();
     const businessGeneration = businessGenerationRef.current;
-    if (!state || !attemptId || !answer || working || answerInFlightRef.current || !isBusinessRequestCurrent(businessGeneration)) return 'failed';
+    if (!state || !attemptId || !answer || working || terminalFailure || state.phase === 'contract_failed' || answerInFlightRef.current || !isBusinessRequestCurrent(businessGeneration)) return 'failed';
     if (realtime && realtime.turnNo !== state.turnNo) return 'failed';
     if (!realtime && realtimeController.state.locked) return 'failed';
     const turnKey = state.turnKey ?? realtime?.turnKey ?? key('turn');
@@ -830,6 +830,16 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
     } catch (error) {
       if (!isBusinessRequestCurrent(businessGeneration)) return 'unknown';
       const failure = resolveErrorRecovery(error, 'answer');
+      const response = (error as { response?: { status?: number; data?: { manual_review_allowed?: unknown } } } | null)?.response;
+      // Only the authenticated, definitive rejection can release the frozen
+      // automatic request. A lost response still uses the original replay.
+      if (acceptance.acceptance_method === 'session_auto' && response?.status === 409
+          && failure.errorCode === 'voice_session_inactive' && response.data?.manual_review_allowed === true) {
+        clearStudioBusinessRecovery();
+        const message = t('自动保存未完成，请核对这题的回答后手动提交。');
+        update({ type: 'rejected_auto_answer_review', message });
+        return 'failed';
+      }
       if (failure.disposition === 'retry_same_key') {
         update({ type: 'result_unknown', operation: 'answer', message: failure.message });
         continuousController.answerSubmissionUnknown(failure.message);
@@ -970,7 +980,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
   const feedbackItems = proposal
     ? [...proposal.proposal.strengths, ...proposal.proposal.practice_points, ...proposal.proposal.next_practice_steps].slice(0, 4)
     : [];
-  const canSubmit = Boolean(state?.answer.trim()) && !working && !state?.resultUnknown && state?.phase !== 'completed' && !continuousInProgress && !realtimeState.locked;
+  const canSubmit = Boolean(state?.answer.trim()) && !working && !state?.resultUnknown && state?.phase !== 'completed' && state?.phase !== 'contract_failed' && !terminalFailure && !continuousInProgress && !realtimeState.locked;
   const hasConfirmedAnswer = Boolean(state && timeline.some((turn) => turn.turn_no === state.turnNo && turn.confirmed));
   const currentTimelineTurn = timeline.find((turn) => turn.turn_no === state?.turnNo) ?? timeline[timeline.length - 1];
   const currentEvidence = buildEvidenceEntries(currentTimelineTurn?.basis_refs);

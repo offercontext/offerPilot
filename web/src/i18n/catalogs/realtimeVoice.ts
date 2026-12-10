@@ -28,6 +28,7 @@ const realtimeVoice: Record<string, string> = {
   "其他页面正在实时对话。确认接管后可以重新开启。": "Another page owns the realtime conversation. Confirm takeover to start again.",
   "实时语音未能连接，请检查模型、麦克风权限和本地服务。": "Could not connect realtime voice. Check the models, microphone permission, and local service.",
   "语音授权已失效，请主动重新开启。": "Voice authorization has expired. Start again when ready.",
+  "自动保存未完成，请核对这题的回答后手动提交。": "Your answer was not saved automatically. Review this answer and submit it manually.",
   "请核对文字并手动处理。": "Review the transcript and continue manually.",
   "继续思考，准备好后直接开口。": "Take your time. Start speaking when ready.",
   "未取得有效文字，请手动核对。": "No valid transcript was received. Review it manually.",

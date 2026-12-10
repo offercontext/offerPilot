@@ -69,7 +69,10 @@ def register_interview_voice_routes(
 
     @app.exception_handler(VoiceAdmissionError)
     async def admission_error(_request: Request, exc: VoiceAdmissionError) -> JSONResponse:
-        return JSONResponse({"error": str(exc), "error_code": exc.code}, status_code=exc.status)
+        body: dict[str, str | bool] = {"error": str(exc), "error_code": exc.code}
+        if exc.manual_review_allowed:
+            body["manual_review_allowed"] = True
+        return JSONResponse(body, status_code=exc.status)
 
     def snapshot(session_id: str, token: str, *, active: bool = False) -> dict[str, Any]:
         try:

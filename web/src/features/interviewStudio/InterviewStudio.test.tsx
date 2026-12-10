@@ -175,9 +175,11 @@ describe('InterviewStudio continuous voice integration', () => {
     serviceSpies.saveVoiceReview.mockClear();
   });
 
-  it.each(['off', 'blocked', 'audible', 'leave while audible', 'pause before save ack', 'stop before save ack', 'stop before candidate', 'pause before unknown save'])('keeps questions visible and advances exactly once with %s playback', async (playbackMode) => {
+  it.each(['off', 'blocked', 'audible', 'leave while audible', 'pause before save ack', 'stop before save ack', 'stop before candidate', 'pause before unknown save', 'close before save', 'takeover before save'])('keeps questions visible and advances exactly once with %s playback', async (playbackMode) => {
     const unknownSave = playbackMode === 'pause before unknown save';
-    const pauseBeforeAck = playbackMode === 'pause before save ack' || playbackMode === 'stop before save ack' || unknownSave;
+    const closeWins = playbackMode === 'close before save';
+    const takeover = playbackMode === 'takeover before save';
+    const pauseBeforeAck = closeWins || takeover || playbackMode === 'pause before save ack' || playbackMode === 'stop before save ack' || unknownSave;
     const stopBeforeCandidate = playbackMode === 'stop before candidate';
     const readQuestions = playbackMode !== 'off' && !pauseBeforeAck && !stopBeforeCandidate;
     const audible = playbackMode === 'audible' || playbackMode === 'leave while audible';
@@ -301,6 +303,40 @@ describe('InterviewStudio continuous voice integration', () => {
         expect(voiceSessionAction).toHaveBeenCalledWith(grant, 'close');
         expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
         expect(conversation?.textContent).not.toContain('你如何验证修复？');
+        if (closeWins || takeover) {
+          const firstRequest = serviceSpies.answer.mock.calls[0][0];
+          await act(async () => {
+            rejectSave({ response: { status: 409, data: {
+              error_code: 'voice_session_inactive',
+              ...(closeWins ? { manual_review_allowed: true } : {}),
+            } } });
+          });
+          const submit = button('确认并提交回答');
+          expect(submit.disabled).toBe(takeover);
+          expect(serviceSpies.answer).toHaveBeenCalledOnce();
+          expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+          expect(conversation?.textContent).toContain('请介绍一次排障经历。');
+          if (takeover) {
+            await act(async () => { submit.click(); });
+            expect(serviceSpies.answer).toHaveBeenCalledOnce();
+            return;
+          }
+          expect(host!.querySelector('[data-test-composer-value]')?.getAttribute('data-test-composer-value')).toBe(original);
+          let manualAck!: (value: { ok: boolean }) => void;
+          serviceSpies.answer.mockImplementationOnce(() => new Promise((resolve) => { manualAck = resolve; }));
+          await act(async () => { submit.click(); submit.click(); });
+          expect(serviceSpies.answer).toHaveBeenCalledTimes(2);
+          const manual = serviceSpies.answer.mock.calls[1][0];
+          expect(manual.turnKey).not.toBe(firstRequest.turnKey);
+          expect(manual.acceptance).toEqual({ input_source: 'voice', acceptance_method: 'manual' });
+          expect(manual).toMatchObject({ turnNo: 1, answerText: original });
+          expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+          expect(capture).toHaveBeenCalledOnce();
+          await act(async () => { manualAck({ ok: true }); });
+          expect(serviceSpies.nextQuestion).toHaveBeenCalledOnce();
+          expect(conversation?.textContent).toContain('你如何验证修复？');
+          return;
+        }
         if (unknownSave) {
           await act(async () => { rejectSave(new Error('synthetic connection loss')); });
           expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
