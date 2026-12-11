@@ -183,20 +183,35 @@ async def test_mixed_wait_keeps_the_entire_final_chunk_for_manual_review():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("opening", "wait", "continuation", "answer"),
+    ("opening", "command", "expected_intent", "continuation", "answer"),
     [
         (
             "我先核对订单号和回调。",
             "等一下",
+            "wait",
             "然后我还会检查订单有没有被重复扣款",
             "我先核对订单号和回调。然后我还会检查订单有没有被重复扣款",
         ),
-        ("I would inspect the logs", "let me think", "then retry once", "I would inspect the logs then retry once"),
-        ("我会先检查 Redis", "等一下", "cache metrics，再核对日志", "我会先检查 Redis cache metrics，再核对日志"),
+        ("I would inspect the logs", "let me think", "wait", "then retry once", "I would inspect the logs then retry once"),
+        ("我会先检查 Redis", "等一下", "wait", "cache metrics，再核对日志", "我会先检查 Redis cache metrics，再核对日志"),
+        (
+            "我先核对订单号和回调。",
+            "请重复题目",
+            "repeat",
+            "然后我还会检查订单有没有被重复扣款",
+            "我先核对订单号和回调。然后我还会检查订单有没有被重复扣款",
+        ),
+        (
+            "I would inspect the logs",
+            "repeat the question",
+            "repeat",
+            "then repeat the experiment to verify the result",
+            "I would inspect the logs then repeat the experiment to verify the result",
+        ),
     ],
 )
-async def test_isolated_wait_preserves_answer_finalized_before_speech_resumed(
-    opening, wait, continuation, answer,
+async def test_isolated_control_preserves_answer_finalized_before_speech_resumed(
+    opening, command, expected_intent, continuation, answer,
 ):
     models = Models(opening)
     engine, events = setup(models)
@@ -207,7 +222,7 @@ async def test_isolated_wait_preserves_answer_finalized_before_speech_resumed(
             while engine.stream is original_stream:
                 await audio(engine, 0.02)
         # Resume during the candidate's settle window, after that ASR stream finalized.
-        models.text = wait
+        models.text = command
         await audio(engine, 0.32, speaking=True)
         await audio(engine, 1.0)
         assert engine.phase == "waiting"
@@ -215,7 +230,7 @@ async def test_isolated_wait_preserves_answer_finalized_before_speech_resumed(
         assert [
             (e["intent"], e["text"], e["retained_text"]) for e in events if e["type"] == "control"
         ] == [
-            ("wait", wait, opening),
+            (expected_intent, command, opening),
         ]
         assert not any(e["type"] == "candidate" for e in events)
 

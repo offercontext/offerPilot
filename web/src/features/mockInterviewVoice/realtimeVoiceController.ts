@@ -46,6 +46,7 @@ export class RealtimeVoiceController {
   private turnNo = 0;
   private sealedTurn = 0;
   private lastRevision = -1;
+  private lastRepeatRevision = -1;
   private businessPending = false;
   private deps: Dependencies;
 
@@ -68,6 +69,7 @@ export class RealtimeVoiceController {
     this.turnNo = input.turnNo;
     this.sealedTurn = 0;
     this.lastRevision = -1;
+    this.lastRepeatRevision = -1;
     this.patch({ status: 'connecting', locked: true, message: '', transcript: '', turnNo: input.turnNo, supplemental: false, revocationPending: false, readQuestions, playbackIssue: undefined });
     try {
       const grant = await this.deps.create({ ...input, requestKey: this.deps.key() });
@@ -134,10 +136,13 @@ export class RealtimeVoiceController {
     } else if (data.type === 'control') {
       const revision = data.revision;
       if (typeof revision === 'number' && Number.isSafeInteger(revision)) {
-        if (revision < this.lastRevision) return;
+        if (revision < this.lastRevision
+            || (data.intent === 'repeat' && revision <= this.lastRepeatRevision)) return;
         this.lastRevision = revision;
+        if (data.intent === 'repeat') this.lastRepeatRevision = revision;
       }
-      const transcript = data.intent === 'wait' && typeof data.retained_text === 'string' ? data.retained_text : '';
+      const transcript = (data.intent === 'wait' || data.intent === 'repeat')
+        && typeof data.retained_text === 'string' ? data.retained_text : '';
       this.patch({ status: 'waiting', transcript, message: '继续思考，准备好后直接开口。' });
       if (data.intent === 'repeat') this.repeat();
     } else if (data.type === 'candidate') {
@@ -174,6 +179,7 @@ export class RealtimeVoiceController {
     }
     this.turnNo = turnNo;
     this.lastRevision = -1;
+    this.lastRepeatRevision = -1;
     this.patch({ status: 'listening', transcript: '', turnNo, supplemental: false, message: '正在听取回答。',
       playbackIssue: this.state.playbackIssue === 'browser' ? 'browser' : undefined });
     this.media.send({ type: 'sync', turn_no: turnNo, read_questions: this.state.readQuestions && this.state.playbackIssue !== 'browser' });

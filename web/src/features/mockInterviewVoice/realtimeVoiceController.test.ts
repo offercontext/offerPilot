@@ -31,6 +31,37 @@ describe('realtime voice ownership and business boundary', () => {
     expect(media.close).not.toHaveBeenCalled();
     await controller.pause();
   });
+  it.each([false, true])('keeps the retained same-turn draft on spoken replay (readQuestions=%s)', async (readQuestions) => {
+    const pending = deferred<'saved'>();
+    const { controller, answer, media } = setup(vi.fn().mockReturnValue(pending.promise));
+    await controller.start({ ...input, readQuestions });
+    const prefix = '我先核对订单号和回调。';
+    const replay = { type: 'control', intent: 'repeat', turn_no: 1, revision: 2,
+      text: '请重复题目', retained_text: prefix };
+    await controller.receive({ type: 'transcript', turn_no: 1, revision: 2, text: prefix + replay.text });
+    await controller.receive(replay);
+    await controller.receive(replay);
+    expect(controller.state).toMatchObject({ status: 'waiting', transcript: prefix, turnNo: 1 });
+    expect(media.send.mock.calls).toEqual(readQuestions ? [[{ type: 'repeat', read_questions: true }]] : []);
+    expect(answer).not.toHaveBeenCalled();
+    expect(media.close).not.toHaveBeenCalled();
+    await controller.receive({ type: 'speech_resumed', turn_no: 1, revision: 3 });
+    expect(controller.state.status).toBe('listening');
+    const fullAnswer = prefix + '然后检查是否重复扣款。';
+    const save = controller.receive({ type: 'candidate', turn_no: 1, revision: 3, text: fullAnswer });
+    expect(answer).toHaveBeenCalledOnce();
+    expect(answer).toHaveBeenCalledWith({ turnNo: 1, turnKey: 'immutable-key', text: fullAnswer,
+      acceptance: automaticAcceptance(grant) });
+    expect(media.send.mock.calls.some(([m]) => m.type === 'sync')).toBe(false);
+    pending.resolve('saved');
+    await save;
+    controller.questionReady(2);
+    expect(media.send.mock.calls.filter(([m]) => m.type === 'sync')).toEqual([
+      [{ type: 'sync', turn_no: 2, read_questions: readQuestions }],
+    ]);
+    await controller.pause();
+  });
+
   it('only submits one immutable candidate for the current turn with the scoped grant', async () => {
     const pending = deferred<'saved'>();
     const { controller, answer } = setup(vi.fn().mockReturnValue(pending.promise));

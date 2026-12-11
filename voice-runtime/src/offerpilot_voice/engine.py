@@ -10,6 +10,7 @@ from collections import deque
 import numpy as np
 
 WAIT_PHRASES = ("让我想一下", "等一下", "等一等", "letmethink")
+REPEAT_PHRASES = {"请重复题目", "再说一遍", "重复一下", "repeat", "repeatthequestion"}
 
 
 def normalize_control(text: str) -> str:
@@ -18,7 +19,7 @@ def normalize_control(text: str) -> str:
 
 def control_intent(text: str) -> str | None:
     clean = normalize_control(text)
-    if clean in {"请重复题目", "再说一遍", "重复一下", "repeat", "repeatthequestion"}:
+    if clean in REPEAT_PHRASES:
         return "repeat"
     if any(value in clean for value in WAIT_PHRASES):
         return "wait"
@@ -147,12 +148,14 @@ class TurnEngine:
                 return
             # Only a command occupying its entire finalized ASR chunk is safe
             # to discard. Never delete answer text using a length heuristic.
-            if normalize_control(final) in WAIT_PHRASES:
+            final_command = normalize_control(final)
+            if final_command in WAIT_PHRASES or final_command in REPEAT_PHRASES:
                 self.prefix = previous_prefix
                 self.spoke = False
                 self.phase = "waiting"
                 await self.emit(
-                    "control", intent="wait", text=final.strip(),
+                    "control", intent="wait" if final_command in WAIT_PHRASES else "repeat",
+                    text=final.strip(),
                     retained_text=self.text, turn_no=self.turn_no, revision=revision,
                 )
                 return
@@ -161,12 +164,17 @@ class TurnEngine:
                 await self.manual("识别到等待指令与回答混在一起，请核对文字后手动处理。")
                 return
             if intent:
-                self.phase = "manual"
-                await self.emit("control", intent=intent, text=text, turn_no=self.turn_no)
                 if intent == "repeat":
                     self.prefix = self.partial = ""
                     self.spoke = False
                     self.phase = "waiting"
+                    await self.emit(
+                        "control", intent=intent, text=text, retained_text="",
+                        turn_no=self.turn_no, revision=revision,
+                    )
+                else:
+                    self.phase = "manual"
+                    await self.emit("control", intent=intent, text=text, turn_no=self.turn_no)
                 return
             if len(re.sub(r"[\W_]", "", text)) < 10:
                 await self.manual("回答较短，可能是等待或重播指令，请核对文字后手动处理。")
