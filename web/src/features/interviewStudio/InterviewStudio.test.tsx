@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@/i18n';
+import { createVoiceSession, voiceCapabilities, voiceOffer, voiceSessionAction } from '@/services/interviewVoice';
 import ContinuousVoiceModePanel from './ContinuousVoiceModePanel';
 import InterviewStudio from './InterviewStudio';
 import { RealtimeVoiceController } from '@/features/mockInterviewVoice/realtimeVoiceController';
@@ -31,10 +32,14 @@ vi.mock('@/services/voiceCoaching', () => ({
 vi.mock('@/services/interviewVoice', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/services/interviewVoice')>(),
   voiceCapabilities: vi.fn().mockResolvedValue({ available: false, reason: '测试未启用语音进程' }),
+  createVoiceSession: vi.fn(),
+  voiceOffer: vi.fn(),
+  voiceSessionAction: vi.fn(),
 }));
 
 vi.mock('@/features/mockInterviewVoice/VoiceAnswerComposer', () => ({
   default: (props: {
+    textValue: string;
     continuousCommand?: { id: number; type: string };
     onContinuousEvent?: (event: { type: string; commandId: number; message?: string }) => void;
     onVoiceReviewConfirmed?: (text: string, summary: unknown) => void;
@@ -50,7 +55,7 @@ vi.mock('@/features/mockInterviewVoice/VoiceAnswerComposer', () => ({
         props.onContinuousEvent?.({ type: 'review_available', commandId: command.id });
       }
     }, [props.continuousCommand, props.onContinuousEvent]);
-    return <button type="button" onClick={() => props.onVoiceReviewConfirmed?.('我先定位日志，再完成回滚。', {
+    return <button type="button" data-test-composer-value={props.textValue} onClick={() => props.onVoiceReviewConfirmed?.('我先定位日志，再完成回滚。', {
       totalDurationMs: 1000,
       voicedDurationMs: 800,
       pauseCount: 1,
@@ -86,6 +91,7 @@ afterEach(async () => {
   root = undefined;
   host = undefined;
   window.sessionStorage.clear();
+  vi.unstubAllGlobals();
   setLocale('zh-CN');
 });
 
@@ -167,6 +173,252 @@ describe('InterviewStudio continuous voice integration', () => {
     serviceSpies.nextQuestion.mockClear();
     serviceSpies.discard.mockClear();
     serviceSpies.saveVoiceReview.mockClear();
+  });
+
+  it.each(['off', 'blocked', 'audible', 'leave while audible', 'pause before save ack', 'stop before save ack', 'stop before candidate', 'pause before unknown save', 'close before save', 'takeover before save'])('keeps questions visible and advances exactly once with %s playback', async (playbackMode) => {
+    const unknownSave = playbackMode === 'pause before unknown save';
+    const closeWins = playbackMode === 'close before save';
+    const takeover = playbackMode === 'takeover before save';
+    const pauseBeforeAck = closeWins || takeover || playbackMode === 'pause before save ack' || playbackMode === 'stop before save ack' || unknownSave;
+    const stopBeforeCandidate = playbackMode === 'stop before candidate';
+    const readQuestions = playbackMode !== 'off' && !pauseBeforeAck && !stopBeforeCandidate;
+    const audible = playbackMode === 'audible' || playbackMode === 'leave while audible';
+    const revision = 'interview-realtime-v1';
+    const availableVoice = {
+      available: true, reason: '', consent_revision: revision, audio_processing: 'offerpilot_host',
+      third_party_speech: false, stores_audio: false,
+    } as const;
+    const capability = vi.mocked(voiceCapabilities).mockResolvedValueOnce(availableVoice);
+    if (playbackMode === 'leave while audible') capability.mockResolvedValueOnce(availableVoice);
+    const grant = { session_id: 'session', attempt_id: 41, epoch: 3, token: 't'.repeat(64), consent_revision: revision };
+    vi.mocked(createVoiceSession).mockResolvedValueOnce(grant);
+    vi.mocked(voiceOffer).mockResolvedValueOnce({ type: 'answer', sdp: 'synthetic' });
+    vi.mocked(voiceSessionAction).mockResolvedValue(undefined).mockClear();
+    const channel = {
+      readyState: 'open', send: vi.fn(), close: vi.fn(),
+      onopen: undefined as (() => void) | undefined,
+      onmessage: undefined as ((event: { data: string }) => void) | undefined,
+    };
+    const stop = vi.fn();
+    const capture = vi.fn().mockResolvedValue({ getTracks: () => [{ stop }] });
+    const originalMedia = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: capture } });
+    const play = playbackMode === 'blocked' ? vi.fn().mockRejectedValue(new Error('autoplay denied')) : vi.fn().mockResolvedValue(undefined);
+    const pauseAudio = vi.fn();
+    const closePeer = vi.fn();
+    const makeAudio = vi.fn<(node: { muted: boolean; srcObject: object | null }) => void>();
+    vi.stubGlobal('Audio', class {
+      play = play;
+      pause = pauseAudio;
+      muted = false;
+      srcObject: object | null = null;
+      currentTime = 0;
+      constructor() { makeAudio(this); }
+    });
+    vi.stubGlobal('RTCPeerConnection', class {
+      iceGatheringState = 'complete';
+      localDescription = { sdp: 'synthetic' };
+      ontrack?: (event: { streams: Array<object> }) => void;
+      addTrack = vi.fn();
+      createDataChannel() { return channel; }
+      async createOffer() { return {}; }
+      async setLocalDescription() { /* fake transport */ }
+      async setRemoteDescription() { this.ontrack?.({ streams: [{}] }); channel.onopen?.(); }
+      close = closePeer;
+    });
+    const receive = (data: object) => channel.onmessage?.({ data: JSON.stringify(data) });
+    try {
+      await act(async () => {
+        root = createRoot(host = document.createElement('div'));
+        document.body.appendChild(host);
+        root.render(<InterviewStudio context={{ kind: 'application_event', applicationId: 7, eventId: 8,
+          resumeId: 9, jdVersionId: 10, jdText: '排障' }} onClose={vi.fn()} />);
+      });
+      expect(capability).toHaveBeenCalled();
+      const conversation = host!.querySelector('[data-interview-conversation-scroll]');
+      expect(conversation?.textContent).toContain('请介绍一次排障经历。');
+      const check = (label: string) => Array.from(host!.querySelectorAll('label'))
+        .find((item) => item.textContent?.includes(label))!.querySelector('input')!;
+      const read = check('朗读面试题');
+      expect(read.checked).toBe(false);
+      await act(async () => {
+        check('授权本次连接自动记录回答').click();
+        if (readQuestions) read.click();
+      });
+      await act(async () => { button('开启实时对话').click(); });
+      expect(capture).toHaveBeenCalledOnce();
+      expect(channel.send).toHaveBeenCalledWith(JSON.stringify({ type: 'ready', read_questions: readQuestions }));
+      expect(makeAudio).toHaveBeenCalledTimes(Number(readQuestions));
+
+      await act(async () => {
+        receive({ type: 'playback', turn_no: 1, playback_id: 1, question_id: 'first' });
+        if (playbackMode === 'blocked') {
+          receive({ type: 'playback_issue', reason: 'failed', turn_no: 1 });
+          receive({ type: 'playback_issue', reason: 'unavailable', turn_no: 1 });
+        }
+      });
+      expect(play).toHaveBeenCalledTimes(Number(readQuestions));
+      expect(host!.textContent!.split('题目无法朗读，请阅读文字。').length - 1).toBe(Number(playbackMode === 'blocked'));
+      if (audible) {
+        const audio = makeAudio.mock.calls[0][0];
+        expect(audio.muted).toBe(false);
+        await act(async () => { receive({ type: 'interrupted', playback_id: 2 }); });
+        expect(audio.muted).toBe(true);
+        expect(channel.send).toHaveBeenCalledWith(JSON.stringify({
+          type: 'playback_receipt', playback_id: 1, question_id: 'first', position_seconds: 0,
+        }));
+      }
+      expect(conversation?.textContent).toContain('请介绍一次排障经历。');
+      expect(stop).not.toHaveBeenCalled();
+      expect(voiceSessionAction).not.toHaveBeenCalled();
+      expect(serviceSpies.answer).not.toHaveBeenCalled();
+
+      const original = '我先定位日志，再完成回滚。';
+      if (stopBeforeCandidate) {
+        await act(async () => { receive({ type: 'transcript', turn_no: 1, revision: 1, text: original }); });
+        await act(async () => { button('结束收音并核对文字').click(); });
+        expect(stop).toHaveBeenCalled();
+        await act(async () => { button('带入文字框手动核对').click(); });
+        expect(conversation?.textContent).toContain('请介绍一次排障经历。');
+        expect(host!.querySelector('[data-test-composer-value]')?.getAttribute('data-test-composer-value')).toBe(original);
+        expect(serviceSpies.answer).not.toHaveBeenCalled();
+        expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+        return;
+      }
+      let acknowledge!: (value: { ok: boolean }) => void;
+      let rejectSave!: (error: unknown) => void;
+      if (pauseBeforeAck) {
+        serviceSpies.answer.mockImplementationOnce(() => new Promise((resolve, reject) => { acknowledge = resolve; rejectSave = reject; }));
+      }
+      await act(async () => {
+        receive({ type: 'candidate', turn_no: 1, text: original });
+        receive({ type: 'candidate', turn_no: 1, text: '重复消息不得保存' });
+      });
+      expect(serviceSpies.answer).toHaveBeenCalledOnce();
+      if (pauseBeforeAck) {
+        expect(serviceSpies.answer).toHaveBeenCalledWith(expect.objectContaining({ turnNo: 1, answerText: original }));
+        expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+        await act(async () => { button(playbackMode === 'stop before save ack' ? '结束收音并核对文字' : '暂停并撤销自动记录').click(); });
+        expect(stop).toHaveBeenCalled();
+        expect(voiceSessionAction).toHaveBeenCalledWith(grant, 'close');
+        expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+        expect(conversation?.textContent).not.toContain('你如何验证修复？');
+        if (closeWins || takeover) {
+          const firstRequest = serviceSpies.answer.mock.calls[0][0];
+          await act(async () => {
+            rejectSave({ response: { status: 409, data: {
+              error_code: 'voice_session_inactive',
+              ...(closeWins ? { manual_review_allowed: true } : {}),
+            } } });
+          });
+          const submit = button('确认并提交回答');
+          expect(submit.disabled).toBe(takeover);
+          expect(serviceSpies.answer).toHaveBeenCalledOnce();
+          expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+          expect(conversation?.textContent).toContain('请介绍一次排障经历。');
+          if (takeover) {
+            await act(async () => { submit.click(); });
+            expect(serviceSpies.answer).toHaveBeenCalledOnce();
+            return;
+          }
+          expect(host!.querySelector('[data-test-composer-value]')?.getAttribute('data-test-composer-value')).toBe(original);
+          let manualAck!: (value: { ok: boolean }) => void;
+          serviceSpies.answer.mockImplementationOnce(() => new Promise((resolve) => { manualAck = resolve; }));
+          await act(async () => { submit.click(); submit.click(); });
+          expect(serviceSpies.answer).toHaveBeenCalledTimes(2);
+          const manual = serviceSpies.answer.mock.calls[1][0];
+          expect(manual.turnKey).not.toBe(firstRequest.turnKey);
+          expect(manual.acceptance).toEqual({ input_source: 'voice', acceptance_method: 'manual' });
+          expect(manual).toMatchObject({ turnNo: 1, answerText: original });
+          expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+          expect(capture).toHaveBeenCalledOnce();
+          await act(async () => { manualAck({ ok: true }); });
+          expect(serviceSpies.nextQuestion).toHaveBeenCalledOnce();
+          expect(conversation?.textContent).toContain('你如何验证修复？');
+          return;
+        }
+        if (unknownSave) {
+          await act(async () => { rejectSave(new Error('synthetic connection loss')); });
+          expect(serviceSpies.nextQuestion).not.toHaveBeenCalled();
+          expect(conversation?.textContent).not.toContain('你如何验证修复？');
+          const firstRequest = serviceSpies.answer.mock.calls[0][0];
+          const recovery = JSON.parse(sessionStorage.getItem('offerpilot:interview-studio:business-recovery:real:7:8')!);
+          expect(recovery.state).toMatchObject({ turnNo: 1, turnKey: firstRequest.turnKey, answer: original, answerAcceptance: firstRequest.acceptance });
+          await act(async () => { button('使用原尝试恢复').click(); });
+          expect(serviceSpies.answer).toHaveBeenCalledTimes(2);
+          expect(serviceSpies.answer.mock.calls[1][0]).toEqual(firstRequest);
+          expect(serviceSpies.nextQuestion).toHaveBeenCalledOnce();
+          expect(conversation?.textContent).toContain('你如何验证修复？');
+          expect(host!.querySelector('[data-test-composer-value]')?.getAttribute('data-test-composer-value')).toBe('');
+          return;
+        }
+        await act(async () => { acknowledge({ ok: true }); });
+      }
+      expect(serviceSpies.answer).toHaveBeenCalledOnce();
+      expect(serviceSpies.nextQuestion).toHaveBeenCalledOnce();
+      expect(conversation?.textContent).toContain('你如何验证修复？');
+      if (pauseBeforeAck) {
+        expect(Array.from(host!.querySelectorAll('button')).some((item) => item.textContent?.includes('带入文字框手动核对'))).toBe(false);
+        expect(host!.querySelector('[data-test-composer-value]')?.getAttribute('data-test-composer-value')).toBe('');
+        expect(channel.send).not.toHaveBeenCalledWith(expect.stringContaining('"type":"sync"'));
+        expect(capture).toHaveBeenCalledOnce();
+        return;
+      }
+      expect(stop).not.toHaveBeenCalled();
+      if (audible) {
+        await act(async () => {
+          receive({ type: 'playback', turn_no: 1, playback_id: 4, question_id: 'stale-first' });
+          receive({ type: 'playback_issue', reason: 'failed', turn_no: 1 });
+        });
+        expect(play).toHaveBeenCalledOnce();
+        expect(host!.textContent).not.toContain('题目无法朗读');
+        await act(async () => { receive({ type: 'playback', turn_no: 2, playback_id: 3, question_id: 'second' }); });
+        expect(play).toHaveBeenCalledTimes(2);
+      }
+
+      if (playbackMode === 'leave while audible') {
+        const lateMessage = channel.onmessage!;
+        const audio = makeAudio.mock.calls[0][0];
+        expect(audio.muted).toBe(false);
+        expect(audio.srcObject).not.toBeNull();
+        pauseAudio.mockClear();
+        await act(async () => { host!.querySelector<HTMLButtonElement>('[role="tab"][aria-controls="interview-evidence-panel"]')!.click(); });
+        expect(host!.querySelector('[aria-label="本轮依据"]')).not.toBeNull();
+        expect(stop).toHaveBeenCalled();
+        expect(pauseAudio).toHaveBeenCalled();
+        expect(audio.srcObject).toBeNull();
+        expect(channel.close).toHaveBeenCalled();
+        expect(closePeer).toHaveBeenCalled();
+        expect(voiceSessionAction).toHaveBeenCalledWith(grant, 'close');
+
+        await act(async () => {
+          lateMessage({ data: JSON.stringify({ type: 'candidate', turn_no: 2, text: '退出后到达的转写' }) });
+          lateMessage({ data: JSON.stringify({ type: 'playback', turn_no: 2, playback_id: 4, question_id: 'second' }) });
+          button('返回回答').click();
+        });
+        expect(serviceSpies.answer).toHaveBeenCalledOnce();
+        expect(serviceSpies.nextQuestion).toHaveBeenCalledOnce();
+        expect(play).toHaveBeenCalledTimes(2);
+        expect(capture).toHaveBeenCalledOnce();
+        expect(host!.textContent).toContain('你如何验证修复？');
+        expect(host!.textContent).not.toContain('退出后到达的转写');
+        expect(button('开启实时对话').disabled).toBe(true);
+        await act(async () => { check('授权本次连接自动记录回答').click(); });
+        expect(button('开启实时对话').disabled).toBe(false);
+        expect(capture).toHaveBeenCalledOnce();
+        return;
+      }
+
+      await act(async () => {
+        receive({ type: 'manual', turn_no: 2, text: '可核对转写', reason: '识别失败' });
+      });
+      expect(stop).toHaveBeenCalled();
+      expect(voiceSessionAction).toHaveBeenCalledWith(grant, 'close');
+      expect(button('带入文字框手动核对')).toBeDefined();
+    } finally {
+      if (originalMedia) Object.defineProperty(navigator, 'mediaDevices', originalMedia);
+      else Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
   });
 
   it('switches workspace labels without restarting the attempt or translating source content', async () => {

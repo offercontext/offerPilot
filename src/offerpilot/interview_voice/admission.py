@@ -18,10 +18,13 @@ KEY_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
 
 
 class VoiceAdmissionError(ValueError):
-    def __init__(self, code: str, message: str, status: int = 409):
+    def __init__(
+        self, code: str, message: str, status: int = 409, *, manual_review_allowed: bool = False,
+    ):
         super().__init__(message)
         self.code = code
         self.status = status
+        self.manual_review_allowed = manual_review_allowed
 
 
 class AnswerAcceptance(BaseModel):
@@ -110,11 +113,28 @@ def check_answer_admission(
     if acceptance.acceptance_method == "session_auto":
         row = authenticate_session(
             session, acceptance.voice_session_id or "", acceptance.voice_session_token or "",
-            require_active=not replay, now=now,
+            require_active=False,
         )
         if (row.attempt_id != attempt.id or row.epoch != acceptance.voice_session_epoch
                 or row.consent_revision != acceptance.voice_consent_revision):
             raise VoiceAdmissionError("voice_session_mismatch", "语音授权与当前练习不匹配。")
+        if not replay and not is_active(row, now):
+            # The answer repository already checked for a committed replay and
+            # holds the write transaction. This is advice, not a new grant.
+            latest_turn_no = session.scalar(select(MockInterviewTurn.turn_no).where(
+                MockInterviewTurn.attempt_id == attempt.id,
+            ).order_by(MockInterviewTurn.turn_no.desc()).limit(1))
+            raise VoiceAdmissionError(
+                "voice_session_inactive", "语音授权已暂停、过期或被其他页面接管。",
+                manual_review_allowed=(
+                    attempt.attempt_status == "awaiting_answer"
+                    and turn.turn_status == "awaiting_answer"
+                    and turn.turn_no == latest_turn_no
+                    and not turn.turn_idempotency_key
+                    and not turn.answer_text
+                    and active_session(session, attempt.id, now) is None
+                ),
+            )
     elif not replay and active_session(session, attempt.id, now):
         raise VoiceAdmissionError("voice_session_owned", "请先停止实时对话，再人工提交回答。")
 

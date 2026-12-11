@@ -37,6 +37,7 @@ export type StudioAction =
   | { type: 'draft_changed'; answer: string }
   | { type: 'transcript_ready'; answer: string }
   | { type: 'transcript_confirmed' }
+  | { type: 'rejected_auto_answer_review'; message: string }
   | { type: 'answer_submitting'; turnKey: string; answer?: string; acceptance?: AnswerAcceptance }
   | { type: 'answer_succeeded' }
   | { type: 'question_submitting'; questionKey: string }
@@ -79,6 +80,12 @@ export function reduceStudioState(state: StudioState, action: StudioAction): Stu
       return { ...state, answer: action.answer, phase: 'transcript_review', error: null };
     case 'transcript_confirmed':
       return { ...state, phase: 'answering', error: null };
+    case 'rejected_auto_answer_review':
+      return {
+        ...state, phase: 'transcript_review', answerMode: 'voice', turnKey: null,
+        answerAcceptance: { input_source: 'voice', acceptance_method: 'manual' },
+        pendingOperation: null, resultUnknown: false, error: action.message,
+      };
     case 'answer_submitting':
       return { ...state, turnKey: action.turnKey, answer: action.answer ?? state.answer,
         answerAcceptance: action.acceptance ?? state.answerAcceptance,
