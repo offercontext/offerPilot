@@ -331,7 +331,7 @@ export default function ResumeLibraryView({
             onClick={() => createBlankMut.mutate()}
           >
              {t("新建空白简历")}</Button>
-           <Button icon={<CloudUploadOutlined />} onClick={() => setUploadOpen(true)}>{t("上传现有简历")}</Button>
+           {uploadRequestToken === undefined && <Button icon={<CloudUploadOutlined />} onClick={() => setUploadOpen(true)}>{t("上传现有简历")}</Button>}
            <Dropdown menu={{ items: [{ key: 'sample', label: t("用样例开始"), icon: <FileAddOutlined />, onClick: () => sampleMut.mutate() }] }}>
              <Button icon={<MoreOutlined />} loading={sampleMut.isPending}>{t("更多创建方式")}</Button>
            </Dropdown>
@@ -381,7 +381,7 @@ export default function ResumeLibraryView({
       {resumes.length > 0 && !resumesQuery.isLoading && (
         <div className={`${styles.dropZone} ${styles.dropZoneCompact} ${dragActive ? styles.dropZoneActive : ''}`} style={{ marginTop: 16 }}>
           <div className={styles.dropTitle}>{t("拖拽 PDF 到此处上传")}</div>
-           <div className={styles.dropHint}>{t("或点击「上传现有简历」按钮")}</div>
+           <Button type="link" onClick={() => setUploadOpen(true)}>{t("上传现有简历")}</Button>
         </div>
       )}
 

@@ -993,7 +993,7 @@
  .headerActions { gap:8px; }
  .headerActions :global(.ant-input-search) { width:100%!important; }
  .headerActions > :global(.ant-btn) { flex:1; }
- .headerActions :global(.ant-btn) { white-space:normal; height:auto; min-height:40px; }
+ .headerActions :global(.ant-btn) { white-space:nowrap; height:auto; min-height:40px; }
  .editorWorkspaceToolbar { margin-bottom:12px; gap:12px; }
  .editorWorkspaceToolbar > :global(.ant-space) { width:100%; gap:6px!important; }
  .editorWorkspaceToolbar > :global(.ant-space) :global(.ant-btn) { font-size:12px; padding-inline:8px; }
