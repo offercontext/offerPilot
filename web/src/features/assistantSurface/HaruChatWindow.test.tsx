@@ -369,7 +369,7 @@ describe('HaruChatWindow', () => {
     await act(async () => root?.render(
       <AssistantSurfaceProvider><FirstUseHarness /></AssistantSurfaceProvider>,
     ));
-    expect(host!.textContent).toContain('Haru 是 Pilot 的轻量窗口');
+    expect(host!.textContent).toContain('Haru 已就绪');
     expect(host!.textContent).toContain('对话不会丢失');
   });
 
