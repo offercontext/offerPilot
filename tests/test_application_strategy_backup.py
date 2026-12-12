@@ -82,6 +82,8 @@ def _predecessor(archive: Path, tmp_path: Path, *, before_voice: bool = False) -
     with ZipFile(archive) as zip_file:
         zip_file.extractall(extracted)  # fixture exported by this test
     with closing(sqlite3.connect(extracted / "data.db")) as db:
+        db.execute("DROP TABLE resume_tailoring_receipts")
+        db.execute("DELETE FROM schema_migrations WHERE version='0046_resume_tailoring_receipts'")
         db.execute("DROP TABLE confirmed_memory_version_sources")
         db.execute("DELETE FROM schema_migrations WHERE version='0045_confirmed_memory_sources'")
         db.execute("DROP TABLE chat_memory_receipts")
@@ -128,8 +130,8 @@ def test_strategy_backup_preserves_archives_attachments_and_available_decisions(
     prepared = restore.prepare(target, archive)
     assert prepared["schema_upgrade"] == {
         "current": None,
-        "pre_strategy": "application_strategy_v1+standalone_practice_v1+chat_memory_receipts_v1+memory_sources_v1",
-        "pre_voice": "interview_voice_v1+application_strategy_v1+standalone_practice_v1+chat_memory_receipts_v1+memory_sources_v1",
+        "pre_strategy": "application_strategy_v1+standalone_practice_v1+chat_memory_receipts_v1+memory_sources_v1+resume_tailoring_v1",
+        "pre_voice": "interview_voice_v1+application_strategy_v1+standalone_practice_v1+chat_memory_receipts_v1+memory_sources_v1+resume_tailoring_v1",
     }[era]
     assert workspace_files(target) == live_before
     restore.confirm(target, prepared["id"], prepared["sha256"], "REPLACE WORKSPACE")

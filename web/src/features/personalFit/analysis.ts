@@ -29,11 +29,14 @@ export function analyzeFit({ position, jd, content, memories, now, citations }: 
   const conflict = preferences.find(row => row.state === 'conflict');
   const pending = [...preferences, ...goal].find(row => row.blocking);
   const gap = gaps.find(row => row.blocking);
-  const verdict = conflict ? 'caution' : gap || pending || !skills.length ? 'wait' : 'advance';
+  const matched = skills.filter(row => row.state === 'match');
+  const rawOnly = skills.find(row => row.state === 'check' && (!row.optional || !matched.length));
+  const verdict = conflict ? 'caution' : gap || pending || rawOnly || !matched.length ? 'wait' : 'advance';
   const reason = conflict ? t('先和 HR 确认「{topic}」是否有调整空间。', { topic: conflict.label })
     : pending ? t('先核对「{topic}」，再决定是否推进。', { topic: pending.label })
     : gap ? t('优先补充 {skill} 的项目证据。', { skill: gap.label })
-    : skills.length ? t('可以围绕 {skills} 的实际经历准备沟通。', { skills: list(skills) })
+    : rawOnly ? t('请先把 {skill} 的原文线索核对到可导出的简历中。', { skill: rawOnly.label })
+    : matched.length ? t('可以围绕 {skills} 的实际经历准备沟通。', { skills: list(matched) })
     : t('暂未找到足够的经历线索，请先对照岗位原文。');
   return { nodes, verdict, reason, hoursMissing };
 }
@@ -42,7 +45,7 @@ function list(rows: Finding[]) {
   return rows.slice(0, 3).map(item => item.label).join(' · ');
 }
 
-function practiceQuestion(skill: string) {
+export function practiceQuestion(skill: string) {
   if (/kafka|rabbitmq|rocketmq/i.test(skill)) return t('消费 {skill} 消息时处理成功却没能提交进度，重试如何避免重复处理？怎么验证？', { skill });
   if (/redis/i.test(skill)) return t('Redis 热点缓存集中失效时，如何保护数据库并验证方案？');
   if (/sql|oracle|mongodb/i.test(skill)) return t('一条 {skill} 查询突然变慢，先看哪些数据？如何判断优化有效？', { skill });
@@ -53,8 +56,7 @@ function practiceQuestion(skill: string) {
 }
 
 export function prepare(result: Analysis, action: Preparation): string {
-  const { gaps, skills, preferences, experience } = result.nodes;
-  const focus = gaps[0]?.label ?? skills[0]?.label;
+  const { gaps, skills: findings, preferences, experience } = result.nodes;
   if (action === 'hr') {
     const questions = new Set<string>();
     for (const row of [...preferences].sort((a, b) => Number(b.state === 'conflict') - Number(a.state === 'conflict'))) {
@@ -65,9 +67,14 @@ export function prepare(result: Analysis, action: Preparation): string {
     return [t('您好，感谢您介绍这个岗位！想再请教几个细节。'),
       ...[...questions].map((question, index) => (index + 1) + '. ' + question), t('谢谢您！')].join('\n');
   }
+  // An upload can supply a lead, but the editable and copyable suggestions
+  // must never quote its raw text as an existing line of the saved resume.
+  const skills = findings.filter(row => row.state === 'match');
+  const clues = findings.filter(row => row.state === 'check');
   if (action === 'resume') {
-    const example = experience[0]?.evidence[0]?.text;
+    const example = experience.find(row => row.state === 'match')?.evidence[0]?.text;
     return [
+      clues.length ? t('仅在上传原文中找到 {skills} 的经历线索，核对后可补入新版本。', { skills: list(clues) }) : '',
       skills.length ? t('把涉及 {skills} 的经历前移，先写自己完成的工作，再写验证结果。', { skills: list(skills) })
         : t('从岗位职责里挑一项你实际做过的工作，用一段经历回应它。'),
       example ? t('可改写的原句 · {example}', { example }) : '',
@@ -76,8 +83,10 @@ export function prepare(result: Analysis, action: Preparation): string {
       gaps.length ? t('核对 {skills}。有实际经验就补上场景和贡献，没有做过的内容留作面试准备。', { skills: list(gaps) }) : '',
     ].filter(Boolean).join('\n\n');
   }
+  const practice = gaps.length ? gaps : findings;
+  const focus = practice[0]?.label;
   return [
-    focus ? t('10 分钟 · 对照岗位原文，梳理 {skills} 的关键概念和适用场景。', { skills: list(gaps.length ? gaps : skills) })
+    focus ? t('10 分钟 · 对照岗位原文，梳理 {skills} 的关键概念和适用场景。', { skills: list(practice) })
       : t('10 分钟 · 从岗位原文选出最重要的一项职责，列出自己的相关经历。'),
     focus ? t('15 分钟 · 模拟追问') + '\n' + practiceQuestion(focus)
       : t('15 分钟 · 练习回答你解决过的一个难题，解释取舍和验证方式。'),

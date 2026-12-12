@@ -504,6 +504,17 @@ class Resume(Base):
     )
 
 
+class ResumeTailoringReceipt(Base):
+    """Replay a confirmed copy without keeping another copy of the user's text."""
+
+    __tablename__ = "resume_tailoring_receipts"
+
+    idempotency_key: Mapped[str] = mapped_column(String(36), primary_key=True)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    result_id: Mapped[int] = mapped_column(ForeignKey("resumes.id"), unique=True, nullable=False)
+    result_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
 class ResumeMatch(Base):
     __tablename__ = "resume_matches"
     __table_args__ = (Index("idx_matches_resume", "resume_id"),)
