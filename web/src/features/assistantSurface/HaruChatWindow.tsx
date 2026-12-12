@@ -281,7 +281,7 @@ export default function HaruChatWindow({ returnFocusRef, onExpand, anchorRect }:
       <div className={styles.messages} aria-live="polite" aria-relevant="additions text">
         {controller.turns.length === 0 ? (
           <div className={styles.empty}>
-            <strong>{companionText(t("Haru 是 Pilot 的轻量窗口"), companionName)}</strong>
+            <strong>{companionText(t("Haru 已就绪"), companionName)}</strong>
             <span>
               {t("简单问题可以在这里完成；需要查看资料、编辑内容或确认操作时，会展开到 Pilot。对话不会丢失。")}
             </span>

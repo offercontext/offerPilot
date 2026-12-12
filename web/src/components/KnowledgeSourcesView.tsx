@@ -892,7 +892,7 @@ function SourceListPanel({
         split={false}
         renderItem={(item) => (
           <List.Item key={item.id}>
-            <div
+            <button type="button"
               className={`knowledge-source-item${selectedId === item.id ? ' is-selected' : ''}`}
               onClick={() => onSelect(item.id)}
             >
@@ -915,7 +915,7 @@ function SourceListPanel({
                   {item.mainFilename} · {formatBytes(item.totalBytes)}
                 </Text>
               </div>
-            </div>
+            </button>
           </List.Item>
         )}
       />
@@ -2470,7 +2470,7 @@ function UploadModal({
         onClose();
       }}
       onOk={handleUpload}
-      okButtonProps={{ loading: uploading }}
+      okButtonProps={{ loading: uploading, disabled: !pickedFile }}
       okText={t("开始导入")}
     >
       <Space direction="vertical" style={{ width: '100%' }} size="middle">
@@ -2633,27 +2633,27 @@ function PasteModal({
         onClose();
       }}
       onOk={handleSubmit}
-      okButtonProps={{ loading: submitting }}
+      okButtonProps={{ loading: submitting, disabled: !paste.trim() }}
       okText={t("开始导入")}
       width={640}
     >
       <Space direction="vertical" style={{ width: '100%' }} size="middle">
-        <Input.TextArea
+        <label className={materialStyles.label}>{t("正文")}<Input.TextArea
           placeholder={t("在此粘贴 Markdown 正文（系统会作为虚拟 main.md 进入同一 Pipeline）")}
           value={paste}
           onChange={(event) => setPaste(event.target.value)}
           autoSize={{ minRows: 8, maxRows: 18 }}
-        />
-        <Input
+        /></label>
+        <label className={materialStyles.label}>{t("展示标题（可选）")}<Input
           placeholder={t("可选：展示标题（不填则用首个 # 标题或首段内容）")}
           value={titleHint}
           onChange={(event) => setTitleHint(event.target.value)}
-        />
-        <Input
+        /></label>
+        <label className={materialStyles.label}>{t("来源链接（可选）")}<Input
           placeholder={t("可选：来源 URL（仅作为 provenance 保存，系统不会发起网络请求）")}
           value={originUrl}
           onChange={(event) => setOriginUrl(event.target.value)}
-        />
+        /></label>
       </Space>
     </Modal>
   );

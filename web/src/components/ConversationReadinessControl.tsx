@@ -1,5 +1,6 @@
+import styles from './ChatPanel/ChatPanel.module.css';
 import { t, useLocale, formatDate, formatNumber } from '@/i18n';
-import { Alert, Button, Checkbox, Select, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Checkbox, Modal, Select, Space, Tag, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import {
   clearConversationReadiness,
@@ -171,7 +172,7 @@ export default function ConversationReadinessControl({
     && !loadingOptions;
 
   const statusSummary = context?.state === 'confirmed'
-    ? t('面试 {event} · 简历 {resume} · {selection}', { event: context.target_event_id ?? '', resume: context.resume_id ?? '', selection: context.ordered_version_ids.length ? t('已选 {count} 个重点', { count: formatNumber(context.ordered_version_ids.length) }) : t('明确空选择') })
+    ? t('{event} · {resume} · {selection}', { event: events.find(item => item.id === context.target_event_id) ? eventLabel(events.find(item => item.id === context.target_event_id)!) : t('面试信息待核对'), resume: resumes.find(item => item.id === context.resume_id) ? resumeLabel(resumes.find(item => item.id === context.resume_id)!) : t('简历信息待核对'), selection: context.ordered_version_ids.length ? t('已选 {count} 个重点', { count: formatNumber(context.ordered_version_ids.length) }) : t('明确空选择') })
     : context?.state === 'withdrawn'
       ? t('本次回复不会使用准备重点。')
       : t('尚未绑定准备重点。');
@@ -239,7 +240,7 @@ export default function ConversationReadinessControl({
   }
 
   return (
-    <section aria-labelledby="conversation-readiness-title" style={{ display: 'grid', gap: 12 }}>
+    <section className={styles.readinessControl} aria-labelledby="conversation-readiness-title">
       <div>
         <Button
           id="conversation-readiness-title"
@@ -261,6 +262,7 @@ export default function ConversationReadinessControl({
       </div>
       {error && <Alert type="error" showIcon message={t(error)} />}
       {expanded && (
+        <Modal getContainer={false} open title={t("本次面试的准备重点")} onCancel={() => !working && setExpanded(false)} footer={null} width={600}>
         <div id="conversation-readiness-panel" style={{ display: 'grid', gap: 12 }}>
           <Typography.Text type="secondary">
             {t("先选择目标面试和简历，再从当前有效的复盘重点中明确勾选；不会自动猜测目标。")}
@@ -320,7 +322,9 @@ export default function ConversationReadinessControl({
             )}
           </Space>
           {visibleVersionIds.length > 8 && <Typography.Text type="secondary">{t("最多选择 8 个准备重点。")}</Typography.Text>}
-        </div>
+          {error && <Alert type="error" showIcon message={t(error)} />}
+          <p className={styles.bindingNotice}>{t("仅影响本次对话。选择后仍需点击确认，关闭面板即可返回对话。")}</p>
+        </div></Modal>
       )}
     </section>
   );

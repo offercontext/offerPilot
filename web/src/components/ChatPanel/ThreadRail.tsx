@@ -1,6 +1,6 @@
 import { t, useLocale } from '@/i18n';
 import { useMemo, useState } from 'react';
-import { Button, Input, Popconfirm } from 'antd';
+import { Button, Input, Modal, Popconfirm } from 'antd';
 import {
   DeleteOutlined,
   EditOutlined,
@@ -54,6 +54,8 @@ export default function ThreadRail({
 }: Props) {
   const locale = useLocale();
   const [query, setQuery] = useState('');
+  const [renaming, setRenaming] = useState<Conversation>();
+  const [newTitle, setNewTitle] = useState('');
   const view: ConversationView = showArchived ? 'archived' : 'active';
   const conversationsInView = useMemo(
     () => filterConversationsByView(conversations, view),
@@ -69,9 +71,7 @@ export default function ThreadRail({
   );
 
   function renameConversation(conversation: Conversation) {
-    const title = window.prompt(t("重命名对话"), conversation.title)?.trim();
-    if (!title || title === conversation.title) return;
-    onUpdate(conversation.id, { title });
+    setRenaming(conversation); setNewTitle(conversation.title);
   }
 
   function stopActionPropagation(event: React.SyntheticEvent) {
@@ -166,6 +166,7 @@ export default function ThreadRail({
           )}
           <Popconfirm
             title={t("删除该对话？")}
+            description={<div className={styles.deleteConversation}><strong>{conversation.title || t("未命名对话")}</strong><span>{conversationModeLabel(conversation.mode)} · {dayjs(conversation.updated_at).format('YYYY-MM-DD')}</span><p>{t("删除后无法继续这段对话。希望保留记录时，可以选择归档。")}</p></div>}
             okText={t("删除")}
             cancelText={t("取消")}
             onConfirm={(event) => {
@@ -198,6 +199,9 @@ export default function ThreadRail({
 
   return (
     <aside className={styles.rail}>
+      <Modal open={!!renaming} title={t("重命名对话")} okText={t("保存")} cancelText={t("取消")} onCancel={() => setRenaming(undefined)} okButtonProps={{ disabled: !newTitle.trim() || newTitle.trim() === renaming?.title }} onOk={() => { if (renaming && newTitle.trim()) onUpdate(renaming.id, { title: newTitle.trim() }); setRenaming(undefined); }}>
+        <label htmlFor="conversation-name">{t("对话标题")}</label><Input id="conversation-name" value={newTitle} maxLength={120} showCount onChange={event => setNewTitle(event.target.value)} />
+      </Modal>
       <Button className={styles.railNew} block size="large" icon={<PlusOutlined />} onClick={onNew}>{t("新建对话")}</Button>
       <Input
         className={styles.railSearch}

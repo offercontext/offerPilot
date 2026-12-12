@@ -95,3 +95,6 @@
 
 .deleteTarget { padding:16px; background:var(--surface-sunken); border:1px solid var(--op-border); border-radius:10px; display:grid; gap:7px; }
 .deleteTarget span { color:var(--op-muted); font-size:13px; }
+
+.knowledge :global(button.knowledge-source-item) { width:100%; font:inherit; text-align:left; cursor:pointer; color:var(--op-text); }
+.knowledge :global(button.knowledge-source-item:focus-visible) { outline:2px solid var(--op-primary); outline-offset:3px; }

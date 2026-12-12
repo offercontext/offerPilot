@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Drawer, App as AntApp, Button } from 'antd';
 import {
   CloseOutlined,
+  HistoryOutlined,
   ArrowLeftOutlined,
   RobotOutlined,
   AppstoreOutlined,
@@ -387,6 +388,7 @@ function ChatPanelView({
   } = controller;
   const [offer, setOffer] = useState<Offer | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const draftContextRef = useRef(draftContext);
   draftContextRef.current = draftContext;
 
@@ -1590,6 +1592,7 @@ function ChatPanelView({
               <span>{t("返回原页面")}</span>
             </button>
           ) : null}
+          <button type="button" className={styles.mobileHistory} aria-label={t("打开历史对话")} onClick={() => setHistoryOpen(true)}><HistoryOutlined /></button>
           <div className={styles.avatar} aria-hidden="true">
             <RobotOutlined />
           </div>
@@ -1643,6 +1646,12 @@ function ChatPanelView({
           )}
         </header>
 
+        <Drawer open={historyOpen} title={t("历史对话")} width="min(360px, 100vw)" onClose={() => setHistoryOpen(false)} className={styles.mobileThreads}>
+          <ThreadRail conversations={conversations} activeId={convID} showArchived={showArchived} onViewChange={setShowArchived}
+            onSelect={(id) => { setHistoryOpen(false); selectConversation(id); }}
+            onNew={() => { setHistoryOpen(false); startNewChat(); }}
+            onDelete={removeConversation} onUpdate={handleConversationUpdate} />
+        </Drawer>
         <div className={styles.body}>
           <ThreadRail
             conversations={conversations}

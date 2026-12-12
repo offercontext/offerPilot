@@ -5,8 +5,8 @@ import { readChatImage, type ChatImageReference } from '@/services/chatImages';
 import styles from './ChatPanel.module.css';
 
 /** Fetch through the authenticated client; credentials never enter image URLs. */
-export default function ChatImagePreview({ image, localUrl, onReference, label = t("消息图片"), compact = false, previewVisible, onPreviewVisibleChange }: {
-  image?: ChatImageReference; localUrl?: string; onReference?: () => void; label?: string; compact?: boolean;
+export default function ChatImagePreview({ image, localUrl, onReference, label = t("消息图片"), filename, compact = false, previewVisible, onPreviewVisibleChange }: {
+  image?: ChatImageReference; localUrl?: string; onReference?: () => void; label?: string; filename?: string; compact?: boolean;
   onPreviewVisibleChange?: (visible: boolean) => void;
   previewVisible?: boolean;
 }) {
@@ -33,7 +33,9 @@ export default function ChatImagePreview({ image, localUrl, onReference, label =
       role="button" tabIndex={0} onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.currentTarget.click(); }
       }}
-      preview={{ visible: previewVisible, onVisibleChange: onPreviewVisibleChange }} />
+      preview={{ visible: previewVisible, onVisibleChange: onPreviewVisibleChange,
+        imageRender: (original) => <figure className={styles.previewFigure}>{original}<figcaption>{filename || label}{localUrl ? ' · ' + t("尚未发送") : ''}</figcaption></figure>,
+      }} />
       : failed ? <Button size="small" onClick={() => setAttempt((value) => value + 1)}>{t("重新加载图片")}</Button>
         : <span role="status">{t("加载图片…")}</span>}
     {onReference ? <Button size="small" type="text" onClick={onReference}>{t("再次引用")}</Button> : null}

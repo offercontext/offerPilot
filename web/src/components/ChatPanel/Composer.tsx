@@ -164,7 +164,7 @@ export default function Composer({
       )}
       {imageDrafts.length ? <div className={styles.imageRail} aria-label={t("待发送图片")} aria-live="polite">
         {imageDrafts.map((draft, imageIndex) => <div key={draft.key} className={styles.imageDraft}>
-          <ChatImagePreview image={draft.reference} localUrl={draft.previewUrl} label={t("图片 {index}", { index: imageIndex + 1 })} />
+          <ChatImagePreview compact filename={draft.name} image={draft.reference} localUrl={draft.previewUrl} label={t("图片 {index}", { index: imageIndex + 1 })} />
           <span className={styles.imageName} title={draft.name}>{draft.name}</span>
           {draft.status === 'uploading' ? <span role="status">{t("上传中…")}</span> : null}
           {draft.error ? <span role="alert" className={styles.imageError}>{draft.error}</span> : null}

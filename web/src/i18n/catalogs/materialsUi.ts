@@ -27,6 +27,8 @@ const messages: Record<string, string> = {
   "返回结构化表单": "Back to form",
   "还没有已确认的记忆": "No confirmed memories yet",
   "选择简历章节": "Choose a resume section",
-  "高级模式会直接编辑整份简历。保存前将检查结构和内容，请先核对。": "Advanced mode edits the complete resume. Review the structure and content before saving."
+  "高级模式会直接编辑整份简历。保存前将检查结构和内容，请先核对。": "Advanced mode edits the complete resume. Review the structure and content before saving.",
+  "展示标题（可选）": "Display title (optional)",
+  "来源链接（可选）": "Source link (optional)"
 };
 export default messages;
