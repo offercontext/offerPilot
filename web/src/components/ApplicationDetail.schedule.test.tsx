@@ -258,9 +258,9 @@ describe('ApplicationDetail schedule task surface', () => {
       trigger.focus();
       act(() => trigger.click());
       expect(document.querySelector('[data-testid="schedule-event-form"]')).not.toBeNull();
-    expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-initial-type')).toBe('custom');
-    expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-initial-notes')).toBe('跟进投递反馈');
-    expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-application')).toBe('7');
+      expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-initial-type')).toBe(triggerId === 'application-stage-action' ? 'custom' : 'interview');
+      expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-initial-notes')).toBe(triggerId === 'application-stage-action' ? '跟进投递反馈' : '');
+      expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-application')).toBe('7');
       act(() => button('schedule-cancel').click());
       expect(document.querySelector('[data-testid="schedule-event-form"]')).toBeNull();
       expect(document.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.textContent).toBe('进展');
