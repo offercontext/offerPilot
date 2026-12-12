@@ -40,11 +40,11 @@ const Lens = memo(function Lens() {
   return <svg className={styles.lens} viewBox="0 0 220 220" aria-hidden="true">
     <defs>
       <linearGradient id={id} x1="0" y1="0" x2="1" y2=".7">
-        <stop stopColor="#b0fff5" />
-        <stop offset=".3" stopColor="#3de6eb" />
-        <stop offset=".58" stopColor="#548aff" />
-        <stop offset=".84" stopColor="#79bbff" />
-        <stop offset="1" stopColor="#f1ffff" />
+        <stop stopColor="var(--wave-start)" />
+        <stop offset=".3" stopColor="var(--wave-cyan)" />
+        <stop offset=".58" stopColor="var(--wave-blue)" />
+        <stop offset=".84" stopColor="var(--wave-indigo)" />
+        <stop offset="1" stopColor="var(--wave-end)" />
       </linearGradient>
     </defs>
     <g fill="none" stroke={`url(#${id})`}>

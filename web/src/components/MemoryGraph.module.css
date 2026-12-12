@@ -66,6 +66,15 @@
   mask-image: radial-gradient(ellipse at 50% var(--center), transparent, #000 38%, #0009 85%);
 }
 .hub {
+  --wave-start: #57ded1;
+  --wave-cyan: #15b9d3;
+  --wave-blue: #4275ed;
+  --wave-indigo: #7568ec;
+  --wave-end: #99adff;
+  --wave-glow: #3e8bed3d;
+  --wave-hover: #3e8bed70;
+  --count-label: #425477;
+  --summary-link: #364eb5;
   position: absolute;
   top: var(--center);
   left: 50%;
@@ -75,12 +84,30 @@
   display: grid;
   place-content: center;
   justify-items: center;
-  color: #f0faff;
   border-radius: 50%;
+  pointer-events: none;
+  color: #182e5c;
+  /* The inner SVG circle is at 63 / 110 of the radius. Keep its centre
+     opaque so the connecting lines stop before reaching the text. */
+  background:
+    radial-gradient(closest-side, transparent 47%, #99baf52b 55%, #fff 57%, #ffffff8a 58%, transparent 61%),
+    radial-gradient(closest-side, #fff 32%, #f3f9ff 55%, #d8eaff 63%, #d9eaff80 76%, transparent 97%);
+  box-shadow: 0 10px 38px -15px #407bdb38, inset 0 0 22px #ffffffb3;
+}
+:global([data-theme="dark"]) .hub {
+  --wave-start: #b0fff5;
+  --wave-cyan: #3de6eb;
+  --wave-blue: #548aff;
+  --wave-indigo: #79bbff;
+  --wave-end: #f1ffff;
+  --wave-glow: #37cdfba8;
+  --wave-hover: #37cdfbe0;
+  --count-label: #c3e3fa;
+  --summary-link: #93e5ff;
+  color: #f0faff;
   background: radial-gradient(circle, #0b1c3c 3%, #10254a 36%, #114a77 46%, #1b73b0a6 53%, transparent 66%);
   text-shadow: 0 1px 12px #00162a80;
   box-shadow: 0 0 60px -12px #429bff5c, inset 0 0 28px #72cdff44;
-  pointer-events: none;
 }
 .hub::before, .hub::after {
   content: '';
@@ -95,7 +122,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 0 4px #37cdfba8);
+  filter: drop-shadow(0 0 4px var(--wave-glow));
   animation: settle 1.7s var(--op-ease) both;
 }
 .hub strong {
@@ -106,11 +133,12 @@
   line-height: 1.12;
   letter-spacing: -.04em;
 }
-.hub > span { margin-top: 3px; font-size: 13px; color: #c3e3fa; }
+.hub > span { margin-top: 3px; font-size: 13px; color: var(--count-label); }
 button.hub { border: 0; padding: 0; cursor: pointer; pointer-events: auto; }
 button.hub:focus-visible { outline: 2px solid var(--op-primary); outline-offset: 4px; }
-button.hub:is(:hover, :focus-visible) .lens { filter: drop-shadow(0 0 7px #37cdfbe0); }
-.hub small { color: #93e5ff; font: 11px/1.6 var(--op-font-sans); }
+button.hub:is(:hover, :focus-visible) .lens { filter: drop-shadow(0 0 7px var(--wave-hover)); }
+.hub small { color: var(--summary-link); font: 11px/1.6 var(--op-font-sans); }
+:global([data-theme="light"]) .hub small { margin-top: 2px; font-weight: 500; }
 .hub small :global(.anticon) { font-size: 9px; }
 .pending {
   flex: none; width: 7px; height: 7px; border-radius: 50%; background: #ffb142;
