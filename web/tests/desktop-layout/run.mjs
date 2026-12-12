@@ -165,9 +165,9 @@ try {
           return rect.top >= 0 && rect.bottom <= innerHeight;
         });
         assert.equal(bubbleVisible, true, 'global status bubble must remain inside the viewport');
-        for (const label of ['快速打开', '设置', '添加投递']) {
-          await page.locator('.op-topbar').getByRole('button', { name: label, exact: true }).click({ trial: true });
-        }
+        await page.locator('.op-topbar').getByRole('button', { name: '快速打开', exact: true }).click({ trial: true });
+        await page.getByRole('button', { name: '设置', exact: true }).and(page.locator('[data-navigation-tier="utility"]')).click({ trial: true });
+        await page.locator('.op-page-heading').getByRole('button', { name: '添加投递', exact: true }).click({ trial: true });
         const fallback = page.locator('[data-pilot-mascot-global-dock]').getByRole('button');
         await fallback.click();
         await page.getByRole('dialog').waitFor();

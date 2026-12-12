@@ -98,6 +98,7 @@ try {
   const journey = await saveAndUpdateJourneyMaterials({ context, base, api, output, pageErrors });
   const { app, archivedJd, jd, jdVersion, archivePath, archivedRecord, archiveBefore } = journey;
   await page.goto(base + '/?view=settings');
+  await page.getByRole('navigation', { name: '设置分组' }).locator('button[data-topic=mail]').filter({ hasText: '求职邮箱' }).click();
   await page.getByRole('heading', { name: '求职邮箱', exact: true }).waitFor();
   const settings = page.locator('section[aria-labelledby="job-mail-settings-title"]');
   await snap('01-default-manual-and-safety', settings);
@@ -158,9 +159,16 @@ try {
   scheduledB.setUTCHours(15, 55, 0, 0);
   await dialog.getByLabel('开始时间', { exact: true }).fill(scheduledB.toISOString());
   const evidence = dialog.locator('details[aria-label="邮件原文依据"]');
-  await evidence.locator(':scope > summary').click();
-  assert.equal(await evidence.locator('pre').isVisible(), true);
-  await evidence.locator(':scope > summary').click();
+  const sourceText = evidence.locator('pre');
+  await sourceText.waitFor({ state: 'visible' }); // Desktop shows the evidence beside the editable fields.
+  assert.match(await sourceText.innerText(), /面试安排/);
+  const evidenceToggle = evidence.locator(':scope > summary');
+  await evidenceToggle.click();
+  await sourceText.waitFor({ state: 'hidden' });
+  await evidenceToggle.click();
+  await sourceText.waitFor({ state: 'visible' });
+  await evidenceToggle.click();
+  await sourceText.waitFor({ state: 'hidden' });
   await dialog.getByRole('button', { name: '预览最终变更' }).click();
   await dialog.getByRole('heading', { name: '最终确认摘要' }).waitFor();
   assert.equal((await api('/application-events')).length, 0);
@@ -448,6 +456,7 @@ try {
   };
 
   await page.goto(base + '/?view=settings');
+  await page.getByRole('navigation', { name: '设置分组' }).locator('button[data-topic=mail]').filter({ hasText: '求职邮箱' }).click();
   await settings.getByRole('button', { name: '断开邮箱', exact: true }).click();
   await page.getByRole('dialog', { name: '断开求职邮箱？' }).getByRole('button', { name: '确认断开', exact: true }).click();
   await waitForMailState(() => api('/job-mail/status'), state => state.connection.status === 'disconnected');
@@ -504,8 +513,14 @@ try {
   await fs.writeFile(path.join(output, 'result.json'), JSON.stringify({ passed: true, checks, exactPreparation, sameCaseJourney, communicationDates, exactDebrief, applicationStrategy, externalRequests: blocked, pageErrors, waitDiagnostic, syntheticOnly: true }, null, 2));
   console.log(JSON.stringify({ passed: true, checks, output }));
 } catch (error) {
-  await page.locator('input[type=password]').evaluateAll(inputs => inputs.forEach(input => { input.value = ''; }));
-  await snap('failure');
   console.error(error);
+  // Only save a failure screenshot if the page can still clear its sensitive
+  // controls. A closed page must not hide the original assertion failure.
+  try {
+    await page.locator('input[type=password]').evaluateAll(inputs => inputs.forEach(input => { input.value = ''; }));
+    await snap('failure');
+  } catch (captureError) {
+    console.error('Synthetic failure screenshot unavailable:', captureError.message);
+  }
   process.exitCode = 1;
 } finally { await browser.close(); }

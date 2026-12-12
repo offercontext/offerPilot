@@ -6,13 +6,13 @@ const cases = [
   { key: 'singapore', timeZone: 'Asia/Singapore', locale: 'zh-CN',
     submitted: '2026-11-30T16:05:00', event: '2026-11-30T16:05:00Z', outcome: '2026-12-01T16:05:00',
     submissionDay: '2026-12-01', eventDay: '2026-12-01', outcomeDay: '2026-12-02', bodyDate: '2026年12月1日',
-    details: '查看详情', facts: '投递事实与结果', generate: '生成草稿', copy: '复制完整内容',
+    details: '查看详情', facts: '投递事实与结果', communicationTab: '沟通草稿', generate: '生成草稿', copy: '复制完整内容',
     copied: '完整草稿已复制', thank: '面试感谢信', submissionEvidence: '投递时间', eventEvidence: '日程',
     outcomeEvidence: '结果', outcomeResult: '进入下一阶段', linkedEvent: '第 2 轮面试' },
   { key: 'new-york', timeZone: 'America/New_York', locale: 'en-US',
     submitted: '2026-07-15T04:30:00', event: '2026-07-16T04:30:00Z', outcome: '2026-07-17T04:30:00',
     submissionDay: '2026-07-15', eventDay: '2026-07-16', outcomeDay: '2026-07-17', bodyDate: '7/15/2026',
-    details: 'View details', facts: 'Application facts and outcomes', generate: 'Generate draft', copy: 'Copy full content',
+    details: 'View details', facts: 'Application facts and outcomes', communicationTab: 'Message drafts', generate: 'Generate draft', copy: 'Copy full content',
     copied: 'Full draft copied', thank: 'Interview thank-you', submissionEvidence: 'Applied', eventEvidence: 'Event',
     outcomeEvidence: 'Outcome', outcomeResult: 'Advanced to next stage', linkedEvent: 'Interview round 2' },
 ];
@@ -88,7 +88,10 @@ export async function verifyCommunicationDates({ browser, base, output }) {
       await card.getByTitle(scenario.details, { exact: true }).click();
       await page.locator('#application-preparation-tab').click();
       await page.locator('#application-preparation-panel').getByRole('button', { name: scenario.facts, exact: true }).click();
-      const panel = page.locator('section[aria-labelledby="communication-draft-title"]');
+      const drawer = page.getByRole('dialog', { name: scenario.facts, exact: true });
+      await drawer.getByRole('heading', { name: companyName, exact: true }).waitFor();
+      await drawer.getByRole('tab', { name: scenario.communicationTab, exact: true }).click();
+      const panel = drawer.locator('section[aria-labelledby="communication-draft-title"]');
       await panel.waitFor();
       const panelButton = label => panel.getByRole('button').filter({ hasText: label });
       await panelButton(scenario.generate).click();

@@ -53,6 +53,7 @@ async function awaitRun(previous, expected) {
 }
 try {
   await page.goto(base + '/?view=settings');
+  await page.getByRole('navigation', { name: '设置分组' }).locator('button[data-topic=mail]').filter({ hasText: '求职邮箱' }).click();
   await settings.getByRole('button', { name: '连接合成测试邮箱', exact: true }).click();
   const scope = page.getByRole('dialog', { name: '连接合成测试邮箱' });
   await scope.getByLabel('INBOX', { exact: true }).check();
@@ -71,6 +72,7 @@ try {
   assert.equal(result.run.progress.candidates, 1);
   assert.equal((await api('/application-events')).length, 0);
   await page.reload();
+  await page.getByRole('navigation', { name: '设置分组' }).locator('button[data-topic=mail]').filter({ hasText: '求职邮箱' }).click();
   await settings.getByText('最近任务：本次已完成', { exact: true }).waitFor();
   await screenshot('10-synthetic-automatic-tick-completed');
   checks.push('Real runtime loop tick starts due automatic work; unopened business events remain zero');
@@ -85,6 +87,7 @@ try {
   assert.equal(result.connection.sync_mode, 'manual');
   assert.equal(result.connection.next_run_at, null);
   await page.reload();
+  await page.getByRole('navigation', { name: '设置分组' }).locator('button[data-topic=mail]').filter({ hasText: '求职邮箱' }).click();
   await settings.getByText('最近任务：本次失败', { exact: true }).waitFor();
   assert.equal(await settings.getByRole('switch', { name: '自动同步' }).getAttribute('aria-checked'), 'false');
   await screenshot('11-synthetic-three-failures-paused');
@@ -93,6 +96,7 @@ try {
   await api('/job-mail/fixture-scheduler/recover', 'POST');
   await api('/job-mail/fixture-scheduler/cooldown', 'POST');
   await page.reload();
+  await page.getByRole('navigation', { name: '设置分组' }).locator('button[data-topic=mail]').filter({ hasText: '求职邮箱' }).click();
   await settings.getByRole('button', { name: '立即同步', exact: true }).click();
   result = await awaitRun(result.run.id, 'completed');
   assert.equal(result.run.trigger, 'manual');
@@ -100,6 +104,7 @@ try {
   assert.equal(result.connection.next_run_at, null);
   assert.equal((await api('/job-mail/suggestions')).total, 1);
   await page.reload();
+  await page.getByRole('navigation', { name: '设置分组' }).locator('button[data-topic=mail]').filter({ hasText: '求职邮箱' }).click();
   await settings.getByText('最近任务：本次已完成', { exact: true }).waitFor();
   await screenshot('12-synthetic-manual-recovery-no-auto-resume');
   checks.push('Manual UI retry succeeds without duplicate suggestion or silently re-enabling automatic');

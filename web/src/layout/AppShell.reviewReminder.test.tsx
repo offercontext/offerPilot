@@ -204,7 +204,11 @@ describe('exact review reminder across mounted surfaces', () => {
     await vi.waitFor(() => expect(form()).toBeTruthy());
     expect(mock.events).toHaveBeenCalledWith({ application_id: 22 });
     expect(mock.notes).toHaveBeenCalledWith(22);
-    expect(form()?.textContent).toContain('第 2 轮');
+    const lockedSummary = [...(form()?.querySelectorAll('strong') ?? [])]
+      .find(element => element.textContent?.includes('岗位 B'))?.parentElement;
+    expect(lockedSummary?.textContent).toContain('事件已锁定');
+    expect(lockedSummary?.textContent).toContain('第 2 轮');
+    expect(lockedSummary?.textContent).not.toContain('第 1 轮');
     expect(form()?.querySelectorAll('[role="combobox"]:disabled').length).toBeGreaterThanOrEqual(2);
     expect(mock.save).not.toHaveBeenCalled();
     expect(window.location.search).toBe('?view=board');

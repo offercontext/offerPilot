@@ -7,7 +7,7 @@ import { DndContext, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import KanbanBoard from '../../src/components/KanbanBoard';
 import Sidebar from '../../src/layout/Sidebar';
-import TopBar from '../../src/layout/TopBar';
+import TopBar, { PageAction } from '../../src/layout/TopBar';
 import { ThemeProvider } from '../../src/theme/ThemeContext';
 import { darkTheme, lightTheme } from '../../src/theme/antdTheme';
 import type { Application } from '../../src/types/application';
@@ -40,8 +40,9 @@ function Fixture() {
       <Layout className="op-app-shell" style={{ minHeight: '100dvh', background: 'var(--op-layout-bg)' }} hasSider>
         <Sidebar view="board" onChange={() => {}} reminderCount={2} />
         <Layout className="op-app-main" style={{ background: 'var(--op-layout-bg)', minWidth: 0, width: '100%' }}>
-          <TopBar onSearch={() => {}} onOpenSettings={() => {}} primaryAction={{ label: '添加投递', onClick: () => {} }} />
+          <TopBar onSearch={() => {}} onOpenSettings={() => {}} />
           <Layout.Content className="op-app-content" style={{ padding: '0 24px 24px' }}>
+            <header className="op-page-heading"><div><h1>我的投递</h1><small>{records.length} 个职位</small></div>{records.length > 0 && <PageAction primaryAction={{ label: '添加投递', onClick: () => {} }} />}</header>
             <Tabs activeKey="board" items={[{ key: 'board', label: '看板' }, { key: 'list', label: '列表' }]} />
             <div data-kanban-fixture><KanbanBoard applications={records} onOpenDetail={setDetail} /></div>
           </Layout.Content>

@@ -21,10 +21,11 @@ async function openPreparation(page, base, app) {
   return page.locator('#application-preparation-panel');
 }
 
-async function openFacts(preparation, page) {
+async function openFacts(preparation, page, app) {
   await preparation.getByRole('button', { name: '投递事实与结果', exact: true }).click();
-  const drawer = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: / · 投递事实与结果$/ }) });
-  await drawer.waitFor();
+  const drawer = page.getByRole('dialog', { name: '投递事实与结果', exact: true });
+  await drawer.getByRole('heading', { name: app.company_name, exact: true }).waitFor();
+  await drawer.getByText(app.position_name, { exact: true }).waitFor();
   await waitForMailState(() => page.locator('.ant-drawer-content-wrapper').evaluateAll(elements =>
     elements.every(element => element.getAnimations().every(animation => animation.playState !== 'running'))), Boolean);
   return drawer;
@@ -104,7 +105,7 @@ export async function saveAndUpdateJourneyMaterials({ context, base, api, output
     assert.deepEqual(await api(archivePath), []);
     const preparation = await openPreparation(page, base, app);
     await preparation.getByText('当前 JD · 版本 1', { exact: true }).waitFor();
-    const drawer = await openFacts(preparation, page);
+    const drawer = await openFacts(preparation, page, app);
     // Ant's selected label covers the read-only search input; use its real keyboard control.
     await drawer.getByRole('combobox', { name: '实际提交的简历' }).press('ArrowDown');
     await visibleOption(page, archivedResume.title).click();
@@ -138,6 +139,7 @@ export async function saveAndUpdateJourneyMaterials({ context, base, api, output
     assert.equal(archivedRecord.submitted_at, '2026-01-15T04:30:00');
     assert.equal(archivedRecord.source_states.jd, 'current');
     assert.deepEqual(await api(archivePath), [archivedRecord]);
+    await drawer.getByRole('tab', { name: '历史记录', exact: true }).click();
     await drawer.getByRole('article').filter({ has: page.getByText(snapshotNote, { exact: true }) }).getByText(new RegExp(`^2026-01-15 \\d{2}:\\d{2} · ${archivedResume.title} · JD v1 · 档案 #${archivedRecord.id}$`)).waitFor();
     await drawer.screenshot({ path: path.join(output, 'same-case-ui-save-v1.png') });
     console.log('Same-case journey: UI archive saved and read back for B v1');
@@ -187,7 +189,8 @@ export async function copyJourneyFollowUp({ page, base, api, output, journey, ev
   assert.ok(bBefore.events.some(event => event.id === eventB.id && event.application_id === app.id));
   try {
     const preparation = await openPreparation(page, base, app);
-    const drawer = await openFacts(preparation, page);
+    const drawer = await openFacts(preparation, page, app);
+    await drawer.getByRole('tab', { name: '沟通草稿', exact: true }).click();
     const panel = drawer.locator('section[aria-labelledby="communication-draft-title"]');
     await panel.waitFor();
     const button = label => panel.getByRole('button').filter({ hasText: label });

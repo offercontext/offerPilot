@@ -96,8 +96,8 @@ export async function verifyApplicationStrategy({ browser, base }) {
     await card.getByTitle('查看详情', { exact: true }).click();
     await page.locator('#application-preparation-tab').click();
     await page.locator('#application-preparation-panel').getByRole('button', { name: '投递事实与结果', exact: true }).click();
-    const drawer = page.getByRole('dialog').filter({ hasText: 'APPLICATION EVIDENCE ARCHIVE' });
-    await drawer.getByText('历史与来源风险', { exact: true }).waitFor();
+    const drawer = page.getByRole('dialog', { name: '投递事实与结果', exact: true });
+    await drawer.getByRole('heading', { name: companyName, exact: true }).waitFor();
     return drawer;
   }
   try {
@@ -123,6 +123,7 @@ export async function verifyApplicationStrategy({ browser, base }) {
     allowed.add('/api' + bOutcomePath);
     allowed.add('/api' + strategyPath);
     const bFacts = await openFacts(b.app.company_name);
+    await bFacts.getByRole('tab', { name: '记录结果', exact: true }).click();
     await select(bFacts.getByLabel('关联投递档案', { exact: true }), archiveLabel(b1, '10:00'));
     await select(bFacts.getByLabel('关联投递档案', { exact: true }), archiveLabel(b2, '15:00'));
     const eventControl = bFacts.getByLabel('关联日程（可选）', { exact: true });
@@ -135,9 +136,11 @@ export async function verifyApplicationStrategy({ browser, base }) {
     assert.equal(interview.application_event_id, second.id);
     assert.equal(interview.submission_snapshot_id, b2.id);
     assert.ok((await api(bOutcomePath)).some(item => item.id === interview.id && item.application_event_id === second.id && item.submission_snapshot_id === b2.id));
+    await bFacts.getByRole('tab', { name: '历史记录', exact: true }).click();
     await bFacts.locator('article').filter({ hasText: rounds[1] }).getByText(archiveLabel(b2, '15:00'), { exact: true }).waitFor();
 
     const aFacts = await openFacts(a.app.company_name);
+    await aFacts.getByRole('tab', { name: '历史记录', exact: true }).click();
     await aFacts.getByRole('button', { name: '把改法带到下一次投递' }).click();
     const panel = aFacts.getByRole('region', { name: '投递改法跟进' });
     await panel.getByRole('textbox', { name: '下一次的具体改法' }).fill('Add a verifiable project metric');

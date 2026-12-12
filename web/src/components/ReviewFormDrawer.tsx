@@ -158,7 +158,7 @@ export default function ReviewFormDrawer({
       </div>
       <Form form={form} layout="vertical" onFinish={handleSubmit}
         onValuesChange={lockedEvent ? (_changed, values) => onLockedDraftChange?.(values) : undefined}>
-        {lockedEvent && initialApplication ? <div className={styles.eventSummary}><strong>{initialApplication.company_name} · {initialApplication.position_name}</strong><span>{lockedEvent.subtype || t("面试")} · {new Date(lockedEvent.scheduled_at).toLocaleString(getLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}<br />{t("事件已锁定")}</span></div> : null}
+        {lockedEvent && initialApplication ? <div className={styles.eventSummary}><strong>{initialApplication.company_name} · {initialApplication.position_name}</strong><span>{lockedEvent.subtype || t("面试")} · {Number.isSafeInteger(lockedEvent.round) && lockedEvent.round > 0 ? `${t("第 {value0} 轮", { value0: lockedEvent.round })} · ` : ""}{new Date(lockedEvent.scheduled_at).toLocaleString(getLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}<br />{t("事件已锁定")}</span></div> : null}
         <Form.Item hidden={Boolean(lockedEvent)} name="application_id" label={t("关联投递")}>
           <Select
             allowClear
