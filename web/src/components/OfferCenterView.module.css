@@ -1,0 +1,6 @@
+.page { display: grid; gap: 22px; color: var(--op-ink); min-width: 0; }
+.page > :global(.ant-row:first-child) { gap: 14px; }
+.page > :global(.ant-row:first-child > .ant-col) { min-width: 0; }
+.page > :global(.ant-empty) { min-height: 320px; display: grid; align-content: center; justify-items: center; padding: 26px; background: var(--op-surface); border: 1px solid var(--op-border); border-radius: 15px; }
+.estimateNote { margin: 0; padding: 15px 18px; border: 1px solid var(--op-border); border-radius: 10px; background: var(--op-surface); color: var(--op-muted); font-size: 13px; line-height: 1.8; }
+@media (max-width: 600px) { .page { gap: 18px; } .page > :global(.ant-row:first-child) { flex-direction: column; align-items: start; } .page > :global(.ant-row:first-child .ant-space) { flex-wrap: wrap; } }

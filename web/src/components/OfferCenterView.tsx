@@ -2,7 +2,7 @@ import { liveText } from '@/i18n/liveText';
 import { t, useLocale } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Row, Col, Button, Space, Spin, Empty, Typography, message } from 'antd';
+import { Alert, Row, Col, Button, Checkbox, Space, Spin, Empty, Typography, message } from 'antd';
 import { PlusOutlined, SwapOutlined } from '@ant-design/icons';
 import type { Application } from '@/types/application';
 import type { Offer } from '@/types/offer';
@@ -13,8 +13,10 @@ import OfferCompareDrawer from '@/components/OfferCompareDrawer';
 import OfferComparisonDimensionPanel from '@/components/OfferComparisonDimensionPanel';
 import { findEvidenceFocusRecord } from '@/lib/pilotEvidenceFocus';
 import { getOfferWorkspaceMode, listMissingOfferFacts, listOfferBindingState } from './offerWorkspaceModel';
+import styles from './OfferCenterView.module.css';
 
 interface Props {
+  pageAction?: React.ReactNode;
   applications: Application[];
   onCoach: (offer: Offer) => void;
   onAddApplication?: () => void;
@@ -33,6 +35,7 @@ interface Props {
 }
 
 export default function OfferCenterView({
+  pageAction,
   applications,
   onCoach,
   onAddApplication,
@@ -153,7 +156,7 @@ export default function OfferCenterView({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 16 }} data-offer-workspace-mode={mode}>
+    <div className={styles.page} data-offer-workspace-mode={mode}>
       <Row justify="space-between" align="middle">
         <Col>
           <Typography.Title level={2} style={{ margin: 0 }}>Offer</Typography.Title>
@@ -164,7 +167,7 @@ export default function OfferCenterView({
             <Space>
               <Button icon={<SwapOutlined />} disabled={selectedIds.length < 2} onClick={() => setCompareOpen(true)}>{t("开始比较（已选 {count}）", { count: selectedIds.length })}
               </Button>
-                <Button icon={<PlusOutlined />} onClick={openCreateOffer}>{t("录入 Offer")}</Button>
+                {pageAction ?? <Button type="primary" icon={<PlusOutlined />} onClick={openCreateOffer}>{t("录入 Offer")}</Button>}
             </Space>
           ) : null}
         </Col>
@@ -209,9 +212,12 @@ export default function OfferCenterView({
         </>
       ) : null}
       {mode === 'selection' ? (
+        <Checkbox checked={offers.length > 0 && selectedIds.length === offers.length} indeterminate={selectedIds.length > 0 && selectedIds.length < offers.length} onChange={(event) => setSelectedIds(event.target.checked ? offers.map((offer) => offer.id) : [])}>{t("全选")}</Checkbox>
+      ) : null}
+      {mode === 'selection' ? (
         <Row gutter={[16, 16]}>
           {offers.map((offer) => (
-            <Col key={offer.id} xs={24} sm={12} md={8}>
+            <Col key={offer.id} xs={24} sm={12} xl={12}>
               <OfferCard
                 offer={offer}
                 emphasis="secondary"
@@ -228,6 +234,7 @@ export default function OfferCenterView({
           ))}
         </Row>
       ) : null}
+      {mode !== 'entry' ? <p className={styles.estimateNote}>{t("年薪按月薪与计薪月数计算，首年现金另加一次性签字费。")}</p> : null}
       <AddOfferForm
         open={addOpen}
         onClose={() => setAddOpen(false)}

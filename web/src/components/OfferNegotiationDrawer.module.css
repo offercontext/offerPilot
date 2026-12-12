@@ -184,3 +184,31 @@
     grid-template-columns: 1fr;
   }
 }
+.workspace { padding: 0; max-width: 1120px; margin-inline: auto; }
+.header h2 { font-size: 25px; font-weight: 650; line-height: 1.45; }
+.header { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 16px; }
+.header > p { grid-column: 1; line-height: 1.8; }
+.header > button { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+.workflowGuide { padding: 20px; border-color: var(--op-border); background: var(--op-surface); border-radius: 14px; box-shadow: var(--op-shadow-sm); }
+.workflowSteps { margin-block: 5px 10px; gap: 12px; }
+.workflowSteps li { padding: 9px; border-radius: 9px; background: var(--surface-sunken); }
+.workflowSteps li[data-active='true'] { color: var(--op-primary); background: var(--op-tint, var(--surface-sunken)); }
+.briefFieldset, .factsSection { padding: 22px; border: 1px solid var(--op-border); border-radius: 14px; background: var(--op-surface); box-shadow: var(--op-shadow-sm); }
+.factsSection > p { margin: 0 0 8px; color: var(--op-muted); font-size: 13px; line-height: 1.8; }
+.proposalSection { margin-top: 22px; }
+.proposalSection h3 { font-size: 17px; }
+.workflowActions { border-top: 1px solid var(--op-border); margin-top: 10px; padding-top: 14px; }
+@media (min-width:1000px) {
+  .workspace { grid-template-columns: minmax(0,1.6fr) minmax(280px,1fr); gap: 20px; }
+  .workspace > * { grid-column: 1; min-width: 0; }
+  .workspace > .header { grid-column: 1 / -1; grid-row: 1; }
+  .workspace > .workflowGuide { grid-column: 1 / -1; grid-row: 2; }
+  .workspace > .factsSection { grid-column: 2; grid-row: 3 / span 4; position: sticky; top: 16px; }
+}
+@media (max-width:600px) {
+  .workspace { gap: 16px; }
+  .workflowGuide, .briefFieldset, .factsSection { padding: 18px; }
+  .header h2 { font-size: 22px; }
+  .workflowSteps { gap: 7px; }
+  .workflowSteps li { font-size: 12px; padding: 9px 5px; }
+}

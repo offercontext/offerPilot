@@ -2,12 +2,13 @@
   min-width: 0;
   height: 100%;
   border-radius: 14px;
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--op-ink, #111827) 6%, transparent);
+  box-shadow: var(--op-shadow-sm);
+  border-color: var(--op-border);
 }
 
 .heading {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -31,8 +32,9 @@
 .salary {
   margin-top: 12px;
   color: var(--op-ink, #111827);
-  font-size: 24px;
-  font-weight: 720;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--op-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -57,3 +59,19 @@
 .actions :global(.ant-btn) {
   min-height: 40px;
 }
+.card :global(.ant-card-head) { padding: 20px 22px 0; border-bottom: 0; min-height: 0; }
+.card :global(.ant-card-head-wrapper) { gap: 12px; align-items: start; }
+.card :global(.ant-card-head-title) { overflow: visible; }
+.card :global(.ant-card-extra) { flex: none; }
+.card :global(.ant-card-body) { padding: 12px 22px 22px; }
+.card[data-selected] { border-color: var(--op-primary); box-shadow: inset 0 0 0 1px var(--op-primary), var(--op-shadow-sm); }
+.company { font-size: 18px; }
+.salaryGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; padding: 18px; margin-top: 20px; border: 1px solid var(--op-border); border-radius: 11px; background: var(--surface-sunken); }
+.salaryGrid > div { display: grid; gap: 9px; min-width: 0; }
+.salaryGrid span { color: var(--op-muted); font-size: 13px; }
+.salaryGrid strong { font-size: 28px; line-height: 1.3; font-weight: 650; color: var(--op-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.facts { font-size: 13px; color: var(--op-muted); }
+.perks { color: var(--op-muted); font-size: 14px; line-height: 1.7; margin: 14px 0 0; }
+.actions { align-items: center; padding-top: 16px; margin-top: 18px; border-top: 1px solid var(--op-border); }
+.actions > button:first-child { margin-right: auto; }
+@media (max-width:600px) { .card :global(.ant-card-head) { padding: 18px 18px 0; } .card :global(.ant-card-body) { padding: 12px 18px 18px; } .salaryGrid { padding: 15px; } .salaryGrid strong { font-size: 25px; } .actions { gap: 6px; } .actions :global(.ant-btn) { padding-inline: 9px; font-size: 13px; } }

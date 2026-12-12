@@ -3,6 +3,7 @@ import { Card, Collapse, Descriptions } from 'antd';
 import { OFFER_STATUS_LABELS, type OfferNegotiationSnapshot } from '@/types/offer';
 import { SourceStateTag, type SourceState } from '../ui/SourceStateTag';
 import styles from './OfferNegotiationPresentation.module.css';
+import { formatCash, formatOfferDeadline } from '../offerComparisonModel';
 
 interface Props {
   offer: OfferNegotiationSnapshot['offer_snapshot'];
@@ -24,10 +25,10 @@ export default function OfferSnapshotSummary({ offer, brief, sourceState }: Prop
       <Descriptions.Item label={t("职位")}>{offer.position_name}</Descriptions.Item>
       <Descriptions.Item label={t("状态")}>{OFFER_STATUS_LABELS[offer.status]}</Descriptions.Item>
       <Descriptions.Item label={t("月薪与月数")}>{formatMonthly(offer)}</Descriptions.Item>
-      <Descriptions.Item label={t("签字费")}>{offer.signing_bonus == null ? t("尚未填写") : offer.signing_bonus}</Descriptions.Item>
+      <Descriptions.Item label={t("签字费")}>{offer.signing_bonus == null ? t("尚未填写") : formatCash(offer.signing_bonus)}</Descriptions.Item>
       <Descriptions.Item label={t("股权")}>{offer.equity || t("尚未填写")}</Descriptions.Item>
       <Descriptions.Item label={t("福利")}>{offer.perks || t("尚未填写")}</Descriptions.Item>
-      <Descriptions.Item label={t("截止时间")}>{offer.deadline || t("尚未填写")}</Descriptions.Item>
+      <Descriptions.Item label={t("截止时间")}>{offer.deadline ? formatOfferDeadline(offer.deadline) : t("尚未填写")}</Descriptions.Item>
       <Descriptions.Item label={t("备注")}>{offer.notes || t("尚未填写")}</Descriptions.Item>
       </Descriptions>
     </div>
@@ -63,8 +64,8 @@ export default function OfferSnapshotSummary({ offer, brief, sourceState }: Prop
       <div className={styles.snapshotFacts} data-section="fixed-facts-summary">
         <span>{t("状态：")}{OFFER_STATUS_LABELS[offer.status]}</span>
         <span>{t("月薪与月数：")}{formatMonthly(offer)}</span>
-        <span data-testid="snapshot-signing-bonus">{t("签字费：")}{offer.signing_bonus == null ? t("尚未填写") : offer.signing_bonus}</span>
-        <span>{t("截止时间：")}{offer.deadline || t("尚未填写")}</span>
+        <span data-testid="snapshot-signing-bonus">{t("签字费：")}{offer.signing_bonus == null ? t("尚未填写") : formatCash(offer.signing_bonus)}</span>
+        <span>{t("截止时间：")}{offer.deadline ? formatOfferDeadline(offer.deadline) : t("尚未填写")}</span>
       </div>
       {offer.dimensions.length > 0 && (
         <div className={styles.customDimensionSummary} data-section="custom-dimensions-summary">

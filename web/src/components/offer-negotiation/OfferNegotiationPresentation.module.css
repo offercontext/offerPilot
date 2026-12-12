@@ -1,3 +1,21 @@
+.snapshotCard { margin-bottom: 0; box-shadow: none; background: var(--surface-sunken); border-color: var(--op-border); }
+.snapshotCard :global(.ant-card-body) { padding: 16px; }
+.snapshotHeader { align-items: start; gap: 12px; }
+.snapshotHeader strong { color: var(--op-ink); font-size: 17px; }
+.snapshotHeader span { line-height: 1.7; }
+.snapshotFacts, .briefSummary { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; font-size: 13px; line-height: 1.7; }
+.briefForm { gap: 9px; margin-bottom: 18px; }
+.briefForm label { font-size: 14px; font-weight: 550; margin-top: 10px; }
+.fieldError { color: var(--op-error); }
+.proposalCard { padding: 20px; border-color: var(--op-border); border-radius: 13px; box-shadow: var(--op-shadow-sm); }
+.proposalCardSelected { border-color: var(--op-primary); }
+.briefSummary, .customDimensionSummary { border-top-color: var(--op-border); }
+.proposalText, .rationale { line-height: 1.8; }
+.evidenceDetails { background: var(--surface-sunken); }
+.proposalMain :global(.ant-checkbox-wrapper) { align-items: start; }
+.proposalMain :global(.ant-checkbox) { align-self: start; margin-top: 5px; }
+@media (max-width:600px) { .proposalCard { padding: 17px; } .snapshotHeader { flex-wrap: wrap; } .evidenceDetails > div { grid-template-columns: minmax(0,1fr); gap: 5px; } }
+
 .snapshotCard {
   margin-bottom: 16px;
   border-radius: 14px;

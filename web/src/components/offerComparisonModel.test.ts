@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Offer } from '@/types/offer';
-import { annualSalaryEstimate, comparisonInsights, deadlineDay, isSameKnownRow, textFact } from './offerComparisonModel';
+import { annualSalaryEstimate, comparisonInsights, deadlineDay, firstYearCashEstimate, isSameKnownRow, textFact } from './offerComparisonModel';
 
 const offer = (patch: Partial<Offer> = {}): Offer => ({
   id: 1, application_id: 1, company_name: '远帆科技', position_name: '后端工程师', status: 'pending',
@@ -36,9 +36,25 @@ describe('Offer comparison facts', () => {
       .toMatchObject({ missingCount: 3, uncertainCount: 1, missingLabels: ['期权', '福利'] });
   });
 
-  it.each(['2026-02-30', '2026-13-01', '9月18日', '', '2026-09-18T00:00:00Z'])('does not invent day differences from %s', (value) => {
+  it.each(['2026-02-30', '2026-13-01', '9月18日', '', '2026-09-18T00:00:00', '2026-02-30T10:00:00Z'])('does not invent day differences from %s', (value) => {
     expect(deadlineDay(value)).toBeNull();
     expect(comparisonInsights([offer(), offer({ id: 2, deadline: value })]).deadlineGap).toBeNull();
+  });
+
+  it('compares zoned timestamps using the displayed calendar day', () => {
+    const timestamp = '2026-09-18T23:30:00+08:00';
+    const date = new Date(timestamp);
+    const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    expect(deadlineDay(timestamp)).toBe(deadlineDay(day));
+    expect(comparisonInsights([offer({ deadline: timestamp }), offer({ id: 2, deadline: day })]).deadlineGap).toBe(0);
+  });
+
+  it('keeps first-year signing cash separate from annual salary and ignores stale total cash', () => {
+    const source = offer({ base_monthly: 26000, months_per_year: 14, signing_bonus: 10000, total_cash: 999999 });
+    expect(annualSalaryEstimate(source)).toBe(364000);
+    expect(firstYearCashEstimate(source)).toBe(374000);
+    expect(firstYearCashEstimate(offer({ signing_bonus: Number.NaN }))).toBeNull();
+    expect(firstYearCashEstimate(offer({ signing_bonus: 0 }))).toBe(400000);
   });
 
   it('uses calendar days across month/year boundaries and leap days', () => {

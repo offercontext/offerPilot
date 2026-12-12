@@ -25,8 +25,25 @@ export function annualSalaryEstimate(offer: Offer): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/** Date-only Offer deadlines are calendar dates, not local-midnight instants. */
+export function firstYearCashEstimate(offer: Offer): number | null {
+  const annual = annualSalaryEstimate(offer);
+  return annual !== null && Number.isFinite(offer.signing_bonus) && offer.signing_bonus >= 0 && Number.isFinite(annual + offer.signing_bonus) ? annual + offer.signing_bonus : null;
+}
+
+export function formatOfferDeadline(value: string): string {
+  if (deadlineDay(value) === null) return value || t("待确认");
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = dateOnly ? new Date(value + 'T12:00:00') : new Date(value);
+  return new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric', ...(!dateOnly ? { hour: '2-digit', minute: '2-digit', hour12: false } as const : {}) }).format(date);
+}
+
+/** Date-only deadlines keep their calendar date. Timestamp deadlines use the display timezone. */
 export function deadlineDay(value: string): number | null {
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
+    if (deadlineDay(value.slice(0,10)) === null) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.valueOf()) ? null : Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(0);

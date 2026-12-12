@@ -6,6 +6,7 @@ import { OFFER_STATUS_LABELS, OFFER_STATUS_COLORS } from '@/types/offer';
 import { createPilotAttachmentDragBinding } from './PilotAttachmentHandle';
 import { listOfferBindingState } from './offerWorkspaceModel';
 import styles from './OfferCard.module.css';
+import { annualSalaryEstimate, firstYearCashEstimate, formatOfferDeadline } from './offerComparisonModel';
 
 const { Text } = Typography;
 
@@ -33,6 +34,8 @@ export default function OfferCard({ offer, selectable = true, selected, onToggle
   const resolvedApplicationLinkState = applicationLinkState ?? (bindingState === 'bound' ? 'available' : 'unbound');
   const historicalReadOnly = resolvedApplicationLinkState === 'unbound';
   const startPreparation = onNegotiation ?? onCoach;
+  const annual = annualSalaryEstimate(offer);
+  const firstYear = firstYearCashEstimate(offer);
   const offerDragBinding = onAttachToPilot
     ? createPilotAttachmentDragBinding({
         kind: 'offer',
@@ -45,7 +48,7 @@ export default function OfferCard({ offer, selectable = true, selected, onToggle
     <Card
       size="small"
       className={styles.card}
-      style={{ borderColor: OFFER_STATUS_COLORS[offer.status] }}
+      data-selected={selected || undefined}
       {...offerDragBinding}
       title={
         <Space className={styles.heading}>
@@ -56,6 +59,10 @@ export default function OfferCard({ offer, selectable = true, selected, onToggle
       extra={<Tag color={OFFER_STATUS_COLORS[offer.status]}>{OFFER_STATUS_LABELS[offer.status]}</Tag>}
     >
       <div className={styles.position} title={offer.position_name}>{offer.position_name}</div>
+      <div className={styles.salaryGrid}>
+        <div><span>{t("年薪估算")}</span><strong>{annual === null ? t("待确认") : formatWan(annual)}</strong></div>
+        <div><span>{t("首年现金估算")}</span><strong>{firstYear === null ? t("待确认") : formatWan(firstYear)}</strong></div>
+      </div>
       <div className={styles.salary}>
         {offer.base_monthly > 0 ? `${offer.base_monthly / 1000}K` : t("月薪待确认")}
         {offer.months_per_year > 0 ? t(" × {months_per_year} 薪", { months_per_year: offer.months_per_year }) : t(" · 年薪月数待确认")}
@@ -63,10 +70,10 @@ export default function OfferCard({ offer, selectable = true, selected, onToggle
       <div className={styles.facts}>{t("签字费 ")}{offer.signing_bonus == null ? t("尚未填写") : formatWan(offer.signing_bonus)}
         {offer.equity ? t(" · 期权 {equity}", { equity: offer.equity }) : ''}
         <br />
-        {offer.total_cash > 0 ? t("年总包约 {value}", { value: formatWan(offer.total_cash) }) : t("年总包待确认")}
-        {offer.deadline ? t(" · 截止 {deadline}", { deadline: offer.deadline }) : ''}
+        {offer.deadline ? t(" · 截止 {deadline}", { deadline: formatOfferDeadline(offer.deadline) }) : ''}
         {offer.application_id ? t(" · 关联投递 #{application_id}", { application_id: offer.application_id }) : t(" · 无关联投递")}
       </div>
+      {offer.perks ? <p className={styles.perks}>{t("福利")} · {offer.perks}</p> : null}
       <div className={styles.actions}>
         {startPreparation && !historicalReadOnly && (
           <Button type={emphasis === 'primary' ? 'primary' : 'default'} data-action="start-negotiation" onClick={() => startPreparation(offer)}>{t("准备谈薪")}</Button>

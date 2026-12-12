@@ -59,3 +59,33 @@
 @media (max-width: 1100px) { .header { flex-direction: column; align-items: flex-start; gap: 14px; } .insights > div { padding: 14px; } .insights > div > :global(.anticon) { display: none; } .summary { padding: 16px; } }
 @media (max-width: 760px) { .workspace { padding: 18px 14px; border-radius: 12px; } .header h2 { font-size: 24px; } .insights { grid-template-columns: 1fr; } .insights > div + div { border-left: 0; border-top: 1px solid var(--op-border); } .insights > div > :global(.anticon) { display: grid; } .summaries { grid-template-columns: 1fr; } .workspace :global(.ant-btn), .toggle { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .workspace :global(.ant-btn) { transition: none; } }
+.workspace { background: transparent; border: 0; padding: 0; }
+.summary { border-radius: 14px; background: var(--op-surface); box-shadow: var(--op-shadow-sm); }
+.insights { background: var(--op-surface); }
+.tableScroll { background: var(--op-surface); border-radius: 14px; box-shadow: var(--op-shadow-sm); }
+.tableScroll [data-field='first-year'] td { font-size: 18px; font-weight: 650; color: var(--op-ink); background: var(--surface-sunken); }
+.actions :global(.ant-btn-primary) { background: var(--op-primary); border-color: var(--op-primary); color: var(--op-on-primary); }
+.actions :global(.ant-btn-primary:hover) { background: var(--op-primary-strong); border-color: var(--op-primary-strong); color: var(--op-on-primary); }
+@media (max-width:760px) {
+  .workspace { padding: 0; }
+  .insights { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .insights > div { padding: 12px; align-items: start; }
+  .insights > div + div { border-left: 1px solid var(--op-border); border-top: 0; }
+  .insights > div > :global(.anticon), .insights p { display: none; }
+  .insights strong { font-size: 17px; line-height: 1.6; }
+  .insights small { line-height: 1.6; }
+  .summaries { grid-template-columns: repeat(var(--offer-count),minmax(0,1fr)); gap: 10px; }
+  .summary { padding: 14px; }
+  .company { flex-wrap: wrap; gap: 8px; }
+  .company h3 { font-size: 16px; }
+  .company p { font-size: 12px; }
+  .companyIcon, .salaryLine, .calculation, .deadline { display: none; }
+  .actions { gap: 7px; margin-top: 14px; }
+  .actions > button { width: 100%; flex-basis: 100%; min-width: 0; padding-inline: 5px; font-size: 13px; }
+  .tableScroll col:first-child { width: 92px !important; }
+  .tableScroll th, .tableScroll td { padding: 14px 10px; font-size: 13px; line-height: 1.7; }
+  .tableScroll thead th { padding-inline: 10px; }
+  .tableScroll thead :global(.anticon) { display: none; }
+  .tableScroll [data-field='first-year'] td { font-size: 16px; }
+  .deadlineBadge { margin: 8px 0 0; padding: 2px 5px; font-size: 11px; }
+}

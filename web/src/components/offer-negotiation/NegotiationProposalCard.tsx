@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Button, Checkbox, Input } from 'antd';
 import { OFFER_STATUS_LABELS, type OfferNegotiationBlock } from '@/types/offer';
 import styles from './OfferNegotiationPresentation.module.css';
+import { EvidenceTechnicalDetails } from '../ui/EvidenceTechnicalDetails';
 
 type ProposalKind = 'communication_goals' | 'clarification_questions' | 'talking_points' | 'preparation_checks';
 
@@ -100,7 +101,7 @@ export default function NegotiationProposalCard({ kind, block, selected, editedT
               <dt>{evidenceLabel(ref.path)}</dt>
               <dd>
                 <span>{evidenceExcerpt(ref.path, ref.excerpt)}</span>
-                <small className={styles.sourcePath}>{t("来源路径 ")}<code>{ref.path}</code></small>
+                <EvidenceTechnicalDetails path={ref.path} />
               </dd>
             </div>
           ))}

@@ -8,6 +8,8 @@ import type { Offer, OfferInput, OfferStatus } from '@/types/offer';
 import { OFFER_STATUS_LABELS } from '@/types/offer';
 import { createOffer, updateOffer } from '@/services/offers';
 import { listOfferBindingState } from './offerWorkspaceModel';
+import styles from './OfferForm.module.css';
+import { annualSalaryEstimate, firstYearCashEstimate, formatCash } from './offerComparisonModel';
 
 interface Props {
   open: boolean;
@@ -27,6 +29,12 @@ const STATUS_OPTIONS = (Object.keys(OFFER_STATUS_LABELS) as OfferStatus[]).map((
 
   useLocale();
   const [form] = Form.useForm();
+  const monthly = Form.useWatch('base_monthly', form);
+  const months = Form.useWatch('months_per_year', form);
+  const signing = Form.useWatch('signing_bonus', form);
+  const estimateInput = { base_monthly: monthly, months_per_year: months, signing_bonus: signing } as Offer;
+  const annual = annualSalaryEstimate(estimateInput);
+  const firstYear = firstYearCashEstimate(estimateInput);
   useLocalizedValidation(form);
   const { message: toast } = AntApp.useApp();
   const qc = useQueryClient();
@@ -120,6 +128,8 @@ const STATUS_OPTIONS = (Object.keys(OFFER_STATUS_LABELS) as OfferStatus[]).map((
       confirmLoading={mutation.isPending}
       destroyOnHidden
       data-request-token={requestToken ?? undefined}
+      width={680}
+      styles={{ body: { maxHeight: 'calc(100dvh - 220px)', overflowY: 'auto', paddingRight: 4 } }}
     >
       {historicalReadOnly ? (
         <Alert
@@ -132,11 +142,13 @@ const STATUS_OPTIONS = (Object.keys(OFFER_STATUS_LABELS) as OfferStatus[]).map((
       ) : null}
       <Form
         form={form}
+        className={styles.form}
         layout="vertical"
         disabled={historicalReadOnly}
         data-offer-mode={historicalReadOnly ? 'read-only' : 'editable'}
         onFinish={(v) => submit(v as OfferInput)}
       >
+        <h3>{t("基本信息")}</h3>
         <Form.Item name="company_name" label={t("公司")} rules={[{ required: true, message: t("请输入公司") }]}>
           <Input />
         </Form.Item>
@@ -168,6 +180,7 @@ const STATUS_OPTIONS = (Object.keys(OFFER_STATUS_LABELS) as OfferStatus[]).map((
         <Form.Item name="signing_bonus" label={t("签字费（元）")}>
           <InputNumber style={{ width: '100%' }} min={0} />
         </Form.Item>
+        <aside className={styles.estimates} aria-live="polite"><div><span>{t("年薪估算")}</span><strong>{annual === null ? t("待确认") : formatCash(annual)}</strong></div><div><span>{t("首年现金估算")}</span><strong>{firstYear === null ? t("待确认") : formatCash(firstYear)}</strong></div><p>{t("年薪按月薪与计薪月数计算，首年现金另加一次性签字费。")}</p></aside>
         <Form.Item name="equity" label={t("期权")}>
           <Input placeholder={t("如 20万股 RSU 4年 vest")} />
         </Form.Item>

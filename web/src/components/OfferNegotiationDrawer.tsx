@@ -431,7 +431,7 @@ const SECTIONS: Array<[BlockField, string]> = [
   };
 
   return (
-    <section aria-label={t("谈薪准备")} data-testid="offer-negotiation-drawer" className={styles.workspace}>
+    <section aria-label={t("谈薪准备")} data-testid="offer-negotiation-drawer" data-workflow-step={workflowStep} className={styles.workspace}>
       <header className={styles.header}>
         <h2>{t("为 {company} 准备谈薪", { company: displayedOffer.company_name })}</h2>
         <p className={styles.boundary}>{t("只整理事实、问题和表达草稿，不替你决定接受或拒绝 Offer。")}</p>

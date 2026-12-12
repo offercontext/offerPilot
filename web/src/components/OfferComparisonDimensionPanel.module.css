@@ -1,7 +1,7 @@
 .panel {
   margin: 16px 0;
   padding: 18px;
-  border: 1px solid var(--op-line, #e5e7eb);
+  border: 1px solid var(--op-border);
   border-radius: 14px;
   background: var(--op-surface, #fff);
 }
