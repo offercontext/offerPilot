@@ -535,7 +535,7 @@ export default function MaterialKitDrawer({
   ) => isCurrentOwnerRequest(requestedApplicationID, generation)
     && confirmationSessionRef.current === sessionID;
 
-  const resetEditor = (nextApplication: Application | null) => {
+  const resetEditor = () => {
     const ownerSnapshot = ownerLease?.read();
     const storedDraft = ownerSnapshot?.draft?.hasLocalState ? ownerSnapshot.draft : null;
     const storedConfirmation = ownerSnapshot?.confirmation;
@@ -632,7 +632,7 @@ export default function MaterialKitDrawer({
   });
 
   useEffect(() => {
-    resetEditor(open ? application : null);
+    resetEditor();
   }, [applicationID, initialResumeID, open, ownerLeaseRevision]);
 
   useEffect(() => {
@@ -680,7 +680,7 @@ export default function MaterialKitDrawer({
 
     const kit = kitQuery.data;
     if (!kit) {
-      resetEditor(application);
+      resetEditor();
       return;
     }
 
