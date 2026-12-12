@@ -66,6 +66,8 @@ import type { OfferNegotiationPilotBrief } from '@/features/offerNegotiation/pil
 import { getApplicationMaterialKit } from '@/services/materialKits';
 import { listOpportunityFitV2Reviews } from '@/services/opportunityFitReviews';
 import PersonalFitEntry from '@/features/personalFit/PersonalFitEntry';
+import SubmissionCard from '@/features/submissionPlan/SubmissionCard';
+import { useSubmissionPlan } from '@/features/submissionPlan/useSubmissionPlan';
 import {
   type OpportunityFitReview,
 } from '@/types/opportunityFitReview';
@@ -583,6 +585,9 @@ export default function ApplicationDetail({ initialTab = 'overview', application
     queryFn: () => getApplicationMaterialKit(application!.id),
     enabled: Boolean(application) && open,
   });
+  const submission = useSubmissionPlan(application, applicationJdQuery.data?.current, resumeRecords,
+    open && !activeTask && !applicationJdQuery.isError && !resumesLoading && !resumesError,
+    materialKitQuery.dataUpdatedAt);
   const opportunityFitHistoryQuery = useQuery({
     queryKey: ['opportunity-fit-v2-reviews', application?.id],
     queryFn: () => listOpportunityFitV2Reviews(application!.id),
@@ -1099,6 +1104,12 @@ export default function ApplicationDetail({ initialTab = 'overview', application
     source: TaskLaunchRequest['source'] = 'application_task_card',
   ) => {
     if (!application) return;
+    if (prefill.resumeID === undefined && submission.selected && prefill.jdVersionID === submission.job?.jdVersion
+      && materialKitQuery.data === null && !materialKitQuery.isError && !materialKitQuery.isFetching
+      && !materialKitOwnerSnapshot.draft?.hasLocalState && !materialKitOwnerState.pending
+      && !materialKitOwnerState.resultUnknown && !materialKitOwnerState.sourceConflict) {
+      prefill = { ...prefill, resumeID: submission.selected };
+    }
     const request: TaskLaunchRequest = {
       ref: { taskId: 'application.material_kit', applicationId: application.id },
       source,
@@ -1389,6 +1400,7 @@ export default function ApplicationDetail({ initialTab = 'overview', application
       case 'application.record_outcome':
         return (
           <ApplicationOutcomeDrawer
+            key={application.id}
             application={application}
             open={taskOwnerOpen}
             onClose={close}
@@ -1986,26 +1998,29 @@ export default function ApplicationDetail({ initialTab = 'overview', application
               </div>
               {application.status !== 'closed' && <Button type="link" onClick={() => openScheduleForm(getScheduleTrigger('more'), 'more')}>{t("安排日程")}</Button>}
             </section>
-            {open && activeTab === 'overview' && !activeTask && !applicationJdQuery.isError
-              && currentJd?.application_id === application.id && currentJd.jd_text.trim() && !resumesLoading && !resumesError && (
-              <PersonalFitEntry
-                key={application.id + '/' + currentJd.id}
-                application={application}
-                jd={currentJd.jd_text}
-                jdVersionId={currentJd.id}
-                resumes={resumeRecords}
-                suggestedResumeId={linkedResume?.id}
-                onReview={fitTask?.executable && !externalTaskBlocked ? () => launchResolvedTask(fitTask) : undefined}
-                onMaterials={materialTask?.executable && !materialEntryBlocked && !materialKit
-                  ? resumeID => launchMaterialKit({ resumeID, jdSnapshot: currentJd.jd_text, jdVersionID: currentJd.id })
-                  : undefined}
-                onInterview={canPrepareFromFit ? resumeId => launchTask({
-                  ref: upcomingPrepareTask.ref,
-                  source: 'application_task_card',
-                  focus: 'current',
-                  hints: { suggestedResumeId: resumeId },
-                }) : undefined}
-              />
+            {activeTab === 'overview' && currentJd && submission.job && (
+              <>
+                <PersonalFitEntry
+                  key={application.id + '/' + currentJd.id}
+                  application={application}
+                  jd={currentJd.jd_text}
+                  jdVersionId={currentJd.id}
+                  resumes={resumeRecords}
+                  suggestedResumeId={submission.selected ?? linkedResume?.id}
+                  onReview={fitTask?.executable && !externalTaskBlocked ? () => launchResolvedTask(fitTask) : undefined}
+                  onMaterials={materialTask?.executable && !materialEntryBlocked && !materialKit
+                    ? resumeID => launchMaterialKit({ resumeID, jdSnapshot: currentJd.jd_text, jdVersionID: currentJd.id })
+                    : undefined}
+                  onInterview={canPrepareFromFit ? resumeId => launchTask({
+                    ref: upcomingPrepareTask.ref,
+                    source: 'application_task_card',
+                    focus: 'current',
+                    hints: { suggestedResumeId: resumeId },
+                  }) : undefined}
+                />
+                <SubmissionCard key={'plan/' + application.id + '/' + currentJd.id} job={submission.job}
+                  available={submission.available} blocked={externalTaskBlocked} query={submission.query} />
+              </>
             )}
             <div className={styles.overviewGrid}>
               <div className={styles.overviewMain}>

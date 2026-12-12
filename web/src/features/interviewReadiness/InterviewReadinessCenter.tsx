@@ -363,6 +363,7 @@ function LockedRealSurface({
   const ready = readiness.ready && !sourceUnavailable && jd.status === 'ready' && isValidId(jd.id) && typeof jd.text === 'string' && jd.text.length > 0;
   const launch = onLaunchTask ?? onOpenTask;
   const visibleResumes = visibleResumeRows(resumeSource);
+  const matchingResumes = visibleResumes.filter(resume => resume.id === selectedResume?.id);
   const selectResume = (value: number | undefined) => {
     if (!isValidId(value)) {
       lease.clearSelection(event.applicationId, event.eventId);
@@ -386,7 +387,9 @@ function LockedRealSurface({
       </div>
       {/* The read-only archive belongs to this event/owner, not to a prior
           mounted owner or the current preparation's input selection. */}
-      <SavedSubmissionMaterials key={`${event.applicationId}:${event.eventId}:${generation ?? 0}`} applicationId={event.applicationId} />
+      <SavedSubmissionMaterials key={`${event.applicationId}:${event.eventId}:${generation ?? 0}`} applicationId={event.applicationId}
+        current={!sourceUnavailable && matchingResumes.length === 1 ? matchingResumes[0] : undefined}
+        currentJd={jd.status === 'ready' ? jd : undefined} />
       <div className={styles.controls}>
         <label>{t("选择简历")}<Select
             id="locked-readiness-resume"

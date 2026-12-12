@@ -48,6 +48,8 @@ def test_source_backup_roundtrip_accepts_exact_predecessor_without_inventing_pro
         with ZipFile(archive) as zipped:
             zipped.extractall(extracted)
         with closing(sqlite3.connect(extracted / "data.db")) as db:
+            db.execute("DROP TABLE application_submission_plans")
+            db.execute("DELETE FROM schema_migrations WHERE version='0047_application_submission_plans'")
             db.execute("DROP TABLE resume_tailoring_receipts")
             db.execute("DELETE FROM schema_migrations WHERE version='0046_resume_tailoring_receipts'")
             db.execute("DROP TABLE confirmed_memory_version_sources")
@@ -58,7 +60,7 @@ def test_source_backup_roundtrip_accepts_exact_predecessor_without_inventing_pro
     archive_bytes, before = archive.read_bytes(), workspace_files(root)
     stage = tmp_path / "stage"
     candidate = stage_archive(archive, stage, root / "data.db")
-    assert candidate["schema_upgrade"] == ("memory_sources_v1+resume_tailoring_v1" if old else None)
+    assert candidate["schema_upgrade"] == ("memory_sources_v1+resume_tailoring_v1+submission_plans_v1" if old else None)
     assert before == workspace_files(root) and archive_bytes == archive.read_bytes()
     sessions = init_database(stage / "data.db")
     try:

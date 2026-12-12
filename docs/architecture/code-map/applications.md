@@ -42,6 +42,8 @@
 
 ## 4. 归档、反馈与沟通草稿
 
+2026-12-13 增量（`54318c53` 加本次改动）。[本次投递材料](materials.md#23-本次投递材料) 经 [SubmissionPlanRepository.write](../../../src/offerpilot/repositories/submission_plans.py) 显式确认后，复用下方 `create_snapshot(export_only=True)`。同时关联快照、写入带 `submission_snapshot` 标签的已完成事件，只将待投递推进到已投递。来源变化查 `_snapshot_view` 保存的标题与导出字段比较。已有手动归档和 Pilot 继续走原入口。多份简历或多条档案需显式选择，见[档案交互回归](../../../web/src/components/ApplicationOutcomeDrawer.test.tsx)。
+
 `create_application_submission_snapshot` → [ApplicationOutcomesRepository.create_snapshot](../../../src/offerpilot/repositories/application_outcomes.py) 冻结简历/JD/可选材料包与正文摘要；后来改源不重写历史。`create_outcome` 要求快照和可选日程属于同一投递，只追加结果，不自动改变投递阶段。
 
 2026-11-28 策略跟进增量：从一条真实初筛未通过结果出发，由 [ApplicationOutcomeDrawer](../../../web/src/components/ApplicationOutcomeDrawer.tsx) 的历史卡打开 [ApplicationStrategyPanel](../../../web/src/components/ApplicationStrategyPanel.tsx)，先确认一个改法，再确认其他投递所用的准确归档，最后显式选择同档案同阶段结果及保留/修改/放弃。[策略 API](../../../src/offerpilot/application_strategy/api.py) `register_application_strategy_routes` → [ApplicationStrategyRepository](../../../src/offerpilot/application_strategy/repository.py) → [证据归属](../../../src/offerpilot/repositories/application_strategy_evidence.py)。查询只返回结果事实和档案标签，不返回简历/JD/材料正文；写事务同时校验阶段和不可替换的来源，只保存改法、决定与哈希回执，不回写投递档案、不调用 Pilot、不推断拒绝原因。错档、其他阶段或未发生的记录不可作为证据；来源不可用时读/重放失败。档案及日程选项和历史展示精确 ID、按当地时区显示的时间及面试轮次，不按文本猜来源。验证入口：[真实 SQLite 与 HTTP](../../../tests/test_application_outcomes_repository.py)、[迁移](../../../tests/test_application_outcome_migrations.py)、[全局认证](../../../tests/test_auth_api.py)。

@@ -32,7 +32,7 @@ export function sections(content: ResumeContent) {
 
 // Hints never count towards coverage. Only the exact saved/export fields enter
 // the comparison. Keep each traceable clue separate, with no model inference.
-export function compareRequirements(source: TailoringSource, selected: string[] = []): Requirement[] {
+export function compareRequirements(source: Pick<TailoringSource, 'title' | 'content' | 'jd' | 'hints'>, selected: string[] = []): Requirement[] {
   const { raw_text: raw, ...content } = source.content;
   const { skills, gaps } = compareEvidence(source.jd, content, undefined, selected);
   const groups = sections(content);

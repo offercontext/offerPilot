@@ -35,6 +35,8 @@
 
 2026-12-13 岗位简历定制增量（以 `bffb14a6` 加本次改动核对，历史总数不变）。[register_resume_tailoring_routes](../../../src/offerpilot/resume_tailoring_routes.py) 注册 `GET /api/resumes/{resume_id}/tailoring` 读取定制资料，`POST` 同路径确认另存。两项使用全局认证，归属[岗位简历定制](materials.md#22-岗位简历定制)。
 
+2026-12-13 投递材料增量（`54318c53` 加本次改动，历史总数不变）。[register_submission_plan_routes](../../../src/offerpilot/submission_plan_routes.py) 注册 `GET /api/applications/{app_id}/submission-plan`、该路径下的 `POST /select` 与 `POST /confirm`。三者均使用全局认证，写入需显式确认，归属[本次投递材料](materials.md#23-本次投递材料)。
+
 2026-11-28 投递结果策略增量（历史总数不变）：`GET/POST /api/applications/{app_id}/outcomes/{outcome_id}/strategy`、`GET .../strategy/target-snapshots` 由 [register_application_strategy_routes](../../../src/offerpilot/application_strategy/api.py) 注册。三项归属[投递与日程](applications.md#4-归档反馈与沟通草稿)，使用全局认证，仅用于用户界面，不注册为 Pilot 工具。
 
 ## 2. 注册位置与下钻

@@ -400,6 +400,8 @@ from offerpilot.repositories.resumes import ResumeCreate, ResumesRepository
 from offerpilot.resume_export_routes import register_resume_export_routes
 from offerpilot.repositories.resume_tailoring import ResumeTailoringRepository
 from offerpilot.resume_tailoring_routes import register_resume_tailoring_routes
+from offerpilot.repositories.submission_plans import SubmissionPlanRepository
+from offerpilot.submission_plan_routes import register_submission_plan_routes
 from offerpilot.repositories.wakeups import WakeupCreate, WakeupsRepository, wakeup_payload
 from offerpilot.resume_structured_import import (
     ResumeStructureError,
@@ -1326,6 +1328,7 @@ def create_app(
     app = FastAPI(title="OfferPilot")
     register_resume_export_routes(app, resumes)
     register_resume_tailoring_routes(app, ResumeTailoringRepository(session_factory))
+    register_submission_plan_routes(app, SubmissionPlanRepository(session_factory))
     app.include_router(image_router(chat_images, lambda: load_config(resolved_data_dir),
                                     _provider_for_connection_test))
     knowledge_runtime = KnowledgeWorkerRuntime(

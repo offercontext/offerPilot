@@ -9,6 +9,7 @@ import { isAxiosError } from 'axios';
 import dayjs from 'dayjs';
 import type { Application } from '@/types/application';
 import type { Resume } from '@/types/resume';
+import { visibleResumes } from '@/lib/visibleResumes';
 import type { ScheduleEvent } from '@/types/event';
 import { EVENT_TYPE_LABELS } from '@/types/event';
 import type { ApplicationJdVersion } from '@/types/applicationJdVersion';
@@ -147,6 +148,7 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [snapshotForm] = Form.useForm<SnapshotFormValues>();
+  const chosenId = Form.useWatch('resumeId', snapshotForm);
   useLocalizedValidation(snapshotForm);
   const [outcomeForm] = Form.useForm<OutcomeFormValues>();
   useLocalizedValidation(outcomeForm);
@@ -178,6 +180,12 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
   const outcomes = useQuery({ queryKey: ['application-outcomes', applicationId], queryFn: () => listApplicationOutcomes(applicationId), enabled });
   const summary = useQuery({ queryKey: ['application-outcome-summary', applicationId], queryFn: () => getApplicationOutcomeSummary(applicationId), enabled });
   const kit = useQuery({ queryKey: ['material-kit', applicationId], queryFn: () => getApplicationMaterialKit(applicationId), enabled, retry: false });
+  const available = visibleResumes(resumes);
+  const matchesKit = (id?: number) => !!id && currentJd?.application_id === applicationId && !!kit.data && !kit.isError
+    && kit.data.application_id === applicationId && kit.data.resume_id === id
+    && kit.data.jd_version_id === currentJd.id && kit.data.jd_snapshot === currentJd.jd_text
+    && kit.data.status === 'ready';
+  const aligned = matchesKit(chosenId);
 
   useEffect(() => {
     if (!open) return;
@@ -192,11 +200,11 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
       });
       return;
     }
-    const preferredResume = resumes.find((resume) => !resume.deleted_at)?.id;
-    if (!snapshotForm.getFieldValue('resumeId')) {
-      snapshotForm.setFieldsValue({ resumeId: preferredResume, submittedAt: dayjs(), note: '', includeMaterial: Boolean(kit.data) });
+    const rows = visibleResumes(resumes);
+    if (!snapshotForm.getFieldValue('submittedAt')) {
+      snapshotForm.setFieldsValue({ resumeId: rows.length === 1 ? rows[0].id : undefined, submittedAt: dayjs(), note: '', includeMaterial: false });
     }
-  }, [applicationId, kit.data, open, resumes, snapshotForm]);
+  }, [applicationId, open, resumes, snapshotForm]);
   useEffect(() => {
     const restored = readPending<CreateApplicationOutcomeInput>(applicationId, 'outcome');
     setOutcomePending(restored);
@@ -214,9 +222,9 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
       });
       return;
     }
-    const firstSnapshot = snapshots.data?.[0]?.id;
-    if (!open || !firstSnapshot) return;
-    if (!outcomeForm.getFieldValue('snapshotId')) {
+    const firstSnapshot = snapshots.data?.length === 1 ? snapshots.data[0].id : undefined;
+    if (!open || !snapshots.data?.length) return;
+    if (!outcomeForm.getFieldValue('occurredAt')) {
       outcomeForm.setFieldsValue({ snapshotId: firstSnapshot, stage: 'interview', result: 'advanced', feedbackTags: [], occurredAt: dayjs() });
     }
   }, [applicationId, open, outcomeForm, snapshots.data]);
@@ -286,17 +294,20 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
   });
 
   const askPilotSnapshot = async () => {
-    const values = await snapshotForm.validateFields();
+    const values = await snapshotForm.validateFields().catch(() => undefined);
+    if (!values || currentJd?.application_id !== applicationId) return;
     const input = snapshotInput(values);
     onAskPilot?.(application, { type: 'application_submission_snapshot', resumeId: input.resume_id, jdVersionId: input.jd_version_id, materialKitId: input.material_kit_id, submittedAt: input.submitted_at, note: input.note });
   };
   const askPilotOutcome = async () => {
-    const values = await outcomeForm.validateFields();
+    const values = await outcomeForm.validateFields().catch(() => undefined);
+    if (!values) return;
     const input = outcomeInput(values);
     onAskPilot?.(application, { type: 'application_outcome_record', snapshotId: input.submission_snapshot_id, eventId: input.application_event_id, stage: input.stage, result: input.result, feedbackText: input.feedback_text, reflectionText: input.reflection_text, nextActionText: input.next_action_text, feedbackTags: input.feedback_tags, occurredAt: input.occurred_at });
   };
 
   const submitSnapshot = (values: SnapshotFormValues) => {
+    if (currentJd?.application_id !== applicationId) return;
     const input = snapshotInput(values);
     setSnapshotPending({ input, resultUnknown: false });
     saveSnapshot.mutate(input);
@@ -351,12 +362,17 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
           </div>
           <Form form={snapshotForm} layout="vertical" disabled={snapshotPending?.resultUnknown} onFinish={submitSnapshot}>
             <div className={styles.formGrid}>
-              <Form.Item name="resumeId" label={t("实际提交的简历")} rules={[{ required: true, message: t("请选择简历") }]}>
-                <Select options={resumes.filter((item) => !item.deleted_at).map((item) => ({ value: item.id, label: item.title || item.name || t("简历 #{id}", { id: item.id }) }))} />
+              <Form.Item name="resumeId" label={t("实际提交的简历")} rules={[{ required: true, message: t("请选择简历") },
+                { validator: async (_, id) => { if (id && !available.some(row => row.id === id)) throw new Error(t("请选择简历")); } }]}>
+                <Select placeholder={t("请选择简历")} onChange={() => snapshotForm.setFieldValue('includeMaterial', false)}
+                  options={available.map(item => ({ value: item.id, label: (item.title || item.name || t("简历")) + ' · #' + item.id }))} />
               </Form.Item>
               <Form.Item label={t("岗位资料版本")}><Input value={currentJd ? `v${currentJd.version_number} · ${currentJd.jd_text.slice(0, 42)}` : t("尚未保存 JD")} disabled /></Form.Item>
               <Form.Item name="submittedAt" label={t("实际投递时间")} rules={[{ required: true }]}><DatePicker showTime style={{ width: '100%' }} /></Form.Item>
-              <Form.Item name="includeMaterial" label={t("确认材料")}><Select options={[{ value: false, label: t("仅冻结简历与 JD") }, { value: true, label: kit.data ? t("同时冻结材料包 #{id}", { id: kit.data.id }) : t("暂无可冻结材料包"), disabled: !kit.data }]} /></Form.Item>
+              <Form.Item name="includeMaterial" label={t("确认材料")} rules={[{ validator: async (_, include) => {
+                if (include && !matchesKit(snapshotForm.getFieldValue('resumeId'))) throw new Error(t("暂无可冻结材料包"));
+              } }]}><Select options={[{ value: false, label: t("仅冻结简历与 JD") },
+                { value: true, label: aligned && kit.data ? t("同时冻结材料包 #{id}", { id: kit.data.id }) : t("暂无可冻结材料包"), disabled: !aligned }]} /></Form.Item>
               <Form.Item className={styles.span2} name="note" label={t("投递备注")}><Input.TextArea rows={2} placeholder={t("例如：官网投递，已补充作品集链接")} /></Form.Item>
             </div>
             {!snapshotPending?.resultUnknown ? <div className={styles.actionBar}>

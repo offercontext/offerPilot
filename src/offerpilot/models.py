@@ -166,6 +166,28 @@ class ApplicationJDVersion(Base):
     )
 
 
+class ApplicationSubmissionPlan(Base):
+    """An explicit selection. Highest id per application wins, even after a retry."""
+
+    __tablename__ = "application_submission_plans"
+    __table_args__ = (Index("idx_submission_plans_app", "application_id", "id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    resume_id: Mapped[int] = mapped_column(ForeignKey("resumes.id", ondelete="RESTRICT"))
+    resume_title: Mapped[str] = mapped_column(String)
+    jd_version_id: Mapped[int] = mapped_column(ForeignKey("application_jd_versions.id", ondelete="RESTRICT"))
+    source_hash: Mapped[str] = mapped_column(String(64))
+    selection_key: Mapped[str] = mapped_column(String(36), unique=True)
+    selection_hash: Mapped[str] = mapped_column(String(64))
+    snapshot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("application_submission_snapshots.id", ondelete="RESTRICT"), unique=True
+    )
+    confirmation_key: Mapped[str | None] = mapped_column(String(36), unique=True)
+    confirmation_hash: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.current_timestamp())
+
+
 class ApplicationSubmissionSnapshot(Base):
     __tablename__ = "application_submission_snapshots"
     __table_args__ = (

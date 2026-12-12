@@ -1,0 +1,20 @@
+.comparison {
+  padding: 15px;
+  margin: 14px 0;
+  background: color-mix(in srgb, var(--op-primary) 4%, var(--op-surface));
+  border: 1px solid color-mix(in srgb, var(--op-primary) 16%, var(--op-border));
+  border-radius: 12px;
+  color: var(--op-ink);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.comparison > h4:first-child { margin-top: 0; }
+.comparison > p { margin: 5px 0; color: var(--op-muted); }
+.comparison > p.warning { color: var(--op-warning); }
+.comparison > p.prompt { margin: 12px 0 0; font-weight: 500; color: var(--op-ink); }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; margin-top: 14px; }
+.columns > div { padding: 12px; border-radius: 9px; background: var(--op-surface); }
+.columns strong { color: var(--op-primary); }
+.columns ul { margin-block: 6px 0; }
+.columns summary { margin-top: 8px; color: var(--op-primary); }
