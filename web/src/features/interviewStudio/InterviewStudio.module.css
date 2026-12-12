@@ -158,6 +158,16 @@
 .workspaceActions :global(.ant-btn-primary) { min-height: 46px; border-radius: 12px; box-shadow: 0 10px 20px color-mix(in srgb, var(--op-primary) 18%, transparent); }
 .confirmedHint { grid-column: 1 / -1; color: var(--op-success); font-size: 11px; }
 .mobileWorkspaceTrigger, .mobileWorkspaceClose { display: none; }
+.workspaceQuestion { display: none; }
+.answerWorkspace[hidden], .mobileWorkspaceTrigger[hidden] { display: none; }
+.main:has(.answerWorkspace[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.answerWorkspaceBody { display: flex; flex-direction: column; gap: 14px; }
+.answerWorkspaceBody > section { order: 1; flex-shrink: 0; }
+.answerWorkspaceBody > :global([data-testid='voice-answer-composer']) { order: 0; }
+.answerWorkspaceBody > :global([data-testid='continuous-voice-panel']) { margin-bottom: 0; }
+.conversationPane, .answerWorkspace { border-radius: 15px; box-shadow: var(--op-shadow-sm); }
+.turn h3 { line-height: 1.65; }
+.workspaceActions { box-shadow: none; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -167,6 +177,9 @@
   .main { grid-template-columns: minmax(0, 1fr); padding: 16px 18px 18px; }
   .answerWorkspace { position: fixed; z-index: 8; right: 12px; bottom: 0; left: 12px; height: min(78dvh, 720px); border-radius: 22px 22px 0 0; transform: translateY(calc(100% + 24px)); visibility: hidden; transition: transform 180ms ease, visibility 180ms ease; }
   .mobileWorkspaceOpen { transform: translateY(0); visibility: visible; }
+  .mobileWorkspaceOpen .workspaceQuestion { display: block; flex-shrink: 0; padding: 13px 18px; border-bottom: 1px solid var(--op-border); background: var(--surface-sunken); }
+  .workspaceQuestion span { color: var(--op-muted); font-size: 12px; }
+  .workspaceQuestion p { margin: 6px 0 0; color: var(--op-ink); font-size: 15px; line-height: 1.7; max-height: 125px; overflow-y: auto; overflow-wrap: anywhere; }
   .mobileWorkspaceTrigger { display: inline-flex; align-self: flex-end; min-height: 44px; margin: 0 0 14px; }
   .mobileWorkspaceClose { display: inline-flex; min-height: 40px; margin-left: 10px; }
 }

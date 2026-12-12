@@ -1,17 +1,14 @@
 .surface {
-  min-height: calc(100vh - 160px);
+  min-height: 0;
   container: interview-readiness / inline-size;
-  padding: 34px 36px 46px;
+  padding: 0;
   color: var(--op-ink);
-  background: radial-gradient(circle at 86% 8%, color-mix(in srgb, var(--op-primary) 10%, transparent), transparent 27%), var(--op-surface);
-  border: 1px solid var(--op-border);
-  border-radius: 24px;
-  box-shadow: 0 24px 70px color-mix(in srgb, var(--op-ink) 8%, transparent);
+  background: transparent;
 }
 
-.hero { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 30px; }
+.hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 22px; }
 .kicker, .eyebrow { color: var(--op-muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
-.hero h1 { max-width: 650px; margin: 10px 0 8px; color: var(--op-ink); font-size: clamp(32px, 4vw, 54px); line-height: .98; letter-spacing: -.04em; text-wrap: balance; }
+.hero h1 { max-width: 650px; margin: 5px 0 8px; color: var(--op-ink); font-size: 26px; line-height: 1.4; letter-spacing: -.025em; text-wrap: pretty; }
 .hero p { max-width: 660px; margin: 0; color: var(--op-muted); font-size: 15px; line-height: 1.7; text-wrap: pretty; }
 .heroNote { display: inline-flex; align-items: center; gap: 8px; padding: 10px 13px; color: var(--op-success); background: color-mix(in srgb, var(--op-success) 9%, var(--op-surface)); border: 1px solid color-mix(in srgb, var(--op-success) 22%, var(--op-border)); border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .liveDot { width: 7px; height: 7px; border-radius: 50%; background: var(--op-success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--op-success) 14%, transparent); }
@@ -26,16 +23,16 @@
 .modeMeta { font-size: 11px; font-weight: 700; letter-spacing: .04em; }
 
 .workspaceGrid { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(280px, .58fr); gap: 18px; }
-.prepPanel, .sidePanel { min-width: 0; padding: 24px; border: 1px solid var(--op-border); border-radius: 20px; background: var(--op-surface); }
+.prepPanel, .sidePanel { min-width: 0; padding: 22px; border: 1px solid var(--op-border); border-radius: 15px; background: var(--op-surface); box-shadow: var(--op-shadow-sm); }
 .panelHeader { display: flex; justify-content: space-between; align-items: start; gap: 14px; margin-bottom: 20px; }
-.panelHeader h2 { margin: 7px 0 0; color: var(--op-ink); font-size: 28px; letter-spacing: -.03em; }
+.panelHeader h2 { margin: 5px 0 0; color: var(--op-ink); font-size: 20px; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .roundBadge { padding: 7px 10px; border: 1px solid var(--op-border); border-radius: 999px; color: var(--op-muted); font-size: 11px; font-weight: 700; }
 .controls { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 18px; }
-.controls > label { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; color: var(--op-muted); font-size: 12px; font-weight: 700; }
+.controls > label { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; color: var(--op-ink); font-size: 14px; font-weight: 550; }
 .controls > label > select, .controls > label > input, .controls > label > textarea { width: 100%; min-width: 0; min-height: 42px; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--op-border); border-radius: 10px; background: var(--op-surface); color: var(--op-ink); font: inherit; font-size: 14px; font-weight: 400; outline: none; }
 .controls > label > textarea { resize: vertical; line-height: 1.6; }
 .controls > label > select:focus, .controls > label > input:focus, .controls > label > textarea:focus { border-color: var(--op-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--op-primary) 14%, transparent); }
-.readOnlyJd { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--op-border); background: color-mix(in srgb, var(--op-layout-bg) 68%, var(--op-surface)); }
+.readOnlyJd { display: grid; gap: 8px; margin-bottom: 14px; padding: 16px; border: 1px solid var(--op-border); border-radius: 10px; background: var(--surface-sunken); }
 .readOnlyJd span { color: var(--op-muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; }
 .readOnlyJd p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; margin: 0; overflow: hidden; color: var(--op-ink); font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
 .confirmLabel { min-width: 0; }
@@ -66,7 +63,7 @@
 .sidePanel { display: grid; align-content: start; gap: 0; }
 .sideBlock { padding: 16px 0 19px; border-bottom: 1px solid var(--op-border); }
 .sideBlock:last-child { border-bottom: 0; }
-.sideBlock h3 { margin: 9px 0 7px; color: var(--op-ink); font-size: 20px; font-weight: 700; }
+.sideBlock h3 { margin: 7px 0 9px; color: var(--op-ink); font-size: 17px; font-weight: 650; }
 .sideBlock p { margin: 0; color: var(--op-muted); font-size: 12px; line-height: 1.7; }
 
 @container interview-readiness (max-width: 760px) {
@@ -75,8 +72,17 @@
   .heroNote { justify-self: start; }
 }
 
-@media (max-width: 900px) { .surface { padding: 24px 18px 32px; border-radius: 18px; } .hero, .workspaceGrid { grid-template-columns: 1fr; display: grid; } .heroNote { justify-self: start; } .workspaceGrid { gap: 13px; } }
+@media (max-width: 900px) { .surface { padding: 0; } .hero, .workspaceGrid { grid-template-columns: 1fr; display: grid; } .heroNote { justify-self: start; } .workspaceGrid { gap: 16px; } }
 @media (max-width: 620px) { .modeGrid { grid-template-columns: 1fr; } .prepPanel, .sidePanel { padding: 18px; } .checkItem { flex-wrap: wrap; } .inlineAction { margin-left: 34px; } }
+.progressCount { font-size: 22px !important; font-weight: 650; color: var(--op-ink) !important; margin: 9px 0 16px !important; }
+.heroNote[data-ready='false'] { color: var(--op-warning-strong); background: color-mix(in srgb, var(--op-warning) 8%, var(--op-surface)); border-color: color-mix(in srgb, var(--op-warning) 24%, var(--op-border)); }
+.heroNote[data-ready='false'] .liveDot { background: var(--op-warning-strong); box-shadow: none; }
+.prepPanel[data-testid='locked-real-preparation'] { display: flex; flex-direction: column; }
+.prepPanel[data-testid='locked-real-preparation'] > .panelHeader { order: -2; }
+.prepPanel[data-testid='locked-real-preparation'] > .controls { order: -1; }
+.surface :global(.ant-select-selection-item) { white-space: normal !important; overflow-wrap: anywhere; line-height: 1.6 !important; }
+.surface :global(.ant-select-selector) { min-height: 40px; height: auto !important; padding-block: 6px !important; }
+.primaryAction, .secondaryAction { min-height: 42px; padding: 11px 14px; font-weight: 650; border-radius: 9px; box-shadow: var(--op-shadow-sm); }
 @media (prefers-reduced-motion: reduce) {
   .modeCard, .primaryAction, .secondaryAction { transition: none; }
   .modeCard:hover, .modeCard:focus-visible,
@@ -97,6 +103,15 @@
 .archiveSelector select { width: 100%; min-width: 0; padding: 7px; border: 1px solid var(--op-border); border-radius: 8px; background: var(--op-surface); color: var(--op-ink); }
 .savedSubmission article { overflow-wrap: anywhere; }
 .savedSubmission h4, .savedSubmission h5 { margin-block: 10px 4px; }
-.savedSubmission dd { margin-inline-start: 12px; }
+.savedSubmission dd { margin-inline-start: 0; }
+.savedSubmission dl > div { display: grid; grid-template-columns: 95px minmax(0,1fr); gap: 8px; padding-block: 8px; border-bottom: 1px solid var(--op-border); }
+.savedSubmission dl { margin: 8px 0; }
+.savedSubmission dl > div dt { color: var(--op-muted); font-size: 13px; }
+.savedSubmission ul { padding-left: 20px; }
+.savedSubmission li + li { margin-top: 10px; }
+.savedSubmission h4 { margin-top: 18px; font-size: 16px; }
+.savedSubmission h5 { font-size: 14px; }
+.savedSubmission dl dl > div { grid-template-columns: 70px minmax(0,1fr); }
+@media (max-width:600px) { .savedSubmission dl > div { grid-template-columns: minmax(0,1fr); gap: 5px; } .savedSubmission dl dl > div { grid-template-columns: minmax(0,1fr); } }
 .savedSubmission summary { cursor: pointer; }
 .archiveText { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--op-ink); font: inherit; }

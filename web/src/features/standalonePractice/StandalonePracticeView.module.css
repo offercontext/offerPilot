@@ -1,12 +1,16 @@
 .view {
   max-width: 820px;
-  padding: 24px;
+  margin-inline: auto;
+  padding: 0;
+  color: var(--op-ink);
 }
 .card {
   padding: 24px;
   margin-block: 16px;
   border: 1px solid var(--op-border, currentColor);
   border-radius: 12px;
+  background: var(--op-surface);
+  box-shadow: var(--op-shadow-sm);
 }
 .layout {
   display: grid;
@@ -24,9 +28,15 @@
 }
 .option {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 10px;
-  margin-block: 9px;
+  margin-block: 12px;
+  padding: 16px;
+  border: 1px solid var(--op-border);
+  background: var(--op-surface);
+  border-radius: 10px;
+  cursor: pointer;
+  line-height: 1.7;
 }
 .title:focus {
   outline-offset: 4px;
@@ -43,3 +53,26 @@
   border-inline-start: 2px solid var(--op-border, currentColor);
   padding-inline-start: 12px;
 }
+.view > button:first-child { margin-left: -12px; color: var(--op-muted); }
+.title { margin: 12px 0 10px; font-size: 26px; line-height: 1.4; }
+.card { color: var(--op-ink); border-radius: 15px; }
+.card h2 { font-size: 20px; line-height: 1.5; margin: 0 0 16px; }
+.card p { line-height: 1.8; color: var(--op-muted); }
+.card label { color: var(--op-ink); }
+.card .original { color: var(--op-ink); padding: 16px; border-radius: 10px; background: var(--surface-sunken); margin-block: 16px; }
+.layout label { display: block; margin-bottom: 9px; }
+.card fieldset { margin: 18px 0 0; padding: 0; min-width: 0; border: 0; }
+.card legend { font-size: 16px; font-weight: 650; margin-bottom: 12px; }
+.option input { width: 18px; height: 18px; flex: none; margin: 3px 0 0; accent-color: var(--op-primary); }
+.option:has(:checked) { border-color: var(--op-primary); background: var(--op-tint, var(--surface-sunken)); }
+.option:focus-within { outline: 2px solid var(--op-focus-ring-color); outline-offset: 2px; }
+.steps { list-style: none; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding: 0; margin: 22px 0; gap: 7px; }
+.steps li { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--op-muted); }
+.steps span { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; border: 1px solid var(--op-border); background: var(--op-surface); }
+.steps li[aria-current] { color: var(--op-primary); font-weight: 650; }
+.steps li[aria-current] span { background: var(--op-tint, var(--surface-sunken)); border-color: var(--op-primary); }
+.experiment { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 20px 0; }
+.experiment > div { display: grid; gap: 8px; padding: 16px; background: var(--surface-sunken); border: 1px solid var(--op-border); border-radius: 10px; }
+.experiment span { color: var(--op-muted); font-size: 13px; }
+.experiment strong { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .card { padding: 20px 18px; } .title { font-size: 23px; } .experiment { gap: 8px; } .experiment > div { padding: 12px; } .steps { gap: 5px; } .steps li { gap: 5px; } .steps span { width: 23px; height: 23px; } .option { padding: 14px; } .actions > button { min-height: 40px; height: auto; white-space: normal; } }

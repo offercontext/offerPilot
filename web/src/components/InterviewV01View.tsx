@@ -11,12 +11,12 @@ import {
   type InterviewEventCardModel,
 } from '@/features/interviewEvents/interviewEventCard';
 import type { TaskLaunchRequest } from '@/features/coreTaskSurface/contracts';
-import workflowStyles from './ui/WorkflowSurface.module.css';
 import type { Application } from '@/types/application';
 import type { ScheduleEvent } from '@/types/event';
 import type { Resume } from '@/types/resume';
 import type { PracticeStats } from '@/types/question';
 import InterviewPracticeHome, { type InterviewPracticeHomeFocus, type InterviewPracticeMode } from './InterviewPracticeHome';
+import styles from './InterviewV01View.module.css';
 
 const { Paragraph, Title } = Typography;
 
@@ -173,7 +173,7 @@ export function projectInterviewEventCards(
 
 function formatCardTime(card: InterviewEventCardModel): string {
   return Number.isFinite(card.scheduledAtTimestamp)
-    ? new Date(card.scheduledAtTimestamp).toLocaleString(getLocale())
+    ? new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(card.scheduledAtTimestamp)
     : t("时间待确认");
 }
 
@@ -247,7 +247,7 @@ function InterviewList({
     <List
       dataSource={[...cards]}
       rowKey={(card) => `${card.applicationId}:${card.eventId}`}
-      renderItem={(card) => {
+      renderItem={(card, index) => {
         const primaryLabel = PRIMARY_LABELS[card.primaryAction];
         const request = taskRequestFor(card);
         const canExecute = primaryCanExecute(card, {
@@ -290,18 +290,19 @@ function InterviewList({
         const lifecycleLabel = LIFECYCLE_LABELS[card.lifecycle];
         return (
           <List.Item
-            className={workflowStyles.listRow}
+            className={`${styles.eventCard} ${bucket === 'upcoming' && index === 0 && card.bucket === 'upcoming' ? styles.nextEvent : ''}`}
             data-testid={`interview-event-card-${card.eventId}`}
             data-interview-card-bucket={card.bucket}
             actions={actions}
           >
             <List.Item.Meta
-              title={`${card.companyName} · ${card.positionName}`}
+              avatar={<span className={styles.companyIcon} aria-hidden="true">{card.companyName.slice(0, 1)}</span>}
+              title={<div className={styles.companyTitle}>{card.companyName}<span>{card.positionName}</span></div>}
               description={(
                 <Space wrap className="op-long-text">
                   <span>{formatCardTime(card)}</span>
-                  <Tag>{BUCKET_LABELS[card.bucket]}</Tag>
-                  <Tag>{lifecycleLabel}</Tag>
+                  {card.durationMinutes !== null ? <span>{t("{count} 分钟", { count: card.durationMinutes })}</span> : null}
+                  <Tag color={card.bucket === 'upcoming' ? 'purple' : card.lifecycle === 'completed' ? 'green' : undefined}>{card.bucket === 'upcoming' ? BUCKET_LABELS[card.bucket] : lifecycleLabel}</Tag>
                   {card.noteId !== null && card.lifecycle === 'completed' ? <span>{t("已有复盘")}</span> : null}
                   {card.contractReasons.length > 0 ? <span>{t("部分状态待确认")}</span> : null}
                 </Space>
@@ -414,15 +415,16 @@ export default function InterviewV01View({
   ) : null;
 
   return (
-    <div data-testid="interview-surface" className={`${workflowStyles.surface} op-view-enter`} style={{ padding: 24 }}>
+    <div data-testid="interview-surface" className={`${styles.page} op-view-enter`}>
       <div className="op-section-heading" style={{ marginBottom: 18 }}>
         <div>
-          <Title level={2} style={{ margin: 0 }}>{t("面试")}</Title>
+          <Title level={2} style={{ margin: 0 }}>{t("面试安排")}</Title>
           <Paragraph type="secondary" style={{ margin: '6px 0 0' }}>
             {t("围绕真实面试准备，也可以直接开始独立练习。")}</Paragraph>
         </div>
       </div>
-      <div ref={practiceHomeRef} tabIndex={-1}>
+      <div className={styles.layout}>
+      <aside className={styles.practice} ref={practiceHomeRef} tabIndex={-1}>
         <InterviewPracticeHome
           target={practiceTarget ? { applicationId: practiceTarget.applicationId, eventId: practiceTarget.eventId, label: `${practiceTarget.companyName} · ${practiceTarget.positionName}` } : undefined}
           onOpenPractice={onOpenFreePractice}
@@ -433,7 +435,8 @@ export default function InterviewV01View({
           dueLoading={practiceLoading}
           dueError={practiceError}
         />
-      </div>
+      </aside>
+      <div className={styles.schedule}>
       <Tabs
         activeKey={activeTab}
         onChange={(key) => setActiveTab(key as InterviewTabKey)}
@@ -446,7 +449,7 @@ export default function InterviewV01View({
       {activeTab === 'upcoming' ? (
         eventStateNotice ?? (
           <section aria-labelledby="upcoming-interviews-title">
-            <Title id="upcoming-interviews-title" level={3}>{t("即将进行")}</Title>
+            <h3 id="upcoming-interviews-title" className={styles.sectionTitle}>{t("即将进行")}</h3>
             <InterviewList
               cards={upcomingCards}
               bucket="upcoming"
@@ -493,6 +496,8 @@ export default function InterviewV01View({
       ) : null}
 
 
+      </div>
+      </div>
     </div>
   );
 }

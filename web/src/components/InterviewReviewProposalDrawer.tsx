@@ -1,4 +1,5 @@
 import { t, useLocale, getLocale } from '@/i18n';
+import { EvidenceTechnicalDetails } from './ui/EvidenceTechnicalDetails';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Empty, List, Space, Spin, Tag, Typography } from 'antd';
 import type { InterviewNote } from '@/types/note';
@@ -77,15 +78,16 @@ function EvidenceRefs({ refs }: { refs: InterviewReviewEvidenceRef[] }) {
   useLocale();
   if (refs.length === 0) return null;
   return (
-    <div className={styles.evidence}>
+    <details className={styles.evidence}>
+      <summary>{t("查看依据")}</summary>
       {refs.map((ref) => (
         <div key={`${ref.path}:${ref.excerpt}`}>
           <Tag>{EVIDENCE_LABELS[ref.path]}</Tag>
-          <Text type="secondary">{ref.path}</Text>
+          <EvidenceTechnicalDetails path={ref.path} />
           <Paragraph className={styles.excerpt}>“{ref.excerpt}”</Paragraph>
         </div>
       ))}
-    </div>
+    </details>
   );
 }
 

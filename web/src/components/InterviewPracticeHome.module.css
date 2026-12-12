@@ -1,8 +1,14 @@
-.home { margin-bottom: 28px; }
-.home > h3 { margin: 0 0 8px; font-size: 20px; }
-.home > p { margin: 0 0 16px; color: var(--op-muted, #64748b); }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
-.grid > article { padding: 18px; border: 1px solid var(--op-border, #e2e8f0); border-radius: 12px; background: var(--op-surface, #fff); min-width: 0; }
-.grid h4 { margin: 0 0 10px; font-size: 15px; }
-.grid p { overflow-wrap: anywhere; color: var(--op-muted, #64748b); line-height: 1.6; }
-.grid button { margin-top: 4px; }
+.home { color: var(--op-ink); padding: 22px; border: 1px solid var(--op-border); border-radius: 15px; background: var(--op-surface); box-shadow: var(--op-shadow-sm); }
+.home > h3 { margin: 0 0 7px; font-size: 17px; font-weight: 650; }
+.home > p { margin: 0 0 16px; color: var(--op-muted); font-size: 13px; line-height: 1.65; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.grid > article { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; align-items: center; min-width: 0; padding: 16px 0; border-top: 1px solid var(--op-border); }
+.grid > article:first-child { border-top: 0; padding-top: 4px; }
+.grid h4 { grid-column: 1; margin: 0; font-size: 14px; font-weight: 650; }
+.grid p { margin: 0; grid-column: 1; color: var(--op-muted); line-height: 1.65; font-size: 13px; overflow-wrap: anywhere; }
+.grid > article > button { grid-column: 2; grid-row: 1 / span 2; height: auto; min-height: 38px; max-width: 130px; white-space: normal; box-shadow: none; }
+.grid > article > div { grid-column: 1 / -1; display: grid; gap: 10px; margin-block: 5px; padding: 12px; background: var(--op-tint, var(--surface-sunken)); border-radius: 10px; }
+.grid > article > div button { justify-self: start; }
+.grid > article[data-practice-entry="continuing"] { grid-template-columns: minmax(0, 1fr); }
+.grid > article[data-practice-entry="continuing"] > button { grid-column: 1; grid-row: auto; justify-self: start; }
+@media (max-width: 600px) { .home { padding: 20px; } .grid > article > button { max-width: 128px; } }

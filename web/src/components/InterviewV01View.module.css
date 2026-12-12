@@ -1,0 +1,31 @@
+.page { min-width: 0; color: var(--op-ink); }
+.layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); gap: 22px; align-items: start; }
+.schedule { grid-column: 1; grid-row: 1; min-width: 0; }
+.practice { grid-column: 2; grid-row: 1; min-width: 0; padding-top: 12px; }
+.sectionTitle { margin: 0 0 14px; font-size: 17px; font-weight: 650; }
+.eventCard { display: flex; flex-direction: row; flex-wrap: wrap; align-items: start; gap: 16px; padding: 22px !important; border: 1px solid var(--op-border) !important; border-radius: 15px; background: var(--op-surface); box-shadow: var(--op-shadow-sm); }
+.eventCard + .eventCard { margin-top: 14px; }
+.eventCard :global(.ant-list-item-meta) { min-width: min(100%, 240px); flex: 1 1 220px; margin: 0; }
+.eventCard :global(.ant-list-item-meta-title) { margin: 0 0 10px; }
+.eventCard :global(.ant-list-item-action) { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; }
+.eventCard :global(.ant-list-item-action > li) { padding: 0; }
+.eventCard :global(.ant-list-item-action-split) { display: none; }
+.companyIcon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: var(--op-primary); background: var(--op-tint, var(--surface-sunken)); font-size: 19px; font-weight: 650; }
+.companyTitle { display: grid; gap: 4px; font-size: 18px; color: var(--op-ink); overflow-wrap: anywhere; }
+.companyTitle > span { color: var(--op-muted); font-size: 14px; font-weight: 400; }
+.nextEvent { padding: 26px !important; background: linear-gradient(120deg, var(--op-surface), color-mix(in srgb, var(--op-primary) 5%, var(--op-surface))); border-color: color-mix(in srgb, var(--op-primary) 23%, var(--op-border)); }
+.nextEvent .companyTitle { font-size: 26px; }
+.nextEvent :global(.ant-list-item-action) { width: 100%; padding-top: 17px; margin-top: 2px; border-top: 1px solid var(--op-border); }
+.nextEvent :global(.ant-list-item-action > li:first-child) { margin-right: auto; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .practice { grid-column: 1; grid-row: 2; padding-top: 0; }
+}
+@media (max-width: 600px) {
+  .eventCard, .nextEvent { padding: 18px !important; }
+  .eventCard :global(.ant-list-item-meta) { flex-basis: 100%; width: 100%; min-width: 0; }
+  .eventCard :global(.ant-list-item-action) { flex-basis: 100%; justify-content: space-between; }
+  .eventCard :global(.ant-list-item-meta-description .ant-space) { gap: 6px !important; }
+  .companyTitle { font-size: 17px; }
+  .nextEvent .companyTitle { font-size: 24px; }
+}

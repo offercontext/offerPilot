@@ -56,21 +56,21 @@ export default function InterviewPracticeHome({ target, onOpenStandalonePractice
     : [];
   const validDueCount = typeof dueCount === 'number' && Number.isSafeInteger(dueCount) && dueCount >= 0;
   return <section data-testid="free-practice-workspace" aria-labelledby="free-practice-title" className={styles.home}>
-    <h3 id="free-practice-title">{t("现在练习")}</h3>
-    <p>{t("快速模拟、已确认复盘重点和题库复习各自保留记录；选择入口不会自动调用模型。")}</p>
+    <h3 id="free-practice-title">{t("自主练习")}</h3>
+    <p>{t("按需选择练习，先核对资料再开始。")}</p>
     <div className={styles.grid}>
       {onOpenStandalonePractice ? <article>
         <h4>{t("专项学习：幂等与重试")}</h4>
         <p>{t("无需岗位或简历。读一个例子，独立练习并保留进度。")}</p>
-        <Button type="primary" onClick={onOpenStandalonePractice}>{t("打开专项学习")}</Button>
+        <Button onClick={onOpenStandalonePractice}>{t("打开专项学习")}</Button>
       </article> : null}
-      <article><h4>{t("继续练习")}</h4>
+      {(plansState !== 'ready' || continuing) ? <article data-practice-entry="continuing"><h4>{t("继续练习")}</h4>
         {plansState === 'loading' ? <p role="status">{t("正在读取练习记录…")}</p> : plansState === 'error' ? <p role="alert">{t("练习记录暂时无法读取。")}</p> : continuing ? <>
           <p>{continuing.title}</p><Button disabled={continueFocus ? !onOpenFocus : !onOpenPractice} onClick={() => continueFocus ? onOpenFocus?.(continueFocus) : onOpenPractice?.('review')}>{t("继续上次练习")}</Button>
         </> : <p>{t("还没有进行中的复盘练习。")}</p>}
-      </article>
+      </article> : null}
       <article><h4>{t("快速模拟")}</h4><p>{t("使用岗位描述和简历独立练习，不创建虚假投递或面试事件。")}</p>
-        <Button type="primary" disabled={!onOpenPractice} onClick={() => onOpenPractice?.('quick')}>{t("快速模拟")}</Button>
+        <Button disabled={!onOpenPractice} onClick={() => onOpenPractice?.('quick')}>{t("快速模拟")}</Button>
       </article>
       <article><h4>{t("复盘重点练习")}</h4>
         {target ? <p>{t("近期目标：{label}", { label: target.label })}</p> : <p>{t("从面试准备中选择已确认重点和真实目标；已有练习仍可继续。")}</p>}

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { t, useLocale } from '@/i18n';
+import { t, useLocale, getLocale } from '@/i18n';
 import { listSubmissionSnapshots } from '@/services/applicationOutcomes';
 import type { ApplicationSubmissionSnapshot } from '@/types/applicationOutcome';
 import styles from './InterviewReadinessCenter.module.css';
@@ -7,6 +7,13 @@ import styles from './InterviewReadinessCenter.module.css';
 type Row = ApplicationSubmissionSnapshot;
 type View = { kind: 'closed' | 'loading' | 'error' } | { kind: 'ready'; rows: Row[] };
 type ArchiveObject = Record<string, unknown>;
+
+const sectionLabels: Record<string, string> = {
+  target_roles: '目标岗位', target_locations: '期望城市', name: '姓名', email: '邮箱', phone: '电话',
+  location: '地点', company: '公司', company_name: '公司', position: '职位', title: '名称', school: '学校',
+  degree: '学历', major: '专业', start_date: '开始日期', end_date: '结束日期', highlights: '工作亮点',
+  description: '说明', role: '职责', technologies: '技术', url: '链接', summary: '概述',
+};
 
 function isObject(value: unknown): value is ArchiveObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -37,7 +44,7 @@ function hasContent(value: unknown): boolean {
 function ArchivedValue({ value }: { value: unknown }) {
   if (Array.isArray(value)) return <ul>{value.filter(hasContent).map((item, index) => <li key={index}><ArchivedValue value={item} /></li>)}</ul>;
   if (isObject(value)) return <dl>{Object.entries(value).filter(([, item]) => hasContent(item)).map(([field, item]) => (
-    <div key={field}><dt>{field}</dt><dd><ArchivedValue value={item} /></dd></div>
+    <div key={field}><dt>{sectionLabels[field] ? t(sectionLabels[field]) : field}</dt><dd><ArchivedValue value={item} /></dd></div>
   ))}</dl>;
   return <span className={styles.archiveText}>{String(value)}</span>;
 }
@@ -126,7 +133,7 @@ export default function SavedSubmissionMaterials({ applicationId }: { applicatio
             }}>
               <option value="">{t("请选择一条记录")}</option>
               {view.rows.map((row) => <option value={row.id} key={row.id}>
-                {[row.submitted_at, `#${row.id}`].filter((value) => typeof value === 'string' && value.trim()).join(' · ')}
+                {[row.submitted_at && !Number.isNaN(new Date(row.submitted_at).valueOf()) ? new Date(row.submitted_at).toLocaleString(getLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : row.submitted_at, `#${row.id}`].filter((value) => typeof value === 'string' && value.trim()).join(' · ')}
               </option>)}
             </select>
           </label>

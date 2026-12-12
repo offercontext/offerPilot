@@ -16,7 +16,7 @@
 }
 
 .pageHeader { margin-bottom: 24px; }
-.pageHeader h1 { margin: 8px 0 6px; font-size: clamp(30px, 4vw, 48px); line-height: 1.08; letter-spacing: -0.035em; }
+.pageHeader h1 { margin: 8px 0 6px; font-size: 27px; line-height: 1.4; letter-spacing: -0.025em; }
 .pageHeader p { margin: 0; max-width: 680px; color: var(--op-muted); font-size: 15px; line-height: 1.75; }
 
 .back { margin: 0 0 20px -12px; min-height: 40px; }
@@ -88,10 +88,19 @@
   .pageHeader, .recommendation, .historyHeader, .historyFooter { align-items: stretch; flex-direction: column; }
   .localBadge { align-self: flex-start; }
   .recommendation > button { width: 100%; }
-  .metricGrid { grid-template-columns: 1fr; }
+  .metricGrid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
   .historyHeader time { white-space: normal; }
   .deleteConfirm { justify-content: flex-start; }
 }
+.page { padding: 0 0 32px; }
+.neutralNotice { margin-bottom: 18px; border-radius: 13px; padding: 18px; }
+.recommendation { border-radius: 15px; padding: 24px; background: var(--op-surface); box-shadow: var(--op-shadow-sm); }
+.recommendation::after { display: none; }
+.recommendation h2 { font-size: 24px; line-height: 1.45; }
+.metricCard, .historyCard { border-radius: 15px; box-shadow: var(--op-shadow-sm); }
+.deleteConfirm { padding: 16px; border: 1px solid color-mix(in srgb, var(--op-error) 35%, var(--op-border)); border-radius: 10px; background: var(--op-surface); }
+.deleteConfirm > span { flex-basis: 100%; color: var(--op-ink); }
+@media (max-width: 600px) { .page { padding-top: 0; } .metricCard { padding: 13px 10px; } .metricCard strong { font-size: 20px; } .metricCard > span, .metricCard small { font-size: 11px; line-height: 1.65; } .sectionHeading { gap: 10px; flex-wrap: wrap; } .sectionHeading h2 { font-size: 18px; } .historyCard { padding: 18px; } }
 
 @media (prefers-reduced-motion: reduce) {
   .recommendation, .metricCard, .historyCard { scroll-behavior: auto; }

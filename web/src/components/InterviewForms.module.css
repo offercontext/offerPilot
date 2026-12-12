@@ -1,0 +1,36 @@
+.formPage { max-width: 900px; color: var(--op-ink); }
+.formPage > form { padding: 24px; background: var(--op-surface); border: 1px solid var(--op-border); border-radius: 15px; box-shadow: var(--op-shadow-sm); }
+.eventSummary { display: grid; gap: 6px; margin-bottom: 22px; padding: 16px; border-radius: 10px; background: var(--op-tint, var(--surface-sunken)); }
+.eventSummary strong { color: var(--op-ink); font-size: 16px; }
+.eventSummary span { color: var(--op-muted); font-size: 13px; line-height: 1.7; }
+.proposal { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(240px, 1fr); gap: 18px; align-items: start; padding: 0; }
+.proposal > header { grid-column: 1 / -1; }
+.proposal > :not(header) { grid-column: 1; padding: 20px; border: 1px solid var(--op-border); border-radius: 13px; background: var(--op-surface); }
+.proposal > label { gap: 10px; }
+.proposal > label:has(textarea:not([readonly])) { grid-column: 2; grid-row: 2 / span 2; }
+.proposal > aside { grid-column: 2; }
+.proposal dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 14px 18px; margin: 16px 0 0; }
+.proposal dt { color: var(--op-muted); font-size: 13px; }
+.proposal dd { margin: 0; line-height: 1.8; color: var(--op-ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+.proposal h2 { margin: 0; font-size: 24px; }
+.proposal h3 { margin: 0 0 12px; font-size: 17px; }
+.proposal > div:last-child { position: sticky; bottom: 0; z-index: 1; padding: 14px; border-color: var(--op-border); background: var(--op-surface); box-shadow: var(--op-shadow-sm); }
+.evidence { margin-top: 12px; border-top: 1px solid var(--op-border); }
+.evidence > summary { min-height: 38px; padding-block: 10px; color: var(--op-muted); font-size: 13px; cursor: pointer; }
+.evidence strong { font-size: 13px; }
+.evidence blockquote { margin: 9px 0; padding: 12px; border-left: 2px solid var(--op-primary); background: var(--surface-sunken); color: var(--op-muted); font-size: 13px; line-height: 1.8; }
+.captureSource :global(.ant-list-item) { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 14px; align-items: start; }
+.captureSource :global(.ant-list-item-action) { margin: 0; }
+.captureSource :global(.ant-checkbox-wrapper) { width: 100%; line-height: 1.8; align-items: start; }
+.captureSource :global(.ant-checkbox) { align-self: start; margin-top: 5px; }
+@media (max-width: 800px) {
+  .proposal { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .proposal > :not(header), .proposal > label:has(textarea:not([readonly])), .proposal > aside { grid-column: 1; grid-row: auto; padding: 18px; }
+}
+@media (max-width: 600px) {
+  .formPage > form { padding: 18px; }
+  .formPage :global(.ant-space-item) { min-width: 0; max-width: 100%; }
+  .formPage :global(.ant-form-item) { min-width: 0 !important; }
+  .proposal dl { grid-template-columns: minmax(0,1fr); gap: 5px; }
+  .proposal dd { margin-bottom: 10px; }
+}

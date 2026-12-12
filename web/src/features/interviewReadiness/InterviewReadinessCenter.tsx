@@ -531,7 +531,7 @@ export default function InterviewReadinessCenter({
           <h1 id="readiness-title">{t("面试准备中心")}</h1>
           <p>{realMode ? t("围绕已锁定的面试事件准备，不需要重新挑选上下文。") : t("先把要带进练习的证据准备好，再进入一间只属于这次练习的工作台。")}</p>
         </div>
-        <div className={styles.heroNote}><span className={styles.liveDot} /> {t("准备信息已确认")}</div>
+        <div className={styles.heroNote} data-ready={realMode ? undefined : quickReadiness.ready && quickResumeSelectionValid}><span className={styles.liveDot} /> {realMode ? t("事件已锁定") : quickReadiness.ready && quickResumeSelectionValid ? t("资料已就绪") : t("待补充资料")}</div>
       </div>
 
       {!fixedMode ? <div className={styles.modeGrid} role="tablist" aria-label={t("练习模式")}>
@@ -576,7 +576,6 @@ export default function InterviewReadinessCenter({
               <div className={styles.confirmLabel}><Checkbox checked={quickDraft.jdConfirmed} onChange={(event) => setQuickDraft((current) => ({ ...current, jdConfirmed: event.target.checked }))}>{t("已核对，本次按此岗位资料练习")}</Checkbox></div>
               <label>{t("选择简历")}<Select id="quick-readiness-resume" value={quickDraft.resumeId} placeholder={t("请选择已保存简历")} allowClear onChange={(value) => setQuickDraft((current) => ({ ...current, resumeId: value }))} options={quickResumeRows.map((resume) => ({ value: resume.id, label: resumeLabel(resume, quickResumeRows) }))} /></label>
             </div>
-            <Checklist items={quickReadiness.items} onAction={(item) => item.key === 'resume' ? focusControl('quick-readiness-resume') : item.key === 'jd' ? focusControl('quick-readiness-jd') : undefined} />
             {quickResumeSourceStatus === 'loading' ? <div className={styles.error} role="status">{t("简历列表正在加载，确认完成后才能开始。")}</div> : null}
             {quickResumeSourceStatus === 'absent' ? <div className={styles.error} role="status">{t("简历列表尚未加载，确认完成后才能开始。")}</div> : null}
             {quickResumeSourceStatus === 'error' || quickResumeSourceStatus === 'unknown' ? <div className={styles.error} role="alert">{t("简历列表状态暂时无法确认，请重试后再开始。")}</div> : null}
@@ -589,6 +588,11 @@ export default function InterviewReadinessCenter({
         )}
 
         <aside className={styles.sidePanel} aria-label={t('面试说明')}>
+          {!realMode ? <div className={styles.sideBlock}>
+            <h3>{t("准备进度")}</h3>
+            <p className={styles.progressCount}>{t("已完成 {done} / {total} 项", { done: quickReadiness.items.filter((item) => item.status === 'ready').length, total: quickReadiness.items.length })}</p>
+            <Checklist items={quickReadiness.items} onAction={(item) => item.key === 'resume' ? focusControl('quick-readiness-resume') : item.key === 'jd' ? focusControl('quick-readiness-jd') : undefined} />
+          </div> : null}
           <div className={styles.sideBlock}><span className={styles.eyebrow}>{t('本次输入')}</span><h3>{realMode ? t('只带入已确认来源') : t('只发送已确认资料')}</h3><p>{realMode ? t('当前 JD、明确选择的简历和已锁定的面试事件属于本次准备。') : t('快速练习使用冻结 JD、明确选择的简历和本场已提交的回答。')}</p></div>
           <div className={styles.sideBlock}><span className={styles.eyebrow}>{t('音频隐私')}</span><h3>{t('按所选模式处理音频')}</h3><p>{t('标准语音在浏览器内识别；实时对话会将音频发送到 OfferPilot 所在设备或服务器处理，不保存原始音频。Haru 的位置仅在本机保存。')}</p></div>
           <div className={styles.sideBlock}><span className={styles.eyebrow}>{t('练习结束后')}</span><h3>{t('保留清晰的来源边界')}</h3><p>{t('历史回答会区分人工提交与语音自动记录。快速练习不会出现在投递或日历里。')}</p></div>

@@ -34,3 +34,16 @@
   margin: 4px 0 0 8px !important;
   color: var(--op-muted);
 }
+.drawer { max-width: 100%; color: var(--op-ink); }
+.header { gap: 16px; }
+.drawer :global(.ant-card) { border-color: var(--op-border); border-radius: 15px; box-shadow: var(--op-shadow-sm); }
+.drawer :global(.ant-card-head) { padding: 18px 22px; min-height: 0; border-color: var(--op-border); }
+.drawer :global(.ant-card-body) { padding: 22px; }
+.drawer :global(.ant-typography) { line-height: 1.8; overflow-wrap: anywhere; }
+.drawer .history { background: var(--op-surface); }
+.evidence { margin-top: 8px; padding: 0; border-top: 1px solid var(--op-border); }
+.evidence summary { min-height: 38px; padding-block: 10px; color: var(--op-muted); cursor: pointer; font-size: 13px; }
+.evidence > div { padding: 12px; margin-bottom: 10px; border-radius: 9px; background: var(--surface-sunken); }
+.item { padding-block: 16px; }
+.excerpt { line-height: 1.8; }
+@media (max-width: 600px) { .drawer :global(.ant-card-head), .drawer :global(.ant-card-body) { padding: 18px; } .title { font-size: 22px; } .header > button { flex: none; } }

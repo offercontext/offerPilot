@@ -462,7 +462,7 @@ export default function AdaptiveInterviewPracticeWorkspace({ focus, ownerGenerat
     <div className={styles.workspace} data-practice-owner-scope={scopeKey} data-practice-draft-scope={`${scopeKey}:${activePlanId ?? 'new'}`} aria-busy={busy}>
       <section className={styles.hero}>
         <div className={styles.heroIcon}><CompassOutlined /></div>
-        <div><span className={styles.eyebrow}>{focus ? t("已确认复盘重点") : t("历史练习")}</span><h2>{focus ? t("围绕明确的下一场面试练习") : t("继续已创建的复盘练习")}</h2><p>{focus ? t("练习只绑定当前 Signal Version 和目标 Event，不会猜测其他面试。") : t("没有 V2 重点时仍可读取并完成历史 V1 练习。")}</p></div>
+        <div><span className={styles.eyebrow}>{focus ? t("已确认复盘重点") : t("历史练习")}</span><h2>{focus ? t("围绕明确的下一场面试练习") : t("继续已创建的复盘练习")}</h2><p>{focus ? t("仅针对所选的复盘重点与这场面试，练习前核对原始记录。") : t("选择已确认重点开始练习，也可以查看和继续历史记录。")}</p></div>
       </section>
 
       {!focus ? <Alert type="info" showIcon message={t("请选择一个已确认的复盘重点和明确的目标面试后再创建新练习；历史练习仍可继续。")} /> : null}

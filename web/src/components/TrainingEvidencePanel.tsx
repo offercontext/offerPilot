@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { t, useLocale } from '@/i18n';
+import { t, useLocale, getLocale } from '@/i18n';
 import { changeTrainingEvidence, getTrainingEvidence, TrainingEvidenceError } from '@/services/trainingEvidence';
 import type { TrainingAssistance, TrainingDecisionAnswer, TrainingEvidenceCommand, TrainingEvidenceDraft, TrainingEvidenceRecord, TrainingEvidenceState, TrainingScenario } from '@/types/trainingEvidence';
 import styles from './TrainingEvidencePanel.module.css';
+
+const formatDate = (value: string) => { const date = new Date(value); return Number.isNaN(date.valueOf()) ? value : new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(date); };
 
 const assistanceLabel = (value: TrainingAssistance) => ({
   unknown: t('未记录辅助情况'), independent: t('独立作答'), hinted: t('提示后作答'), reference: t('看过参考答案后作答'),
@@ -179,7 +181,7 @@ export default function TrainingEvidencePanel({ planId, originalAnswer, draft, o
         {state.available && exhausted ? <p role="status">{t('本计划的 6 个情境均已记录过作答。你可以主动选择旧情境复测；这不表示已掌握。')}</p> : null}
         {state.available && state.pool && state.pool.practiced_scenario_ids.length > 0 ? <button type="button" disabled={frozen || atCapacity} onClick={beginRetest}>{t('选择旧情境复测')}</button> : null}
         {state.available && retest ? <button type="button" disabled={frozen} onClick={clearForm}>{t('取消复测')}</button> : null}
-        {!state.available ? <p role="status">{t('来源或目标已变化，已暂停新增、修改和建议。仍可查看历史并撤回训练记录。')}</p> : null}
+        {!state.available ? <p className={styles.sourceUnavailable} role="status">{t('来源或目标已变化，已暂停新增、修改和建议。仍可查看历史并撤回训练记录。')}</p> : null}
         {state.available && state.recommendation ? <aside className={styles.advice}>
           <strong>{t('下一次怎么练')}</strong>
           <p>{recommendationCopy(state).reason}</p><p>{recommendationCopy(state).comparison}</p><p>{t(state.scenarios.find((item) => item.id === state.recommendation!.scenario_id)?.prompt ?? scenarioPrompt(state.recommendation.scenario_id))}</p>
@@ -187,20 +189,20 @@ export default function TrainingEvidencePanel({ planId, originalAnswer, draft, o
           <button type="button" disabled={frozen || atCapacity} onClick={() => selectScenario(state.recommendation!.scenario_id, false)}>{t('换个场景试一次')}</button>
         </aside> : null}
         <ul className={styles.records}>{state.records.map((record) => <li id={`training-${planId}-${record.id}`} key={record.id}>
-          <strong>#{record.id} · {scenarioLabel(record.scenario_id)}</strong><p><time>{record.created_at}</time>{record.updated_at !== record.created_at ? <> · {t('已更正：')}{record.updated_at}</> : null}</p>
+          <strong>#{record.id} · {scenarioLabel(record.scenario_id)}</strong><p><time dateTime={record.created_at}>{formatDate(record.created_at)}</time>{record.updated_at !== record.created_at ? <> · {t('已更正：')}{formatDate(record.updated_at)}</> : null}</p>
           {record.withdrawn ? <p>{t('已撤回，不再用于建议；训练记录中的回答已清除。')}</p> : <>
             <p>{t('用户记录的作答条件：')}{assistanceLabel(record.assistance)}</p><p className={styles.answer}>{record.answer}</p>
             <DecisionFeedback record={record} state={state} />
             <button type="button" disabled={frozen || !state.available} onClick={() => beginEdit(record)}>{t('更正记录')}</button>{' '}
             <button type="button" disabled={frozen} onClick={() => setWithdrawTarget(record.id)}>{t('撤回训练记录')}</button>
-            {withdrawTarget === record.id ? <div role="group" aria-label={t('确认撤回训练记录')}><p>{t('撤回后清除这条训练记录的回答，不再用于建议。原计划的完成回答仍保留。')}</p><button type="button" disabled={frozen} onClick={() => void submit({ ...identity(), action: 'withdraw', record_id: record.id })}>{t('确认撤回训练记录')}</button>{' '}<button type="button" disabled={frozen} onClick={() => setWithdrawTarget(null)}>{t('取消')}</button></div> : null}
+            {withdrawTarget === record.id ? <div className={styles.withdrawConfirmation} role="group" aria-label={t('确认撤回训练记录')}><strong>#{record.id} · {scenarioLabel(record.scenario_id)}</strong><time dateTime={record.created_at}>{formatDate(record.created_at)}</time><p className={styles.answer}>{record.answer}</p><p>{t('撤回后清除这条训练记录的回答，不再用于建议。原计划的完成回答仍保留。')}</p><button type="button" disabled={frozen} onClick={() => void submit({ ...identity(), action: 'withdraw', record_id: record.id })}>{t('确认撤回训练记录')}</button>{' '}<button type="button" disabled={frozen} onClick={() => setWithdrawTarget(null)}>{t('取消')}</button></div> : null}
           </>}
         </li>)}</ul>
         {state.available && (editing !== null || pending !== null || !exhausted || retest) ? <fieldset disabled={frozen || (editing === null && atCapacity)} className={styles.form}>
-          <legend>{editing ? t('更正训练记录') : t('显式保存一次练习证据')}</legend>
+          <legend>{editing ? t('记录 #{id} · 更正训练记录', { id: editing }) : retest ? t('同一情境复测') : scenario === 'original' ? t('原回答 · 只读') : t('换个情境继续训练')}</legend>
           <label>{t('练习情境')}<select aria-label={t('练习情境')} value={canSelectCurrent ? scenario : ''} disabled={editing !== null} onChange={(event) => selectScenario(event.target.value as TrainingScenario)}>{!canSelectCurrent ? <option value="">{t('请选择练习情境')}</option> : null}{choices.map((item) => <option key={item.id} value={item.id}>{scenarioLabel(item.id)}</option>)}</select></label>
           {canSelectCurrent ? <p>{t(state.scenarios.find((item) => item.id === scenario)?.prompt ?? scenarioPrompt(scenario))}</p> : null}
-          <label>{t('本次回答')}<textarea disabled={!canSelectCurrent} aria-label={t('本次回答')} value={answer} readOnly={scenario === 'original'} maxLength={8000} rows={5} onChange={(event) => { setAnswer(event.target.value); onDraftChange({ scenario, answer: event.target.value, assistance, decisionAnswer, retest, retestScenarioChosen, editingId: editing, command: null }); }} /></label>
+          <label>{scenario === 'original' ? t('原回答 · 只读') : t('本次回答')}<textarea disabled={!canSelectCurrent} aria-label={t('本次回答')} value={answer} readOnly={scenario === 'original'} maxLength={8000} rows={5} onChange={(event) => { setAnswer(event.target.value); onDraftChange({ scenario, answer: event.target.value, assistance, decisionAnswer, retest, retestScenarioChosen, editingId: editing, command: null }); }} /></label>
           {canSelectCurrent && question ? <div className={styles.decision}>
             <strong>{t('方案选择题（可选）')}</strong><p>{t(question.prompt)}</p>
             <p>{t('仅核对所选方案，未评价自由文本或掌握程度。')}</p>

@@ -1,5 +1,5 @@
 .page {
-  max-width: 1120px;
+  max-width: 1200px;
   margin: 0 auto;
   padding-top: 8px;
 }
@@ -110,20 +110,24 @@
 .qList {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
+  background: var(--op-surface);
+  border: 1px solid var(--op-border);
+  border-radius: 15px;
+  padding: 0 22px;
+  box-shadow: var(--op-shadow-sm);
 }
 
 .qCard {
   background: var(--op-surface);
-  border: 1px solid var(--op-border);
-  border-radius: 14px;
-  padding: 14px 16px;
-  box-shadow: var(--op-shadow-sm);
-  transition: box-shadow 0.2s var(--op-ease), transform 0.2s var(--op-ease);
+  border: 0;
+  border-bottom: 1px solid var(--op-border);
+  border-radius: 0;
+  padding: 22px 0;
 }
 
 .qCard:hover {
-  box-shadow: var(--op-shadow-md);
+  box-shadow: none;
 }
 
 .qMeta {
@@ -156,15 +160,17 @@
   display: flex;
   gap: 4px;
   margin-left: auto;
+  padding-top: 9px;
+  justify-content: flex-end;
 }
 
 /* Practice flashcard */
 .flash {
   background: var(--op-surface);
   border: 1px solid var(--op-border);
-  border-radius: 20px;
+  border-radius: 15px;
   padding: 28px 28px 24px;
-  box-shadow: var(--op-shadow-md);
+  box-shadow: var(--op-shadow-sm);
   min-height: 280px;
   display: flex;
   flex-direction: column;
@@ -246,6 +252,40 @@
 .rateAgain:hover {
   border-color: var(--op-error);
   color: var(--op-error);
+}
+.qCard:last-child { border-bottom: 0; }
+.qStem { padding-block: 3px; outline-offset: 4px; border-radius: 4px; }
+.qStem:hover { color: var(--op-primary); }
+.dueCallout { display: flex; gap: 14px; align-items: center; padding: 20px 22px; margin-bottom: 22px; border: 1px solid var(--op-border); border-radius: 15px; background: var(--op-surface); box-shadow: var(--op-shadow-sm); }
+.dueIcon { width: 42px; height: 42px; display: grid; place-items: center; flex: none; color: var(--op-primary); background: var(--op-tint, var(--surface-sunken)); border-radius: 11px; font-size: 20px; }
+.dueCallout > div { min-width: 0; flex: 1; }
+.dueCallout strong { font-size: 15px; color: var(--op-ink); }
+.dueCallout p { margin: 4px 0 0; color: var(--op-muted); font-size: 13px; }
+.reviewSummary { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--op-muted); font-size: 14px; margin-bottom: 15px; }
+.reviewSummary strong { color: var(--op-ink); }
+.generation { max-width: 760px; padding: 26px; background: var(--op-surface); border: 1px solid var(--op-border); border-radius: 15px; margin: 0 auto; }
+.deletePreview { max-width: min(320px, calc(100vw - 86px)); white-space: normal; overflow-wrap: anywhere; line-height: 1.6; }
+.deletePreview p { color: var(--op-muted); margin: 6px 0; }
+.flashFooter:has(.rateRow) > .progressBar { display: none; }
+.rateAgain { color: var(--op-error); background: color-mix(in srgb, var(--op-error) 6%, var(--op-surface)); }
+.rateHard { color: var(--op-warning-strong); background: color-mix(in srgb, var(--op-warning) 7%, var(--op-surface)); }
+.rateGood { color: var(--op-success); background: color-mix(in srgb, var(--op-success) 7%, var(--op-surface)); }
+@media (max-width: 600px) {
+  .toolbar { gap: 10px; }
+  .toolbar :global(.ant-input-search) { width: 100% !important; order: 1; }
+  .toolbar > :global(.ant-select) { flex: 1; }
+  .spacer { display: none; }
+  .qList { padding-inline: 18px; }
+  .qCard { padding-block: 18px; }
+  .qMeta { gap: 6px; }
+  .qAnswer, .flashAnswer { padding: 14px; line-height: 1.75; }
+  .flash { padding: 20px 18px; border-radius: 14px; min-height: 0; }
+  .flashStem { font-size: 20px; line-height: 1.7; margin: 10px 0 18px; }
+  .flashFooter { padding-top: 16px; }
+  .dueCallout { gap: 10px; padding: 17px; }
+  .dueIcon { width: 36px; height: 36px; }
+  .generation { padding: 18px; }
+  .rateKey { font-size: 11px; }
 }
 .rateHard:hover {
   border-color: var(--op-warning);

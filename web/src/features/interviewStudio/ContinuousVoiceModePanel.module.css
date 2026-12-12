@@ -26,3 +26,6 @@
 @media (prefers-reduced-motion: reduce) {
   .panel * { transition: none !important; }
 }
+.panel summary { min-height: 40px; padding: 10px 0; cursor: pointer; color: var(--op-ink); font-size: 14px; font-weight: 650; }
+.panel details[open] summary { margin-bottom: 10px; border-bottom: 1px solid var(--op-border); }
+.panel summary:focus-visible { outline: 2px solid var(--op-focus-ring-color); outline-offset: 3px; border-radius: 7px; }

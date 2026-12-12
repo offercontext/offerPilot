@@ -179,19 +179,20 @@ export default function VoiceCoachingGrowthView({ onBack, onPractice }: Props) {
             <article className={styles.metricCard}>
               <span>{t("最长停顿中位数")}</span>
               <strong>{duration(longestPause?.current_median ?? null)}</strong>
-              <small>{t("较上一窗口")}{" "}{signed(longestPause?.delta ?? null, ' ms')}</small>
+              {trends.snapshot_count > 1 ? <small>{t("较上一窗口")}{" "}{signed(longestPause?.delta ?? null, ' ms')}</small> : null}
             </article>
             <article className={styles.metricCard}>
               <span>{t("语速中位数")}</span>
               <strong>{pace?.current_median === null || pace?.current_median === undefined ? t("数据不足") : t("{rate} 字/分", { rate: pace.current_median })}</strong>
-              <small>{t("较上一窗口")}{" "}{signed(pace?.delta ?? null, t(" 字/分"))}</small>
+              {trends.snapshot_count > 1 ? <small>{t("较上一窗口")}{" "}{signed(pace?.delta ?? null, t(" 字/分"))}</small> : null}
             </article>
             <article className={styles.metricCard}>
               <span>{t("每分钟口头禅")}</span>
               <strong>{filler?.current_median === null || filler?.current_median === undefined ? t("数据不足") : t("{count} 次", { count: filler.current_median })}</strong>
-              <small>{t("较上一窗口")}{" "}{signed(filler?.delta ?? null, t(" 次"))}</small>
+              {trends.snapshot_count > 1 ? <small>{t("较上一窗口")}{" "}{signed(filler?.delta ?? null, t(" 次"))}</small> : null}
             </article>
           </div>
+          {trends.snapshot_count <= 1 ? <p className={styles.metricFootnote}>{t("目前只有一条可用记录，尚不能对照作答条件。")}</p> : null}
           <p className={styles.metricFootnote}>{t("数值仅描述已保存样本，不代表面试能力、通过率或岗位匹配度。")}</p>
         </section>
       ) : null}
@@ -232,6 +233,8 @@ export default function VoiceCoachingGrowthView({ onBack, onPractice }: Props) {
                     {deleteCandidateId === snapshot.id ? (
                       <div className={styles.deleteConfirm} role="group" aria-label={t("确认删除表达记录")}>
                         <span>{t("删除后不可恢复")}</span>
+                        <span>{snapshot.company_name} · {snapshot.position_name} · {dateTime(snapshot.created_at)}</span>
+                        <span>{snapshot.question_text}</span>
                         <Button onClick={() => setDeleteCandidateId(null)}>{t("取消")}</Button>
                         <Button danger loading={deletingId === snapshot.id} onClick={() => void remove(snapshot.id)}>{t("确认删除")}</Button>
                       </div>

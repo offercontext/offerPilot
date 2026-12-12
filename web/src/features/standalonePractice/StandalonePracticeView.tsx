@@ -26,7 +26,7 @@ function Lesson({ reference }: { reference?: string }) {
   const url = commit && /^[a-f0-9]{40}$/.test(commit) ? sourcePrefix + commit + '/' + sourcePath : null;
   return <article className={styles.card}>
     <h2>{t("先做一个小实验")}</h2>
-    <p>{t("同一个新增日程请求：待确认时有 0 条；确认后有 1 条；重复同一次确认，仍是 1 条，返回原日程编号。")}</p>
+    <div className={styles.experiment} aria-label={t("先做一个小实验")}>{[t("待确认"), t("首次确认"), t("重复确认")].map((label,i)=><div key={label}><span>{label}</span><strong>{i === 0 ? 0 : 1}</strong></div>)}</div><p>{t("同一个新增日程请求：待确认时有 0 条；确认后有 1 条；重复同一次确认，仍是 1 条，返回原日程编号。")}</p>
     <p>{t("请求超时只说明你还没有收到结果。恢复前，先确认能否用原操作凭证查到它，以及去重保证的适用范围。")}</p>
     <p>{t("示范只在内存中运行，不代表真实服务的并发或持久化保证。")}</p>
     {url ? <a href={url} target="_blank" rel="noreferrer">{t("阅读固定版本的实验原文（中文）")}</a> : null}
@@ -147,6 +147,7 @@ export default function StandalonePracticeView({ onBack }: { onBack: () => void 
     <Button type="text" disabled={working} onClick={onBack}>{t("返回面试练习")}</Button>
     <h1 id={titleId} tabIndex={-1} ref={titleRef} className={styles.title}>{t("专项学习：幂等与重试")}</h1>
     <Typography.Paragraph type="secondary">{t("不需要岗位、简历或模型。先理解一个例子，写下你的判断，再用固定题目核对。")}</Typography.Paragraph>
+    <ol className={styles.steps} aria-label={t("准备进度")}>{[t("示范"), t("首答"), t("选择"), t("反馈")].map((label, i) => <li key={label} aria-current={i === (!attempt ? 0 : attempt.phase === 'prompt' ? 1 : attempt.phase === 'choice' ? 2 : 3) ? 'step' : undefined}><span>{i + 1}</span>{label}</li>)}</ol>
     {notice ? <Alert type={notice === 'conflict' ? 'info' : 'warning'} showIcon message={t(statusText[notice])}
       action={retry ? <Button disabled={working} onClick={() => void run(retry)}>{t("恢复同一次保存")}</Button>
         : notice === 'needs_read' ? <Button disabled={working} onClick={() => void refresh()}>{t("重新读取进度")}</Button> : undefined} /> : null}

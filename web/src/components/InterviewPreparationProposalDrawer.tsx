@@ -1,4 +1,4 @@
-import { t, useLocale } from '@/i18n';
+import { t, useLocale, getLocale } from '@/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   createInterviewPreparationProposal,
@@ -17,6 +17,7 @@ import { SourceStateTag } from './ui/SourceStateTag';
 import workflowStyles from './ui/WorkflowSurface.module.css';
 import { evidenceLocationLabel, evidenceSourceLabel } from '@/lib/evidencePresentation';
 import { EvidenceTechnicalDetails } from './ui/EvidenceTechnicalDetails';
+import styles from './InterviewForms.module.css';
 
 export interface InterviewPreparationDrawerContext {
   applicationId: number;
@@ -110,7 +111,8 @@ function aiDisclosureCopy(hasSelectedReadinessFeedback: boolean): string {
 function Evidence({ item }: { item: InterviewPreparationItem }) {
   useLocale();
   return (
-    <div>
+    <details className={styles.evidence}>
+      <summary>{t("查看依据")}</summary>
       {item.evidence_refs.map((ref, index) => (
         <div key={`${ref.source}-${ref.path}-${index}`}>
           <strong>{evidenceSourceLabel(ref.source)} · {evidenceLocationLabel(ref.source, ref.path)}</strong>
@@ -118,7 +120,7 @@ function Evidence({ item }: { item: InterviewPreparationItem }) {
           <EvidenceTechnicalDetails path={ref.path} />
         </div>
       ))}
-    </div>
+    </details>
   );
 }
 
@@ -417,7 +419,7 @@ export default function InterviewPreparationProposalDrawer({
   };
 
   return (
-    <section aria-label={t("面试准备建议")} className={`${workflowStyles.surface} ${workflowStyles.stack}`}>
+    <section aria-label={t("面试准备建议")} className={styles.proposal}>
       <header className={workflowStyles.sectionHeader}>
         <div>
           <h2 ref={headingRef} tabIndex={-1}>{t("面试准备建议")}</h2>
@@ -439,7 +441,7 @@ export default function InterviewPreparationProposalDrawer({
       )}
       <dl>
         <dt>{t("岗位描述")}</dt><dd>{jdText || t("尚未填写")}</dd>
-        <dt>{t("选定简历")}</dt><dd>{resumeId || t("尚未选择")}</dd>
+        <dt>{t("选定简历")}</dt><dd>{resumeOptions.find((resume) => resume.id === resumeId)?.title || resumeOptions.find((resume) => resume.id === resumeId)?.name || (resumeId ? t("简历 {resumeId}", { resumeId }) : t("尚未选择"))}</dd>
         <dt>{t("已确认 Knowledge Evidence")}</dt><dd>{selectedEvidenceIds.length} {t("条")}</dd>
       </dl>
       </div>
@@ -516,7 +518,7 @@ export default function InterviewPreparationProposalDrawer({
                     .catch((caught) => setError(safeErrorMessage(caught)));
                 }}
               >
-                {t("查看")}{" "}{item.created_at}
+                {t("查看")}{" "}{new Date(item.created_at).toLocaleString(getLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}
               </button>
             </div>
           ))}

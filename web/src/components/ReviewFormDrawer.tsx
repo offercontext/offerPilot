@@ -1,5 +1,5 @@
 import { useLocalizedValidation } from '@/components/applicationUiText';
-import { t, useLocale } from '@/i18n';
+import { t, useLocale, getLocale } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Button, Form, Input, Select, Space } from 'antd';
@@ -7,6 +7,7 @@ import type { Application } from '@/types/application';
 import type { CreateNoteInput, InterviewNote } from '@/types/note';
 import type { ScheduleEvent } from '@/types/event';
 import { listEvents } from '@/services/events';
+import styles from './InterviewForms.module.css';
 
 const MOOD_OPTIONS = [
   { value: 'good', get label() { return t("好"); } },
@@ -137,7 +138,7 @@ export default function ReviewFormDrawer({
   if (!open) return null;
 
   return (
-    <section aria-label={editing ? t("编辑面试复盘") : t("新建面试复盘")}>
+    <section className={styles.formPage} aria-label={editing ? t("编辑面试复盘") : t("新建面试复盘")}>
       <div style={{ display: 'grid', gap: 8, marginBottom: 18 }}>
         <Button
           type="link"
@@ -157,7 +158,8 @@ export default function ReviewFormDrawer({
       </div>
       <Form form={form} layout="vertical" onFinish={handleSubmit}
         onValuesChange={lockedEvent ? (_changed, values) => onLockedDraftChange?.(values) : undefined}>
-        <Form.Item name="application_id" label={t("关联投递")}>
+        {lockedEvent && initialApplication ? <div className={styles.eventSummary}><strong>{initialApplication.company_name} · {initialApplication.position_name}</strong><span>{lockedEvent.subtype || t("面试")} · {new Date(lockedEvent.scheduled_at).toLocaleString(getLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}<br />{t("事件已锁定")}</span></div> : null}
+        <Form.Item hidden={Boolean(lockedEvent)} name="application_id" label={t("关联投递")}>
           <Select
             allowClear
             showSearch
@@ -172,7 +174,7 @@ export default function ReviewFormDrawer({
           />
         </Form.Item>
 
-        <Form.Item name="application_event_id" label={t("绑定面试事件")}>
+        <Form.Item hidden={Boolean(lockedEvent)} name="application_event_id" label={t("绑定面试事件")}>
           <Select
             allowClear
             disabled={Boolean(lockedEvent) || !form.getFieldValue('application_id')}
@@ -189,7 +191,7 @@ export default function ReviewFormDrawer({
           />
         </Form.Item>
 
-        <Space style={{ width: '100%' }} align="start" wrap>
+        <Space style={{ width: '100%', display: lockedEvent ? 'none' : undefined }} align="start" wrap>
           <Form.Item
             name="company"
             label={t("公司")}
@@ -204,7 +206,7 @@ export default function ReviewFormDrawer({
         </Space>
 
         <Space style={{ width: '100%' }} align="start" wrap>
-          <Form.Item name="round" label={t("轮次")} style={{ flex: '1 1 140px', minWidth: 140 }}>
+          <Form.Item hidden={Boolean(lockedEvent)} name="round" label={t("轮次")} style={{ flex: '1 1 140px', minWidth: 140 }}>
             <Input placeholder={t("一面")} />
           </Form.Item>
           <Form.Item name="date" label={t("日期")} style={{ flex: '1 1 140px', minWidth: 140 }}>

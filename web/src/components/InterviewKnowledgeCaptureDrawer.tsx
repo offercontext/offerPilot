@@ -1,7 +1,7 @@
 import { liveText } from '@/i18n/liveText';
 import { t, useLocale } from '@/i18n';
 import { useMemo, useState } from 'react';
-import { Alert, Button, Drawer, Empty, Input, List, Space, Tag, Typography, message } from 'antd';
+import { Alert, Button, Checkbox, Drawer, Empty, Input, List, Space, Tag, Typography, message } from 'antd';
 import type { InterviewNote } from '@/types/note';
 import type {
   CapturePreview,
@@ -17,6 +17,7 @@ import {
 import { ConfirmationPanel } from './ui/ConfirmationPanel';
 import { SourceStateTag } from './ui/SourceStateTag';
 import workflowStyles from './ui/WorkflowSurface.module.css';
+import styles from './InterviewForms.module.css';
 
 const { Text, Paragraph, Title } = Typography;
 
@@ -222,7 +223,7 @@ export default function InterviewKnowledgeCaptureDrawer({ open, note, draft, onD
         description={t("未确认的预览不会进入知识库，也不会创建练习、Memory 或能力结论。")}
         style={{ marginBottom: 16 }}
       />
-      <section data-testid="knowledge-capture-source-panel" className={workflowStyles.section}>
+      <section data-testid="knowledge-capture-source-panel" className={`${workflowStyles.section} ${styles.captureSource}`}>
       <div className={workflowStyles.sectionHeader}><Title level={5}>{t("用户选中的原始片段")}</Title></div>
       {draft.canonicalFragments.length > 0 ? (
         <SourceStateTag state="frozen" detail={t("仅保存已生成快照的面试原始片段")} />
@@ -237,14 +238,13 @@ export default function InterviewKnowledgeCaptureDrawer({ open, note, draft, onD
           return (
             <List.Item
               className={workflowStyles.listRow}
-              actions={[<Button key="select" type={selected ? 'primary' : 'default'} size="small" onClick={() => toggleField(field)} disabled={!text}>
-                {selected ? t("已选择") : t("选择")}
-              </Button>]}
             >
+              <Checkbox checked={selected} disabled={!text} onChange={() => toggleField(field)} aria-label={field.label}>
               <div className={workflowStyles.listContent}>
                 <Text strong>{field.label}</Text>
                 <Paragraph style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{text || t("暂无记录")}</Paragraph>
               </div>
+              </Checkbox>
             </List.Item>
           );
         }}
@@ -259,7 +259,7 @@ export default function InterviewKnowledgeCaptureDrawer({ open, note, draft, onD
           <div className={workflowStyles.stack}>
           {draft.canonicalFragments.map((fragment) => (
             <Tag key={fragment.fragment_id} className="op-long-text" style={{ marginBottom: 8 }}>
-              {t("面试原文 ·")}{" "}{fragment.fragment_id} · {fragment.text}
+              {t("面试原文 ·")}{" "}{fragment.text}
             </Tag>
           ))}
           </div>
@@ -292,7 +292,7 @@ export default function InterviewKnowledgeCaptureDrawer({ open, note, draft, onD
                   onDraftChange({ ...draft, editedBlocks });
                 }}
               />
-              <Text type="secondary">{t("证据：")}{block.evidence_refs.map((ref) => ref.fragment_id).join('、')}</Text>
+              <Text type="secondary">{t("证据：")}{block.evidence_refs.map((ref) => draft.canonicalFragments.find((fragment) => fragment.fragment_id === ref.fragment_id)?.text ?? ref.fragment_id).join('、')}</Text>
             </div>
           ))}
         </>

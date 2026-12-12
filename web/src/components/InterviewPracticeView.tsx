@@ -50,7 +50,7 @@ export default function InterviewPracticeView({
     <section
       data-testid="interview-practice-surface"
       className="op-view-enter"
-      style={{ padding: 24 }}
+      style={{ padding: 0 }}
       aria-labelledby="interview-practice-title"
     >
       <div className="op-section-heading" style={{ marginBottom: 18 }}>

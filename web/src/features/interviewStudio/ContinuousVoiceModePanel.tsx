@@ -57,6 +57,8 @@ export default function ContinuousVoiceModePanel({
   useLocale();
   return (
     <section className={styles.panel} aria-label={t("连续语音模式")} data-testid="continuous-voice-panel">
+      <details open={isActive(status) || undefined}>
+      <summary>{t("连续语音模式")}</summary>
       <div className={styles.heading}>
         <div>
           <span className={styles.eyebrow}>{t("可选语音体验")}</span>
@@ -90,6 +92,7 @@ export default function ContinuousVoiceModePanel({
         {isActive(status) && status !== 'preflight' ? <Button type="link" disabled={disabled} onClick={onDisable}>{t("切换标准模式")}</Button> : null}
         {status === 'preflight' ? <Button type="link" disabled={disabled} onClick={onDisable}>{t("切换标准模式")}</Button> : null}
       </div>
+      </details>
     </section>
   );
 }

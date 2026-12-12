@@ -69,7 +69,7 @@
 .historyCard summary span:nth-child(2) { display: grid; gap: 2px; }
 .historyCard small { color: var(--op-muted); }
 .historyIcon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: var(--op-success); background: color-mix(in srgb, var(--op-success) 10%, var(--op-surface)); }
-.historyBody { display: grid; gap: 12px; padding: 0 16px 16px 61px; }
+.historyBody { display: grid; gap: 16px; padding: 0 20px 20px; }
 .historyBody p { margin: 4px 0 0; white-space: pre-wrap; color: var(--op-ink); line-height: 1.65; }
 .confirmation { display: grid; gap: 14px; }
 .confirmation > p { margin: 0; }
@@ -80,8 +80,35 @@
   .heroMetric { display: none; }
   .activeGrid { grid-template-columns: 1fr; }
   .evidencePanel { position: static; }
-  .assessmentOptions, .recommendationGrid { grid-template-columns: 1fr; }
+  .recommendationGrid { grid-template-columns: 1fr; }
   .historyBody { padding-left: 16px; }
+}
+.hero { padding: 22px; border-radius: 15px; background: var(--op-surface); box-shadow: var(--op-shadow-sm); }
+.hero::after { display: none; }
+.heroIcon { background: var(--op-tint, var(--surface-sunken)); color: var(--op-primary); box-shadow: none; }
+.section, .practiceCard, .evidencePanel { border-radius: 15px; box-shadow: var(--op-shadow-sm); }
+.recommendationCard { min-height: 0; border-radius: 11px; }
+.assessment, .assessmentActive { min-width: 0; padding: 12px 10px; white-space: normal; }
+.assessment strong, .assessmentActive strong { font-size: 14px; }
+.assessment span, .assessmentActive span { line-height: 1.6; }
+.historyCard small { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .workspace { gap: 16px; }
+  .hero { gap: 12px; padding: 18px; }
+  .heroIcon { width: 38px; height: 38px; font-size: 19px; border-radius: 10px; }
+  .hero h2 { font-size: 19px; }
+  .section, .practiceCard, .evidencePanel { padding: 18px; }
+  .historyBody { padding: 0 14px 14px; }
+  .historyCard summary { padding: 13px; gap: 9px; }
+  .historyCard summary > span { min-width: 0; }
+  .assessmentOptions { gap: 6px; }
+  .assessment, .assessmentActive { padding: 10px 6px; min-height: 64px; align-items: center; text-align: center; }
+  .assessment span, .assessmentActive span { font-size: 11px; }
+  .section:has(.historyList) { padding: 0; }
+  .section:has(.historyList) > .sectionHeading { margin: 18px; }
+  .historyList { gap: 0; }
+  .historyCard { border: 0; border-top: 1px solid var(--op-border); border-radius: 0; background: transparent; }
+  .historyBody { padding-inline: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

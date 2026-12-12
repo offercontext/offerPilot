@@ -1030,7 +1030,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
 
       <main className={styles.main}>
         <section className={`${styles.timeline} ${styles.conversationPane}`} aria-label={t('面试对话时间线')}>
-          <div className={styles.timelineHeader}><div><span className={styles.kicker}>{t('面试对话')}</span><h2>{realtimeState.locked ? t('实时对话，回答自动记录') : t('保持对话，答案由你确认')}</h2></div><span className={styles.livePill}><i /> {state?.phase === 'contract_failed' ? t('需要重新开始') : state?.phase === 'result_unknown' ? t('需要对账') : t('本轮进行中')}</span></div>
+          <div className={styles.timelineHeader}><div><span className={styles.kicker}>{t('面试对话')}</span><h2>{proposal ? t('练习复盘') : realtimeState.locked ? t('实时对话，回答自动记录') : t('保持对话，答案由你确认')}</h2></div><span className={styles.livePill}><i /> {proposal ? t('已完成') : state?.phase === 'contract_failed' ? t('需要重新开始') : state?.phase === 'result_unknown' ? t('需要对账') : t('本轮进行中')}</span></div>
           {feedbackGenerating ? (
             <div className={`${styles.studioStatus} ${styles.feedbackProgress}`} data-interview-studio-status role="status" aria-live="polite">
               <span className={styles.loader} />
@@ -1112,6 +1112,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
                 ? <Button onClick={onContinueStandalonePractice}>{t("继续专项学习")}</Button> : null}</section> : null}
           </div>
           <Button
+            hidden={Boolean(proposal)}
             ref={mobileWorkspaceTriggerRef}
             className={styles.mobileWorkspaceTrigger}
             type="primary"
@@ -1122,7 +1123,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
             {t("打开回答工作台")}</Button>
         </section>
 
-        <aside id="interview-answer-workspace" className={`${styles.answerWorkspace} ${mobileWorkspaceOpen ? styles.mobileWorkspaceOpen : ''}`} aria-label={t("回答与依据工作台")}>
+        <aside hidden={Boolean(proposal)} id="interview-answer-workspace" className={`${styles.answerWorkspace} ${mobileWorkspaceOpen ? styles.mobileWorkspaceOpen : ''}`} aria-label={t("回答与依据工作台")}>
           <div className={styles.workspaceHeader}>
             <div className={styles.workspaceTabs} role="tablist" aria-label={t('回答工作台视图')}>
               <button ref={answerTabRef} type="button" role="tab" aria-selected={workspaceTab === 'answer'} aria-controls="interview-answer-panel" className={workspaceTab === 'answer' ? styles.activeWorkspaceTab : ''} onClick={() => setWorkspaceTab('answer')}>{t('回答')}</button>
@@ -1138,6 +1139,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
             }}>{t("关闭回答工作台")}</Button>
           </div>
 
+          <div className={styles.workspaceQuestion} aria-label={t("本题回答")}><span>{t("面试官")}</span><p>{currentQuestion}</p></div>
           {workspaceTab === 'answer' ? (
             <div id="interview-answer-panel" role="tabpanel" className={styles.answerWorkspacePanel} data-interview-studio-answer aria-label={t("回答工作台")}>
               <div className={styles.answerWorkspaceBody}>

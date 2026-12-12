@@ -21,12 +21,10 @@ import {
   message,
 } from 'antd';
 import {
-  BulbOutlined,
   DeleteOutlined,
   EditOutlined,
   FireOutlined,
   PlusOutlined,
-  ReloadOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
 import {
@@ -107,7 +105,7 @@ export default function QuestionBankView({
         />
       </div>
 
-      <section hidden={tab !== 'question_bank'} aria-label={t("题库模式")}><BankTab /></section>
+      <section hidden={tab !== 'question_bank'} aria-label={t("题库模式")}><BankTab onReview={() => setTab('review')} /></section>
       <section hidden={tab !== 'review'} aria-label={t("今日复习模式")}><PracticeTab /></section>
     </div>
   );
@@ -115,7 +113,7 @@ export default function QuestionBankView({
 
 /* ----------------------------- 题库 tab ----------------------------- */
 
-function BankTab() {
+function BankTab({ onReview }: { onReview: () => void }) {
   const locale = useLocale();
   const qc = useQueryClient();
   const [status, setStatus] = useState<QuestionStatus | 'all'>('all');
@@ -124,6 +122,7 @@ function BankTab() {
   const [generateOpen, setGenerateOpen] = useState(false);
   const [editing, setEditing] = useState<Question | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
+  const { data: stats } = useQuery({ queryKey: ['questions', 'stats'], queryFn: () => getPracticeStats() });
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
 
   const filter = useMemo(
@@ -173,6 +172,11 @@ function BankTab() {
 
   return (
     <>
+      {stats && stats.due > 0 ? <section className={styles.dueCallout}>
+        <span className={styles.dueIcon} aria-hidden="true"><FireOutlined /></span>
+        <div><strong>{t("{count} 道到期题", { count: stats.due })}</strong><p>{t("连续打卡")} · {t("{count} 天", { count: stats.streak_days })}</p></div>
+        <Button type="primary" onClick={onReview}>{t("开始复习")}</Button>
+      </section> : null}
       <div className={styles.toolbar}>
         <Button
           type="primary"
@@ -234,13 +238,7 @@ function BankTab() {
           style={{ padding: '48px 0' }}
         >
           {questions.length === 0 && (
-            <Button
-              type="primary"
-              icon={<ThunderboltOutlined />}
-              className="op-ai-btn"
-              onClick={() => setGenerateOpen(true)}
-            >
-              {t("从面试复盘生成题目，或手动添加")}</Button>
+            <><Button type="primary" icon={<PlusOutlined />} onClick={() => setManualOpen(true)}>{t("手动添加")}</Button><p><Button type="link" onClick={() => setGenerateOpen(true)}>{t("从面试复盘生成题目，或手动添加")}</Button></p></>
           )}
         </Empty>
       ) : (
@@ -257,28 +255,7 @@ function BankTab() {
                   <span style={{ fontSize: 12, color: 'var(--op-muted)' }}>
                     {t("刷题 {count} 次", { count: q.practice_count })}</span>
                 )}
-                <div className={styles.qActions}>
-                  <Tooltip title={t("编辑")}>
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label={t("编辑题目")}
-                      icon={<EditOutlined />}
-                      onClick={() => setEditing(q)}
-                    />
-                  </Tooltip>
-                  <Popconfirm
-                    title={t("删除这道题？")}
-                    okText={t("删除")}
-                    cancelText={t("取消")}
-                    okButtonProps={{ danger: true }}
-                    onConfirm={() => delMutation.mutate(q.id)}
-                  >
-                    <Tooltip title={t("删除")}>
-                      <Button type="text" size="small" aria-label={t("删除题目")} icon={<DeleteOutlined />} danger />
-                    </Tooltip>
-                  </Popconfirm>
-                </div>
+
               </div>
               <div
                 className={styles.qStem}
@@ -301,6 +278,29 @@ function BankTab() {
                 <div className={styles.qAnswer} style={{ color: 'var(--op-muted)' }}>
                   {t("（暂无参考答案）")}</div>
               )}
+              <div hidden={!expanded.has(q.id)}><div className={styles.qActions}>
+                  <Tooltip title={t("编辑")}>
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label={t("编辑题目")}
+                      icon={<EditOutlined />}
+                      onClick={() => setEditing(q)}
+                    />
+                  </Tooltip>
+                  <Popconfirm
+                    title={t("删除这道题？")}
+                    description={<div className={styles.deletePreview}><strong>{q.question}</strong><p>{t("已练 {count} 次", { count: q.practice_count })}</p></div>}
+                    okText={t("删除")}
+                    cancelText={t("取消")}
+                    okButtonProps={{ danger: true }}
+                    onConfirm={() => delMutation.mutate(q.id)}
+                  >
+                    <Tooltip title={t("删除")}>
+                      <Button type="text" size="small" aria-label={t("删除题目")} icon={<DeleteOutlined />} danger />
+                    </Tooltip>
+                  </Popconfirm>
+                </div></div>
             </div>
           ))}
         </div>
@@ -347,7 +347,7 @@ function GenerateDrawer({ open, onClose }: { open: boolean; onClose: () => void 
   if (!open) return null;
 
   return (
-    <section aria-label={t("AI 生成题目")}>
+    <section className={styles.generation} aria-label={t("AI 生成题目")}>
       <div className={styles.layerHeader}>
         <div>
           <Button type="link" className={styles.backButton} onClick={onClose}>
@@ -450,6 +450,8 @@ function QuestionFormModal({
       onOk={() => form.submit()}
       okText={t("保存")}
       cancelText={t("取消")}
+      width={615}
+      styles={{ body: { maxHeight: 'calc(100dvh - 220px)', overflowY: 'auto', paddingRight: 4 } }}
       confirmLoading={saveMutation.isPending}
       destroyOnHidden
     >
@@ -546,38 +548,13 @@ function PracticeTab() {
 
   const sessionTotal = doneToday + due.length;
   const progress = sessionTotal > 0 ? Math.round((doneToday / sessionTotal) * 100) : 0;
-  const masteryRate =
-    stats && stats.total > 0 ? Math.round((stats.mastered / stats.total) * 100) : 0;
-
   return (
     <>
-      <div className={styles.statRow}>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>
-            <ThunderboltOutlined /> {t("今日已刷")}</span>
-          <span className={`${styles.statValue} op-tnum`}>{stats?.today_reviews ?? 0}</span>
-          <span className={styles.statHint}>{t("本次会话 {count} 道", { count: doneToday })}</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>
-            <FireOutlined /> {t("连续打卡")}</span>
-          <span className={`${styles.statValue} op-tnum`}>{t("{count} 天", { count: stats?.streak_days ?? 0 })}</span>
-          <span className={styles.statHint}>{t("坚持就是胜利")}</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>
-            <BulbOutlined /> {t("已掌握")}</span>
-          <span className={`${styles.statValue} op-tnum`}>{masteryRate}%</span>
-          <span className={styles.statHint}>
-            {t("{mastered} / {total} 道", { mastered: stats?.mastered ?? 0, total: stats?.total ?? 0 })}</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>
-            <ReloadOutlined /> {t("待复习")}</span>
-          <span className={`${styles.statValue} op-tnum`}>{stats?.due ?? 0}</span>
-          <span className={styles.statHint}>{t("到期需要巩固")}</span>
-        </div>
+      <div className={styles.reviewSummary}>
+        <strong>{t("第 {current} 题 · 共 {total} 题", { current: Math.min(doneToday + 1, sessionTotal), total: sessionTotal })}</strong>
+        <span><FireOutlined /> {t("{count} 天", { count: stats?.streak_days ?? 0 })}</span>
       </div>
+      <div className={styles.progressBar} aria-hidden><div className={styles.progressFill} style={{ width: (sessionTotal ? Math.round(((doneToday + 1) / sessionTotal) * 100) : 0) + '%' }} /></div>
 
       {isLoading ? (
         <div className={styles.flash}>
