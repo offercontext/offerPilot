@@ -18,6 +18,8 @@ import {
   Typography,
 } from 'antd';
 import { listResumes } from '@/services/resumes';
+import PersonalFitEntry from '@/features/personalFit/PersonalFitEntry';
+import { projectCitations } from '@/features/personalFit/reviewCitations';
 import {
   createOpportunityFitV2Triage,
   confirmOpportunityFitV2Triage,
@@ -1021,6 +1023,22 @@ export default function OpportunityFitReviewDrawer({
   };
 
   if (!open) return null;
+  const activeStage = v2Deep ?? v2Triage;
+  const citations = application && jdVersionId && currentJdText.trim()
+    ? projectCitations(activeStage, application.id, jdVersionId, currentJdText) : undefined;
+  // Both entry points use the original frozen version. A preview never
+  // supplies its own JD, candidate assertions or memory to the material kit.
+  const frozenJd = frozenJdQuery.data;
+  const frozenResumeId = v2Deep?.resume_id;
+  const frozenVersionId = v2Deep?.jd_version_id;
+  const handoff = onPrepareMaterials && frozenResumeId && frozenVersionId && !v2Historical
+    && frozenJd && frozenVersionId === jdVersionId
+    ? () => onPrepareMaterials(frozenResumeId, frozenJd.jd_text, frozenVersionId)
+    : undefined;
+  const sameReview = v2Triage && v2Deep && application && v2Triage.stage_status === 'confirmed'
+    && v2Deep.parent_triage_stage_id === v2Triage.stage_id && v2Deep.review_id === v2Triage.review_id
+    && v2Deep.resume_id === v2Triage.resume_id && v2Triage.jd_version_id === jdVersionId
+    && v2Triage.application_id === application.id && v2Deep.application_id === application.id;
 
   return (
     <Drawer
@@ -1150,6 +1168,19 @@ export default function OpportunityFitReviewDrawer({
             />
             <Tag>{OPPORTUNITY_FIT_COPY.drawer.humanConfirmation}</Tag>
           </Space>
+          {!v2Historical && !v2HasSourceConflict && !historyButtonsDisabled && !resumesQuery.isError
+            && application && jdVersionId && activeStage && citations && (
+            <PersonalFitEntry
+              key={activeStage.stage_id}
+              application={application}
+              jd={currentJdText}
+              jdVersionId={jdVersionId}
+              resumes={(resumesQuery.data ?? []).filter(row => row.id === citations.resumeId)}
+              citations={citations}
+              onMaterials={sameReview && !frozenJdQuery.isError
+                && frozenJd?.application_id === application.id && frozenJd.id === jdVersionId ? handoff : undefined}
+            />
+          )}
           <Typography.Title level={4}>{OPPORTUNITY_FIT_COPY.drawer.triage}</Typography.Title>
           {v2Triage.stage_status === 'source_conflict' ? (
             <Alert type="warning" showIcon message={OPPORTUNITY_FIT_COPY.drawer.sourceChanged} />
@@ -1201,19 +1232,8 @@ export default function OpportunityFitReviewDrawer({
               ) : null}
               <Button
                 type="primary"
-                onClick={() => onPrepareMaterials?.(
-                  v2Deep.resume_id ?? resumeID!,
-                  (frozenJdQuery.data as { jd_text?: string } | undefined)?.jd_text ?? '',
-                  v2Deep.jd_version_id ?? undefined,
-                )}
-                disabled={
-                  !onPrepareMaterials
-                  || !v2Deep.resume_id
-                  || !v2Deep.jd_version_id
-                  || v2Historical
-                  || !frozenJdQuery.data
-                  || v2Deep.jd_version_id !== jdVersionId
-                }
+                onClick={handoff}
+                disabled={!handoff}
               >
                 {OPPORTUNITY_FIT_COPY.drawer.prepareMaterials}
               </Button>

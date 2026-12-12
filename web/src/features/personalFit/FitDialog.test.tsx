@@ -1,0 +1,266 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Application } from '@/types/application';
+import type { Resume } from '@/types/resume';
+import { createOpportunityFitV2Draft, type OpportunityFitV2StageResponse } from '@/types/opportunityFitReview';
+import OpportunityFitReviewDrawer from '@/components/OpportunityFitReviewDrawer';
+import type { FitInputs } from './PersonalFitEntry';
+import FitDialog from './FitDialog';
+import PersonalFitEntry from './PersonalFitEntry';
+
+const api = vi.hoisted(() => ({
+  getContextPolicies: vi.fn(), listConfirmedMemory: vi.fn(), reviews: vi.fn(), version: vi.fn(), resumes: vi.fn(),
+}));
+vi.mock('@/services/opportunityFitReviews', () => ({ listOpportunityFitV2Reviews: api.reviews, listOpportunityFitReviews: async () => [] }));
+vi.mock('@/services/applicationJdVersions', () => ({ getApplicationJdVersion: api.version }));
+vi.mock('@/services/resumes', () => ({ listResumes: api.resumes }));
+vi.mock('@/services/contextPolicies', () => ({ getContextPolicies: api.getContextPolicies }));
+vi.mock('@/services/confirmedMemory', () => ({ listConfirmedMemory: api.listConfirmedMemory }));
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const resume = { id: 8, title: '后端简历', content_json: { projects: [{ bullets: ['用 Java 实现支付对账'] }] } } as Resume;
+const props = {
+  application: { id: 3, company_name: '测试', position_name: '后端开发' } as Application,
+  jd: '需要 Java 和 Kafka。要求长期出差。', jdVersionId: 7, resumes: [resume],
+  onClose: vi.fn(), onMaterials: vi.fn(), onInterview: vi.fn(), onReview: vi.fn(),
+};
+const preference = {
+  id: 'one', current_version: 1, content: '不接受长期出差，因私人安排', state: 'active', confirmed_at: '2026-12-01',
+  metadata: { category: 'preference', valid_until: null, evidence_status: 'user_confirmed' },
+};
+const policy = (enabled: boolean) => ({ revision: 1, policies: { confirmed_memory: { enabled, max_units: 5, version: 'v1' } } });
+const write = vi.fn();
+let root: Root;
+let host: HTMLElement;
+let client: QueryClient;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.getContextPolicies.mockResolvedValue(policy(true));
+  api.reviews.mockResolvedValue([]);
+  api.listConfirmedMemory.mockResolvedValue([preference]);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true });
+  window.matchMedia = vi.fn().mockReturnValue({
+    matches: false, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  });
+  const original = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(el => original(el));
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  client.clear();
+  vi.restoreAllMocks();
+  Reflect.deleteProperty(navigator, 'clipboard');
+});
+
+const body = () => document.body.textContent;
+const button = (text: string) => [...document.querySelectorAll('button')].find(row =>
+  row.getAttribute('aria-label')?.startsWith(text) || row.textContent?.replace('↗', '').trim() === text);
+async function waitFor(text: string) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 25)); });
+    if (body()?.includes(text)) return;
+  }
+  expect(body()).toContain(text);
+}
+async function click(text: string) {
+  expect(button(text), text).toBeDefined();
+  await act(async () => { button(text)!.click(); });
+}
+async function render(overrides: Partial<FitInputs> = {}, entry = false) {
+  await act(async () => root.render(<QueryClientProvider client={client}>
+    {entry ? <PersonalFitEntry {...props} {...overrides} /> : <FitDialog {...props} {...overrides} />}
+  </QueryClientProvider>));
+}
+
+it('only reads memory on explicit opening and refuses stale cached text when disabled', async () => {
+  client.setQueryData(['context-policies'], policy(true));
+  client.setQueryData(['confirmed-memory'], [preference]);
+  api.getContextPolicies.mockResolvedValue(policy(false));
+  await render({}, true);
+  expect(api.getContextPolicies).not.toHaveBeenCalled();
+  expect(api.listConfirmedMemory).not.toHaveBeenCalled();
+  await click('查看匹配图谱');
+  await waitFor('个人记忆已关闭');
+  expect(api.listConfirmedMemory).not.toHaveBeenCalled();
+  expect(body()).not.toContain('谨慎考虑');
+  await click('个人偏好 ·');
+  expect(body()).not.toContain('私人安排');
+});
+
+it('fails closed on refresh errors and rechecks the source on retry', async () => {
+  api.listConfirmedMemory.mockRejectedValueOnce(new Error('offline'));
+  client.setQueryData(['confirmed-memory'], [preference]);
+  await render();
+  await waitFor('个人资料暂时不可读');
+  expect(body()).not.toContain('谨慎考虑');
+  await click('重试');
+  await waitFor('谨慎考虑');
+  await click('个人偏好 ·');
+  expect(body()).toContain('私人安排');
+  await click('使用目标与偏好');
+  expect(body()).not.toContain('私人安排');
+  expect(body()).not.toContain('出差安排冲突');
+});
+
+it('separates evidence and drafts, never hands personal text to another task, and copies only on request', async () => {
+  await render();
+  await waitFor('谨慎考虑');
+  await click('经历支撑 ·');
+  expect(body()).toContain('用 Java 实现支付对账');
+  await click('能力缺口 ·');
+  expect(body()).toContain('简历经历中未找到对应片段');
+  await click('帮我问 HR');
+  expect(body()).not.toContain('私人安排');
+  expect(write).not.toHaveBeenCalled();
+  await click('复制话术');
+  expect(write).toHaveBeenCalledWith(expect.stringContaining('出差'));
+  expect(write.mock.calls[0][0]).not.toMatch(/不接受|私人安排|用 Java/);
+  await click('准备这场面试');
+  expect(body()).toContain('消费 Kafka 消息');
+  await click('优化这份简历');
+  expect(body()).toContain('改写模板');
+  expect(body()).toContain('用 Java 实现支付对账');
+  expect(props.onClose).not.toHaveBeenCalled();
+  expect(props.onInterview).not.toHaveBeenCalled();
+  expect(props.onMaterials).not.toHaveBeenCalled();
+  await click('打开投递材料');
+  expect(props.onMaterials.mock.calls).toEqual([[8]]);
+  expect(props.onClose).toHaveBeenCalledOnce();
+});
+
+it('hands only the selected resume ID to interview preparation after an explicit action', async () => {
+  await render();
+  await waitFor('谨慎考虑');
+  await click('准备这场面试');
+  expect(props.onInterview).not.toHaveBeenCalled();
+  await click('打开本轮面试准备');
+  expect(props.onInterview.mock.calls).toEqual([[8]]);
+  expect(props.onClose).toHaveBeenCalledOnce();
+});
+
+it('does not open a graph for hidden, deleted or ambiguous resume identities', async () => {
+  const hidden = { ...resume, hidden: true };
+  const removed = { ...resume, id: 9, deleted_at: '2026-01-01' };
+  const duplicate = { ...resume, id: 10 };
+  await render({ resumes: [hidden, removed, duplicate, { ...duplicate, title: '另一份' }] }, true);
+  expect(button('查看匹配图谱')).toBeUndefined();
+  expect(api.listConfirmedMemory).not.toHaveBeenCalled();
+});
+
+it('requires a resume choice when multiple versions exist and drops a removed version', async () => {
+  const other = { ...resume, id: 9, title: '第二份', content_json: { experience: ['管理 Kafka 队列'] } };
+  await render({ resumes: [resume, other] });
+  await waitFor('选择一份简历，查看这份工作的匹配依据');
+  expect(api.listConfirmedMemory).not.toHaveBeenCalled();
+  await act(async () => {
+    document.querySelector<HTMLInputElement>('[role=combobox]')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  });
+  await waitFor('后端简历');
+  await act(async () => {
+    const item = [...document.querySelectorAll<HTMLElement>('[title]')].find(row => row.title === resume.title);
+    item!.click();
+  });
+  await waitFor('谨慎考虑');
+  await click('经历支撑 ·');
+  expect(body()).toContain('用 Java 实现支付对账');
+  await render({ resumes: [other] });
+  expect(body()).not.toContain('用 Java 实现支付对账');
+  expect(body()).toContain('选择一份简历，查看这份工作的匹配依据');
+});
+
+it('refreshes JD citations after deep review without replacing the task controller history', async () => {
+  const taskKey = ['opportunity-fit-v2-reviews', props.application.id];
+  client.setQueryData(taskKey, []);
+  api.reviews.mockResolvedValue([{
+    application_id: 3, review_id: 10,
+    latest_stage: {
+      application_id: 3, review_id: 10, resume_id: 8, jd_version_id: 7, stage_status: 'ready', stage: 'deep_review',
+      proposal: { stage: 'deep_review', risks: [{ evidence_refs: [{ source: 'jd', path: '/jd_text', excerpt: 'Kafka' }] }] },
+    },
+  }]);
+  await render();
+  await waitFor('谨慎考虑');
+  await click('能力缺口 ·');
+  await waitFor('深入分析引用');
+  expect(api.reviews).toHaveBeenCalledWith(3);
+  expect(client.getQueryData(taskKey)).toEqual([]);
+});
+
+it('removes a withdrawn preference in an open panel and does not expose unavailable task buttons', async () => {
+  await render({ onReview: undefined, onMaterials: undefined, onInterview: undefined });
+  await waitFor('谨慎考虑');
+  expect(button('打开岗位初筛与深入分析')).toBeUndefined();
+  await click('个人偏好 ·');
+  expect(body()).toContain('私人安排');
+  act(() => { client.setQueryData(['confirmed-memory'], [{ ...preference, state: 'withdrawn' }]); });
+  await waitFor('没有可用的偏好记忆');
+  expect(body()).not.toContain('私人安排');
+  await click('优化这份简历');
+  expect(button('打开投递材料')).toBeUndefined();
+  await click('准备这场面试');
+  expect(button('打开本轮面试准备')).toBeUndefined();
+});
+
+it('stops showing a preference when its validity window ends while the panel is open', async () => {
+  await render();
+  await waitFor('谨慎考虑');
+  await click('个人偏好 ·');
+  vi.useFakeTimers();
+  try {
+    const metadata = { ...preference.metadata, valid_until: new Date(Date.now() + 5000).toISOString() };
+    await act(async () => {
+      client.setQueryData(['confirmed-memory'], [{ ...preference, metadata }]);
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(body()).toContain('私人安排');
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(body()).not.toContain('私人安排');
+    expect(body()).not.toContain('出差安排冲突');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('only carries the frozen JD and the reviewed resume from an active deep review into material prep', async () => {
+  api.resumes.mockResolvedValue([resume]);
+  api.version.mockResolvedValue({ id: 7, application_id: 3, jd_text: props.jd });
+  const triage = {
+    application_id: 3, review_id: 11, stage_id: 14, resume_id: 8, jd_version_id: 7,
+    stage_status: 'confirmed', stage: 'triage', idempotency_key: 'triage-example',
+    proposal: { stage: 'triage', summary: { text: '初筛样例', evidence_refs: [] }, conditions: [], risks: [], questions: [], next_steps: [] },
+  } as unknown as OpportunityFitV2StageResponse;
+  const deep: OpportunityFitV2StageResponse = {
+    ...triage, stage_id: 15, parent_triage_stage_id: 14, stage_status: 'ready', stage: 'deep_review',
+    idempotency_key: 'deep-example', proposal: { ...triage.proposal!, stage: 'deep_review' },
+  };
+  const draft = {
+    ...createOpportunityFitV2Draft(3), triage, deep, resumeId: 8, jdVersionId: 7, jdText: props.jd,
+    triageKey: triage.idempotency_key, deepKey: deep.idempotency_key, assertionsText: '不应移交的断言',
+  };
+  const openDrawer = async (version: number) => act(async () => root.render(
+    <QueryClientProvider client={client}>
+      <OpportunityFitReviewDrawer open application={props.application} draft={draft} currentJdText={props.jd}
+        jdVersionId={version} onClose={props.onClose} onPrepareMaterials={props.onMaterials} />
+    </QueryClientProvider>,
+  ));
+  await openDrawer(7);
+  await waitFor('查看匹配图谱');
+  await click('查看匹配图谱');
+  await waitFor('谨慎考虑');
+  await click('优化这份简历');
+  expect(props.onMaterials).not.toHaveBeenCalled();
+  await click('打开投递材料');
+  expect(props.onMaterials.mock.calls).toEqual([[8, props.jd, 7]]);
+  await openDrawer(8);
+  expect(button('查看匹配图谱')).toBeUndefined();
+});

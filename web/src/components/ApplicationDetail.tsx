@@ -65,6 +65,7 @@ import OfferNegotiationDrawer, { type OfferNegotiationDraft } from './OfferNegot
 import type { OfferNegotiationPilotBrief } from '@/features/offerNegotiation/pilotHandoff';
 import { getApplicationMaterialKit } from '@/services/materialKits';
 import { listOpportunityFitV2Reviews } from '@/services/opportunityFitReviews';
+import PersonalFitEntry from '@/features/personalFit/PersonalFitEntry';
 import {
   type OpportunityFitReview,
 } from '@/types/opportunityFitReview';
@@ -1496,9 +1497,16 @@ export default function ApplicationDetail({ initialTab = 'overview', application
     : undefined;
 
   const headerPrimaryTask = applicationTaskResolution.primaryTask;
-  const upcomingPrepareTask = applicationTaskResolution.tasks.find(
+  const preparationTasks = applicationTaskResolution.tasks.filter(
     (task) => task.taskId === 'application.interview_prepare' && task.ref.eventId !== undefined && task.executable,
   );
+  const upcomingPrepareTask = preparationTasks[0];
+  // The 24h recommendation window must not select a round for the user or
+  // hide a later executable event. Existing drafts keep their original inputs.
+  const fitInterviewKey = preparationTasks.length === 1 && upcomingPrepareTask.availability === 'ready'
+    ? `${application.id}:${upcomingPrepareTask.ref.eventId}` : undefined;
+  const canPrepareFromFit = fitInterviewKey && !externalTaskBlocked
+    && !interviewPreparationAttempts?.[fitInterviewKey] && !interviewPreparationDrafts?.[fitInterviewKey];
   const upcomingEvent = upcomingPrepareTask?.ref.eventId === undefined
     ? undefined
     : allEvents.find((event) => event.id === upcomingPrepareTask.ref.eventId);
@@ -1597,6 +1605,7 @@ export default function ApplicationDetail({ initialTab = 'overview', application
     || materialOwnerMismatch || Boolean(materialTask && !materialTask.executable)
     || (!materialTask && applicationTaskResolution.tasks.some((task) => task.availability === 'waiting_confirmation' || task.availability === 'result_unknown'));
   const remainingPreparationTasks = applicationTaskResolution.tasks.filter((task) => task.taskId !== 'application.material_kit');
+  const fitTask = remainingPreparationTasks.find(task => task.taskId === 'application.opportunity_fit');
   const visibleScheduleEvents = expandedScheduleApplicationId === application.id ? allEvents : allEvents.slice(0, 3);
   const progressItems: ApplicationProgressItem[] = [
     {
@@ -1977,6 +1986,27 @@ export default function ApplicationDetail({ initialTab = 'overview', application
               </div>
               {application.status !== 'closed' && <Button type="link" onClick={() => openScheduleForm(getScheduleTrigger('more'), 'more')}>{t("安排日程")}</Button>}
             </section>
+            {open && activeTab === 'overview' && !activeTask && !applicationJdQuery.isError
+              && currentJd?.application_id === application.id && currentJd.jd_text.trim() && !resumesLoading && !resumesError && (
+              <PersonalFitEntry
+                key={application.id + '/' + currentJd.id}
+                application={application}
+                jd={currentJd.jd_text}
+                jdVersionId={currentJd.id}
+                resumes={resumeRecords}
+                suggestedResumeId={linkedResume?.id}
+                onReview={fitTask?.executable && !externalTaskBlocked ? () => launchResolvedTask(fitTask) : undefined}
+                onMaterials={materialTask?.executable && !materialEntryBlocked && !materialKit
+                  ? resumeID => launchMaterialKit({ resumeID, jdSnapshot: currentJd.jd_text, jdVersionID: currentJd.id })
+                  : undefined}
+                onInterview={canPrepareFromFit ? resumeId => launchTask({
+                  ref: upcomingPrepareTask.ref,
+                  source: 'application_task_card',
+                  focus: 'current',
+                  hints: { suggestedResumeId: resumeId },
+                }) : undefined}
+              />
+            )}
             <div className={styles.overviewGrid}>
               <div className={styles.overviewMain}>
                 <div className={styles.overviewBlock}>
