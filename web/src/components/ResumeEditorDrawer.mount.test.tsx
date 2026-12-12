@@ -137,8 +137,6 @@ describe('ResumeEditorDrawer mounted audit flow', () => {
   it('keeps structured edits when switching through advanced JSON and saving', async () => {
     state.updateResume.mockResolvedValue(resume);
     renderEditor();
-    const saveButton = container?.querySelector('button.ant-btn-primary');
-    if (!(saveButton instanceof HTMLButtonElement)) throw new Error('save button not found');
     await click(findButton('基本信息'));
 
     const nameLabel = Array.from(container?.querySelectorAll('label') ?? []).find((item) => item.textContent === '姓名');
@@ -166,7 +164,7 @@ describe('ResumeEditorDrawer mounted audit flow', () => {
     expect(updatedNameInput).toBeInstanceOf(HTMLInputElement);
     expect((updatedNameInput as HTMLInputElement).value).toBe('Marie');
 
-    await click(saveButton);
+    await click(findButton('保存'));
     await act(async () => Promise.resolve());
     expect(state.updateResume).toHaveBeenCalledWith(1, expect.objectContaining({
       content_json: expect.objectContaining({ contact: expect.objectContaining({ name: 'Marie' }), custom_root: { keep: true } }),

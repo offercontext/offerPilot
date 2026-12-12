@@ -1,3 +1,4 @@
+import materialStyles from './MaterialWorkspace.module.css';
 import { t, useLocale } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Input, Modal, Space, Typography } from 'antd';
@@ -98,16 +99,18 @@ export default function ResumeImportReview({ resume, onSaved, onClose }: Props) 
   };
   const saving = phase === 'saving' || phase === 'refreshing';
   const cancel = () => { if (saving) return; request.current.generation += 1; request.current.controller?.abort(); request.current.busy = false; if (latestRead) onSaved(latestRead); else onClose(); };
-  return <Modal open title={t("AI 简历分类与核对")} width={860} styles={{ body: { maxHeight: '60vh', overflowY: 'auto', paddingRight: 8 } }} onCancel={cancel} closable={!saving} maskClosable={false} footer={<Space wrap>
+  return <Modal className={materialStyles.dialog} open title={t("AI 简历分类与核对")} width={860} styles={{ body: { maxHeight: '60vh', overflowY: 'auto', paddingRight: 8 } }} onCancel={cancel} closable={!saving} maskClosable={false} footer={<Space wrap>
     <Button onClick={cancel} disabled={saving}>{t("取消")}</Button>
     {phase === 'idle' || phase === 'generating' ? <Button key="generate" type="primary" loading={phase === 'generating'} onClick={() => void generate()}>{t("开始分类")}</Button> : phase === 'unknown' || phase === 'refreshing' ? <Button key="refresh" type="primary" loading={phase === 'refreshing'} onClick={() => void refresh()}>{t("重新读取简历")}</Button> : phase === 'changed' ? <Button key="finish" type="primary" onClick={cancel}>{t("结束核对并返回")}</Button> : <Button key="confirm" type="primary" loading={phase === 'saving'} disabled={!chosen.length || chosen.some((f) => !f.value.trim())} onClick={() => void confirm()}>{t("确认填入空白模块")}</Button>}
   </Space>}>
     <Alert type="info" showIcon message={t("仅分类原文，不补写经历")} description={t("点击开始后，提取的简历文字会发送给当前配置的 AI。结果只是待核对候选，确认前不会修改简历；已有内容将保留。")} />
     {error && <div ref={alertRef} tabIndex={-1} role="alert" style={{ marginTop: 12 }}><Alert type="error" showIcon message={t(error)} /></div>}
     {notice && <div role="status" style={{ marginTop: 12 }}><Alert type="info" showIcon message={t(notice)} /></div>}
+    {(phase === 'idle' || phase === 'generating') && <details className={materialStyles.rawPreview} open><summary>{resume.title || resume.name} · {t("即将发送的原文")}</summary><pre>{resume.content_json?.raw_text || resume.parsed_data}</pre></details>}
     {phase === 'generating' && <p role="status">{t("正在分类。原文与已保存内容保持不变。")}</p>}
     {preview && <section aria-label={t("分类候选")} style={{ marginTop: 16 }}>
       <Typography.Title level={5}>{t("分类完成，待核对（尚未保存）")}</Typography.Title>
+      <p className={materialStyles.note}>{t("{kept} 项已存在，{available} 项可填入", { kept: fields.filter(field => isImportFieldProtected(resume.content_json, field.path)).length, available: fields.filter(field => !isImportFieldProtected(resume.content_json, field.path)).length })}</p>
       {!fields.length && <p>{t("没有识别出可填入的字段，请保留原文并手动整理。")}</p>}
       {fields.map((field, index) => {
         const protectedField = isImportFieldProtected(resume.content_json, field.path);

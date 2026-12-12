@@ -1,3 +1,4 @@
+import materialStyles from './MaterialWorkspace.module.css';
 import { t, useLocale } from '@/i18n';
 import type { ReactNode } from 'react';
 import InterviewStoryLibraryView, { type InterviewStoryOpenDraft } from './InterviewStoryLibraryView';
@@ -71,13 +72,13 @@ export default function ExperienceMaterialsView({
   });
 
   return (
-    <section aria-label={t("我的经历")} data-testid="experience-materials-view">
+    <section className={materialStyles.experience} aria-label={t("我的经历")} data-testid="experience-materials-view">
       <header>
         <h2>{t("我的经历")}</h2>
         <p>{t("已确认的经历故事和面试片段会保留在这里，来源变化时仍保留当时确认的内容。")}</p>
       </header>
 
-      <section aria-label={t("已确认面试片段")} data-testid="confirmed-capture-list">
+      <section className={materialStyles.captures} aria-label={t("已确认面试片段")} data-testid="confirmed-capture-list">
         <h3>{t("已确认面试片段")}</h3>
         {captureStateLabel(captureProjection.state)}
         {captureProjection.items.length > 0 ? (
@@ -97,7 +98,7 @@ export default function ExperienceMaterialsView({
         ) : null}
       </section>
 
-      <section aria-label={t("经历故事")} data-testid="experience-story-library">
+      <section className={materialStyles.stories} aria-label={t("经历故事")} data-testid="experience-story-library">
         <InterviewStoryLibraryView onBack={onBack} onOpenDraft={onOpenDraft} />
       </section>
     </section>

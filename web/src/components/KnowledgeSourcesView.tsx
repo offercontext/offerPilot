@@ -1,3 +1,4 @@
+import materialStyles from './MaterialWorkspace.module.css';
 import KnowledgeNoteManager from './KnowledgeNoteManager';
 import { liveText } from '@/i18n/liveText';
 import { t, useLocale, getLocale } from '@/i18n';
@@ -708,8 +709,19 @@ export default function KnowledgeSourcesView() {
     searchMutation.mutate(searchQuery);
   };
 
+  const importActions = <>
+          <Button
+            icon={<InboxOutlined />}
+            onClick={() => setUploadOpen(true)}
+          >
+            {t("上传 Markdown / Text")}</Button>
+          <Button icon={<PictureOutlined />} onClick={() => setBundleOpen(true)}>
+            {t("上传图文资料")}</Button>
+          <Button icon={<FormOutlined />} onClick={() => setPasteOpen(true)}>
+            {t("粘贴正文")}</Button>
+  </>;
   return (
-    <div style={{ padding: 24 }}>
+    <div className={materialStyles.knowledge}>
       <div className="knowledge-page-header">
         <div className="knowledge-page-header-row">
           <span className="knowledge-page-mark" />
@@ -719,7 +731,7 @@ export default function KnowledgeSourcesView() {
             {t("共 ")}<b>{externalSources.length}</b>{t(" 个来源")}</span>
         </div>
         <Paragraph type="secondary" className="knowledge-page-subtitle">
-          {t("上传 Markdown/Text、上传图文资料，或直接粘贴正文；系统按自然结构生成来源依据，并提供关键词检索。")}</Paragraph>
+          {t("资料来源与已确认笔记分开保存，可按关键词检索原文。")}</Paragraph>
       </div>
 
       <Tabs activeKey={section} onChange={(key) => { setSection(key); if (key === 'notes') setNotesVisited(true); }} items={[
@@ -730,17 +742,6 @@ export default function KnowledgeSourcesView() {
       <div hidden={section !== 'sources'}>
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <div className="knowledge-sources-toolbar">
-          <Button
-            type="primary"
-            className="op-ai-btn"
-            icon={<InboxOutlined />}
-            onClick={() => setUploadOpen(true)}
-          >
-            {t("上传 Markdown / Text")}</Button>
-          <Button icon={<PictureOutlined />} onClick={() => setBundleOpen(true)}>
-            {t("上传图文资料")}</Button>
-          <Button icon={<FormOutlined />} onClick={() => setPasteOpen(true)}>
-            {t("粘贴正文")}</Button>
           <span className="knowledge-toolbar-spacer" />
           <div className="knowledge-sources-search">
             <Input
@@ -779,8 +780,9 @@ export default function KnowledgeSourcesView() {
           />
         ) : null}
 
+        {activeExternalSourceId ? <div className={materialStyles.importInline}>{importActions}</div> : null}
         <div
-          className="knowledge-sources-layout"
+          className={`knowledge-sources-layout ${activeExternalSourceId ? 'has-selection' : 'no-selection'}`}
           style={{
             display: 'grid',
             gridTemplateColumns: 'minmax(240px, 320px) minmax(0, 1fr)',
@@ -799,12 +801,12 @@ export default function KnowledgeSourcesView() {
               setHighlightEvidenceId(null);
             }}
           />
-          <SourceDetailPanel
+          {activeExternalSourceId ? <SourceDetailPanel
             sourceId={activeExternalSourceId}
             highlightEvidenceId={highlightEvidenceId}
             onHighlightConsumed={() => setHighlightEvidenceId(null)}
             onDeleted={() => setSelectedSourceId(null)}
-          />
+          /> : <aside className={materialStyles.importPanel}><h3>{t("导入新资料")}</h3>{importActions}</aside>}
         </div>
       </Space>
       </div>
@@ -1184,6 +1186,7 @@ function SourceDetailContent({
   const isArchived = source.lifecycle === 'archived';
   return (
     <div className="knowledge-source-detail">
+      {archiveMutation.isError || unarchiveMutation.isError ? <Alert type="error" showIcon message={t("本次归档操作未完成，原资料仍可阅读。")} action={<Button onClick={() => void sourceQuery.refetch()}>{t("刷新")}</Button>} /> : null}
       <div className="knowledge-source-detail-header">
         <div>
           <Title level={4} className="knowledge-source-detail-title">
@@ -1242,24 +1245,6 @@ function SourceDetailContent({
         </Space>
       </div>
 
-      <div className="knowledge-source-metadata">
-        <SourceMetadataItem label={t("文件名")} value={source.main_filename} />
-        <SourceMetadataItem label={t("大小")} value={formatBytes(source.total_bytes)} />
-        <SourceMetadataItem label={t("展示标题")} value={source.display_title || t("使用推导标题")} />
-        <SourceMetadataItem label={t("推导标题")} value={source.title_hint || t("无")} />
-        {source.author ? <SourceMetadataItem label={t("作者")} value={source.author} /> : null}
-        {source.published_at ? (
-          <SourceMetadataItem label={t("发布时间")} value={formatDateTime(source.published_at)} />
-        ) : null}
-        {source.provenance?.url ? (
-          <SourceMetadataItem label={t("来源 URL")} value={source.provenance.url} />
-        ) : null}
-        <SourceMetadataItem label={t("导入时间")} value={formatDateTime(source.created_at)} />
-        <SourceMetadataItem
-          label={t("来源依据")}
-          value={evidenceQuery.isLoading ? '—' : t("{length} 条", { length: evidenceProjection.items.length })}
-        />
-      </div>
 
       {SHOW_BRIEF_UI ? (
         <BriefBlock
@@ -1336,7 +1321,28 @@ function SourceDetailContent({
         ]}
       />
 
-      <Modal
+      <details className={materialStyles.metadata}><summary>{t("原始文件与导入信息")}</summary>
+      <div className="knowledge-source-metadata">
+        <SourceMetadataItem label={t("文件名")} value={source.main_filename} />
+        <SourceMetadataItem label={t("大小")} value={formatBytes(source.total_bytes)} />
+        <SourceMetadataItem label={t("展示标题")} value={source.display_title || t("使用推导标题")} />
+        <SourceMetadataItem label={t("推导标题")} value={source.title_hint || t("无")} />
+        {source.author ? <SourceMetadataItem label={t("作者")} value={source.author} /> : null}
+        {source.published_at ? (
+          <SourceMetadataItem label={t("发布时间")} value={formatDateTime(source.published_at)} />
+        ) : null}
+        {source.provenance?.url ? (
+          <SourceMetadataItem label={t("来源 URL")} value={source.provenance.url} />
+        ) : null}
+        <SourceMetadataItem label={t("导入时间")} value={formatDateTime(source.created_at)} />
+        <SourceMetadataItem
+          label={t("来源依据")}
+          value={evidenceQuery.isLoading ? '—' : t("{length} 条", { length: evidenceProjection.items.length })}
+        />
+      </div>
+</details>
+
+      <Modal className={materialStyles.dialog}
         title={t("编辑展示标题")}
         open={titleEditorOpen}
         onCancel={() => setTitleEditorOpen(false)}
@@ -1350,6 +1356,7 @@ function SourceDetailContent({
         cancelText={t("取消")}
       >
         <Space direction="vertical" style={{ width: '100%' }} size="small">
+          <Text type="secondary">{t("原始文件")} · {source.main_filename}</Text>
           <Input
             placeholder={t("留空则回退到推导标题")}
             value={editingTitle}
@@ -1362,7 +1369,7 @@ function SourceDetailContent({
         </Space>
       </Modal>
 
-      <Modal
+      <Modal className={materialStyles.dialog}
         title={t("永久删除该资料")}
         open={deleteConfirmOpen}
         onCancel={() => {
@@ -1381,17 +1388,8 @@ function SourceDetailContent({
         }}
       >
         <Space direction="vertical" style={{ width: '100%' }} size="small">
-          <div className="knowledge-delete-warning">
-            <Title level={5}>{t("危险操作")}</Title>
-            <Paragraph type="secondary">
-              {t("永久删除会清除原件、附件、来源依据、保存版本与处理记录,不可恢复。 删除后相同内容可作为新的资料来源重新导入。")}</Paragraph>
-          </div>
-          <Alert
-            type="error"
-            showIcon
-            message={t("此操作不可恢复")}
-            description={t("删除后原件、来源依据、附件和处理记录都会被清除。如果之后再次上传相同内容,会得到全新的资料来源。")}
-          />
+          <div className={materialStyles.deleteTarget}><strong>{source.display_title || source.title_hint || source.main_filename}</strong><span>{source.main_filename} · {evidenceProjection.items.length} {t("条来源依据")}</span></div>
+          <Alert type="error" showIcon message={t("此操作不可恢复")} description={t("永久删除会清除原件、附件、来源依据、保存版本与处理记录,不可恢复。 删除后相同内容可作为新的资料来源重新导入。")} />
           <Text type="secondary" style={{ fontSize: 12 }}>
             {t("为防止误操作,请在下方输入框中输入\"删除\"以确认。")}</Text>
           <Input
@@ -2463,7 +2461,7 @@ function UploadModal({
   };
 
   return (
-    <Modal
+    <Modal className={materialStyles.dialog}
       title={t("上传 Markdown / Text 资料")}
       open={open}
       onCancel={() => {
@@ -2534,7 +2532,7 @@ function BundleModal({
   };
 
   return (
-    <Modal
+    <Modal className={materialStyles.dialog}
       title={t("上传图文资料")}
       open={open}
       onCancel={() => {
@@ -2625,7 +2623,7 @@ function PasteModal({
   };
 
   return (
-    <Modal
+    <Modal className={materialStyles.dialog}
       title={t("粘贴正文")}
       open={open}
       onCancel={() => {

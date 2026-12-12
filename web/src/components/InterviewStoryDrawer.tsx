@@ -1,3 +1,4 @@
+import materialStyles from './MaterialWorkspace.module.css';
 import { liveText } from '@/i18n/liveText';
 import { t, useLocale } from '@/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -806,6 +807,7 @@ export default function InterviewStoryDrawer({ open, draft, onDraftChange, onClo
       {sourceSelected && !draft.proposal && showPreview && authoringMode === 'manual' ? (
         <>
           <Alert type="info" message={t("手动保存前请确认原始来源")} description={t("手动保存不会调用 AI；所选来源会随新版本冻结保存。")} style={{ marginBottom: 12 }} />
+          <label className={materialStyles.label}>{t("故事标题")}</label>
           <Input
             aria-label={t("手动故事标题")}
             disabled={frozen}
@@ -815,8 +817,8 @@ export default function InterviewStoryDrawer({ open, draft, onDraftChange, onClo
             style={{ marginBottom: 8 }}
           />
           {draft.manualContent.blocks.map((block, index) => (
+            <label key={block.kind} className={materialStyles.label}>{t(({ situation: '情境', task: '任务', action: '行动', result: '结果', reflection: '复盘' } as const)[block.kind])}
             <Input.TextArea
-              key={block.kind}
               aria-label={t("手动故事{section}", { section: t(({ situation: '情境', task: '任务', action: '行动', result: '结果', reflection: '复盘' } as const)[block.kind]) })}
               disabled={frozen}
               value={block.text}
@@ -830,7 +832,7 @@ export default function InterviewStoryDrawer({ open, draft, onDraftChange, onClo
               placeholder={block.kind === 'reflection' ? t("你的观点或复盘，不会冒充外部事实") : t("用原始证据支持的{section}", { section: t(({ situation: '情境', task: '任务', action: '行动', result: '结果' } as const)[block.kind as Exclude<typeof block.kind, 'reflection'>]) })}
               autoSize={{ minRows: 2, maxRows: 6 }}
               style={{ marginBottom: 8 }}
-            />
+            /></label>
           ))}
           <Input.TextArea
             aria-label={t("手动能力标签")}
@@ -905,8 +907,8 @@ export default function InterviewStoryDrawer({ open, draft, onDraftChange, onClo
             style={{ marginBottom: 12 }}
           />
           {(draft.editedContent ?? editableContent(normalProposal.content)).blocks.map((block, index) => (
+            <label key={normalProposal.content.blocks[index]?.id ?? index} className={materialStyles.label}>{t(({ situation: '情境', task: '任务', action: '行动', result: '结果', reflection: '复盘' } as const)[block.kind])}
             <Input.TextArea
-              key={normalProposal.content.blocks[index]?.id ?? index}
               aria-label={t("故事区块 {index}", { index: index + 1 })}
               disabled={frozen}
               value={block.text}
@@ -917,7 +919,7 @@ export default function InterviewStoryDrawer({ open, draft, onDraftChange, onClo
               }}
               autoSize={{ minRows: 2, maxRows: 6 }}
               style={{ marginBottom: 8 }}
-            />
+            /></label>
           ))}
           <Alert type="info" showIcon message={t("确认前可编辑标题和故事区块；证据引用仍会在保存时严格复核。")} style={{ marginBottom: 12 }} />
           {draft.productAction ? (

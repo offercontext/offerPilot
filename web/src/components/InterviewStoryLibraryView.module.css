@@ -1,9 +1,9 @@
 .library {
   width: 100%;
-  max-width: 1040px;
+  max-width: none;
   min-width: 0;
-  padding: 24px;
-  margin: 0 auto;
+  padding: 0;
+  margin: 0;
   color: var(--op-text);
 }
 
@@ -66,7 +66,7 @@
 .statusSwitch {
   display: inline-flex;
   padding: 3px;
-  background: var(--op-surface-subtle, #f4f3fb);
+  background: var(--surface-sunken);
   border: 1px solid var(--op-border, #e5e7eb);
   border-radius: calc(var(--op-control-radius, 8px) + 4px);
 }
@@ -75,7 +75,7 @@
 .versionRail button {
   min-height: 36px;
   padding: 0 14px;
-  color: var(--op-text-secondary, #64748b);
+  color: var(--op-muted);
   font: inherit;
   background: transparent;
   border: 0;
@@ -168,7 +168,7 @@
 
 .storyMeta,
 .historyMeta {
-  color: var(--op-text-secondary, #64748b);
+  color: var(--op-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -217,7 +217,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  color: var(--op-text-secondary, #64748b);
+  color: var(--op-muted);
   font-size: 12px;
   background: color-mix(in srgb, var(--op-primary, #6558f5) 5%, var(--op-surface, #fff));
   border: 1px solid color-mix(in srgb, var(--op-primary, #6558f5) 14%, var(--op-border, #e5e7eb));
@@ -286,7 +286,7 @@
 
 .evidenceDisclosure {
   min-width: 0;
-  color: var(--op-text-secondary, #64748b);
+  color: var(--op-muted);
   font-size: 12px;
 }
 
@@ -378,3 +378,9 @@
     flex-direction: column;
   }
 }
+
+.library .pageTitle { font-size:18px; }
+.library .pageDescription { color:var(--op-muted); font-size:12px; }
+.storyItem { border-radius:10px; box-shadow:none; background:var(--op-surface); }
+.history { border-radius:14px; }
+@media(max-width:700px){ .library { padding:0; } .storyItem { flex-wrap:wrap; gap:12px; } .storyActions { width:100%; justify-content:flex-start; } }

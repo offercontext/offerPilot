@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Empty, Input, Modal, Segmented, Select, Space, Tag } from 'antd';
+import { Alert, Button, Drawer, Empty, Input, Modal, Segmented, Select, Space, Tag } from 'antd';
 import { ApartmentOutlined, UserOutlined, AimOutlined, BookOutlined, CodeOutlined, HeartOutlined, CalendarOutlined } from '@ant-design/icons';
 import { t, useLocale, getLocale } from '@/i18n';
 import { localizedModal } from '@/i18n/modal';
@@ -25,6 +25,14 @@ function expiryLabel(value: string | null | undefined): string {
   return value ? new Date(value).toLocaleString(getLocale()) : t('未指定有效期');
 }
 
+function changedText(text: string, previous?: string) {
+  if (!previous || text === previous) return text;
+  let start = 0, suffix = 0;
+  while (start < Math.min(text.length, previous.length) && text[start] === previous[start]) start++;
+  while (suffix < Math.min(text.length, previous.length) - start && text[text.length - suffix - 1] === previous[previous.length - suffix - 1]) suffix++;
+  return <>{text.slice(0, start)}<mark>{text.slice(start, suffix ? -suffix : undefined)}</mark>{suffix ? text.slice(-suffix) : ''}</>;
+}
+
 export default function MemoryProfile({ embedded = false }: { embedded?: boolean }) {
   useLocale();
   const cache = useQueryClient();
@@ -43,6 +51,7 @@ export default function MemoryProfile({ embedded = false }: { embedded?: boolean
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const hasFilter = !!search.trim() || state !== 'all' || group !== undefined;
   const selected = query.data?.find(item => item.id === selectedId);
   const history = useQuery({ queryKey: ['confirmed-memory-history', selectedId, selected?.current_version], queryFn: () => getConfirmedMemory(selectedId!), enabled: historyOpen && !!selected });
   const items = (query.data ?? []).filter(item => (state === 'all' || item.state === state) && (group === undefined || memoryGroup(item) === group) && item.content.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
@@ -80,28 +89,31 @@ export default function MemoryProfile({ embedded = false }: { embedded?: boolean
     } finally { inFlight.current = false; setBusy(false); }
   }
   function confirmAction(item: ConfirmedMemory, action: 'withdraw' | 'delete') {
-    localizedModal('confirm', () => ({ title: action === 'delete' ? t('删除这条记忆？') : t('撤回这条记忆？'), content: action === 'delete' ? t('当前内容及所有历史版本正文都会删除，无法恢复。') : t('撤回后不再用于后续回复，历史版本保留。'), okText: action === 'delete' ? t('确认删除') : t('确认撤回'), cancelText: t('取消'), okButtonProps: { danger: action === 'delete' }, onOk: () => apply(item, action) }));
+    localizedModal('confirm', () => ({ title: action === 'delete' ? t('删除这条记忆？') : t('撤回这条记忆？'), content: <div><blockquote className={styles.confirmText}>{item.content}</blockquote><p>{t('版本 {version}', { version: item.current_version })}</p><p>{action === 'delete' ? t('当前内容及所有历史版本正文都会删除，无法恢复。') : t('撤回后不再用于后续回复，历史版本保留。')}</p></div>, okText: action === 'delete' ? t('确认删除') : t('确认撤回'), cancelText: t('取消'), okButtonProps: { danger: action === 'delete' }, onOk: () => apply(item, action) }));
   }
-  const renderItem = (item: ConfirmedMemory) => <button type="button" key={item.id} className={`${styles.node} ${selectedId === item.id ? styles.selected : ''}`} aria-pressed={selectedId === item.id} onClick={() => { setSelectedId(item.id); setHistoryOpen(false); }}><span>{item.content}</span><small>{item.state === 'active' ? (item.temporal_status === 'expired' ? t('已到期，不再召回') : t('已确认')) : t('已撤回')}</small></button>;
+  const renderItem = (item: ConfirmedMemory) => <button type="button" key={item.id} className={`${styles.node} ${selectedId === item.id ? styles.selected : ''}`} aria-pressed={selectedId === item.id} onClick={() => { setSelectedId(item.id); setHistoryOpen(false); }}><span>{item.content}</span><small>{mode === 'list' ? t(groups[memoryGroup(item)]) + ' · ' : ''}{item.state === 'active' ? (item.temporal_status === 'expired' ? t('已到期，不再召回') : t('已确认')) : t('已撤回')}</small></button>;
   return <section className={styles.profile} aria-label={t('记忆画像')}>
-    <header className={styles.header}><div><h1>{t('我的记忆画像')}</h1><p>{t('让 Pilot 更了解你，每一条记忆都由你掌控')}</p></div><Button type="primary" disabled={busy} onClick={() => edit('new')}>{t('添加记忆')}</Button></header>
+    <header className={styles.header}><div><h1>{t('我的记忆画像')}</h1><p>{t('{count} 条已确认 · 仅收录你主动确认的内容', { count: (query.data ?? []).filter(item => item.state === 'active').length })}</p></div><Button type="primary" disabled={busy} onClick={() => edit('new')}>{t('添加记忆')}</Button></header>
     <div className={styles.toolbar}><Space wrap><Segmented aria-label={t('记忆视图')} value={mode} onChange={value => setMode(String(value))} options={[{ label: t('图谱'), value: 'graph' }, { label: t('列表'), value: 'list' }]} /><Button disabled={busy} loading={query.isFetching} onClick={() => { setHistoryOpen(false); void query.refetch(); }}>{t('刷新')}</Button></Space><p className={styles.explanation}>{t('仅展示用户明确确认的记忆，不自动导入 AI 推断。分组由你确认，旧记录保持未分类。')}</p></div>
     {notice && <div role="status">{t(notice)}</div>}
     {(query.isError || error) && <Alert type="error" showIcon message={error ? t(error) : t('记忆读取失败，请刷新重试')} />}
     <div className={`${styles.workspace} ${embedded ? styles.embedded : ''}`}>
       <div className={styles.canvas}>
         <div className={styles.filters}><Input allowClear aria-label={t('搜索记忆')} placeholder={t('搜索记忆')} value={search} onChange={event => setSearch(event.target.value)} /><Select aria-label={t('记忆状态')} value={state} onChange={setState} options={[{ value: 'all', label: t('全部状态') }, { value: 'active', label: t('已确认') }, { value: 'withdrawn', label: t('已撤回') }]} /><Select aria-label={t('记忆分组')} value={group ?? -1} onChange={value => setGroup(value < 0 ? undefined : value)} options={[{ value: -1, label: t('全部分组') }, ...groups.map((label, value) => ({ value, label: t(label) }))]} /></div>
-        {query.isLoading ? <p role="status">{t('正在读取记忆…')}</p> : items.length === 0 ? <Empty description={t('没有匹配的记忆')} /> : mode === 'list' ? <div className={styles.list}>{items.map(renderItem)}</div> : <div className={styles.graph}>
-          <svg className={styles.connections} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 51 L50 20 M50 51 L85 43 M50 51 L76 82 M50 51 L24 82 M50 51 L15 43" stroke="var(--op-primary)" strokeWidth="0.3" fill="none" /></svg><div className={styles.me}><UserOutlined /><strong>{t('我')}</strong></div>
-          {groups.slice(0, 5).map((label, index) => { const rows = items.filter(item => memoryGroup(item) === index); const Icon = icons[index]; return <section key={label} className={`${styles.cluster} ${styles['cluster' + index]}`}><h2><Icon /> {t(label)} <small>{rows.length}</small></h2><div className={styles.leaves}>{rows.length ? rows.map(renderItem) : <span className={styles.noData}>{t('暂无记忆')}</span>}</div></section>; })}
+        {query.isLoading ? <p role="status">{t('正在读取记忆…')}</p> : items.length === 0 ? <Empty description={hasFilter ? t('没有匹配的记忆') : t('还没有已确认的记忆')}>
+          <p className={styles.explanation}>{hasFilter ? t('试试其他关键词，或清除筛选。') : t('你可以记录目标、经历、技能、偏好和近期准备，确认后供 Pilot 参考。')}</p>
+          {hasFilter ? <Button onClick={() => { setSearch(''); setState('all'); setGroup(undefined); }}>{t('清除筛选')}</Button> : <Button type="primary" onClick={() => edit('new')}>{t('添加记忆')}</Button>}</Empty> : mode === 'list' ? <div className={styles.list}>{items.map(renderItem)}</div> : <div className={styles.graph}>
+          <svg className={styles.connections} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 45 L17 22 M50 45 L83 22 M50 45 L83 75 M50 45 L17 75 M50 45 L50 84" stroke="var(--op-primary)" strokeWidth="0.3" fill="none" /></svg><div className={styles.me}><UserOutlined /><strong>{t('我的画像')}</strong><small>{t('{count} 条已确认', { count: items.length })}</small></div>
+          {groups.slice(0, 5).map((label, index) => { const rows = items.filter(item => memoryGroup(item) === index); const Icon = icons[index]; if (hasFilter && !rows.length) return null; return <section key={label} className={`${styles.cluster} ${styles['cluster' + index]}`}><h2><Icon /> {t(label)} <small>{rows.length}</small></h2><div className={styles.leaves}>{rows.length ? rows.map(renderItem) : <span className={styles.noData}>{t('暂无记忆')}</span>}</div></section>; })}
         </div>}
         {mode === 'graph' && items.some(item => memoryGroup(item) === 5) && <section className={`${styles.cluster} ${styles.unclassified}`}><h2><BookOutlined /> {t('未分类')}</h2><p className={styles.explanation}>{t('旧记录不会自动推断分类，可编辑后明确选择。')}</p><div className={styles.leaves}>{items.filter(item => memoryGroup(item) === 5).map(renderItem)}</div></section>}
       </div>
-      <aside className={styles.detail} aria-label={t('记忆详情')}>
+      <Drawer getContainer={false} rootStyle={{ position: 'fixed' }} open={!!selected} title={t('记忆详情')} width={430} onClose={() => setSelectedId(undefined)} className={styles.detailDrawer}><aside className={styles.detail} aria-label={t('记忆详情')}>
         {selected ? <><h2>{t('记忆详情')}</h2><Space wrap><Tag color="purple">{t(groups[memoryGroup(selected)])}</Tag><Tag color={selected.state === 'active' ? 'green' : undefined}>{selected.state === 'active' ? t('用户已确认') : t('已撤回')}</Tag></Space><h3>{t('记忆内容')}</h3><p className={styles.body}>{selected.content}</p><h3>{t('来源')}</h3><p>{t('用户明确确认')}</p><p className={styles.explanation}>{t('未记录原始对话链接；确认不代表外部事实已核验。')}</p><h3>{t('有效期')}</h3><p>{expiryLabel(selected.metadata?.valid_until)}</p>{selected.temporal_status === 'expired' && <Alert type="warning" message={t('已到期，不再召回')} description={t('记录和历史仍保留。编辑有效期并确认后可重新使用。')} />}<h3>{t('最近确认')}</h3><p>{selected.confirmed_at ? new Date(selected.confirmed_at).toLocaleString(getLocale()) : t('未记录')}</p><p>{t('版本 {version}', { version: selected.current_version })}</p><Space wrap className={styles.actions}><Button type="primary" disabled={busy} onClick={() => edit(selected)}>{selected.state === 'active' ? t('编辑') : t('重新确认')}</Button>{selected.state === 'active' && <Button disabled={busy} onClick={() => confirmAction(selected, 'withdraw')}>{t('撤回')}</Button>}<Button danger disabled={busy} onClick={() => confirmAction(selected, 'delete')}>{t('删除')}</Button><Button disabled={busy} onClick={() => setHistoryOpen(true)}>{t('查看版本')}</Button></Space></> : <div className={styles.placeholder}><ApartmentOutlined /><p>{t('选择一条记忆，查看内容与来源')}</p></div>}
-      </aside>
+      </aside></Drawer>
     </div>
-    <Modal open={editing !== undefined} title={t('编辑并确认记忆')} okText={t('确认保存')} cancelText={t('取消')} confirmLoading={busy} okButtonProps={{ disabled: !content.trim() || busy }} onCancel={() => { if (!busy) { retry.current = undefined; setEditing(undefined); setError(''); void query.refetch(); } }} onOk={() => void apply(editing === 'new' ? undefined : editing, 'confirm', content.trim()).catch(() => undefined)}>
+    <Modal className={styles.memoryDialog} open={editing !== undefined} title={editing === 'new' ? t('添加并确认记忆') : t('编辑并确认记忆')} okText={t('确认保存')} cancelText={t('取消')} confirmLoading={busy} okButtonProps={{ disabled: !content.trim() || busy }} onCancel={() => { if (!busy) { retry.current = undefined; setEditing(undefined); setError(''); void query.refetch(); } }} onOk={() => void apply(editing === 'new' ? undefined : editing, 'confirm', content.trim()).catch(() => undefined)}>
+      {editing && editing !== 'new' ? <p className={styles.explanation}>{t('保存后生成版本 {version}，本次修改将作为后续回复的参考。', { version: editing.current_version + 1 })}</p> : null}
       <label htmlFor="memory-content">{t('你希望 Pilot 记住的内容')}</label><Input.TextArea id="memory-content" value={content} onChange={event => setContent(event.target.value)} maxLength={2000} showCount autoSize={{ minRows: 4, maxRows: 10 }} disabled={busy} />
       <div className={styles.metadataFields}>
         <label htmlFor="memory-category">{t('记忆分类')}</label><select id="memory-category" value={category} disabled={busy} onChange={event => setCategory(event.target.value as MemoryCategory)}>{categories.map((value, index) => <option key={value} value={value}>{t(groups[index])}</option>)}</select>
@@ -110,9 +122,9 @@ export default function MemoryProfile({ embedded = false }: { embedded?: boolean
       </div>
       {error && <Alert type="error" message={t(error)} />}
     </Modal>
-    <Modal open={historyOpen && !!selected} title={t('已确认的版本记录')} footer={<Button onClick={() => setHistoryOpen(false)}>{t('关闭')}</Button>} onCancel={() => setHistoryOpen(false)}>
+    <Modal className={styles.memoryDialog} open={historyOpen && !!selected} title={t('已确认的版本记录')} footer={<Button onClick={() => setHistoryOpen(false)}>{t('关闭')}</Button>} onCancel={() => setHistoryOpen(false)}>
       <p className={styles.explanation}>{t('未记录原始对话链接；确认不代表外部事实已核验。')}</p>
-      {history.isLoading && <p role="status">{t('正在读取记忆…')}</p>}{history.isError && <Alert type="error" message={t('版本记录读取失败')} />}{!history.isError && history.data?.versions?.map(version => <div key={version.version}><h3>{t('版本 {version}', { version: version.version })}</h3><p>{new Date(version.confirmed_at).toLocaleString(getLocale())}</p><p className={styles.body}>{version.content}</p><p>{t(groups[categories.indexOf(version.metadata?.category ?? 'unclassified')])} · {expiryLabel(version.metadata?.valid_until)}</p></div>)}
+      {history.isLoading && <p role="status">{t('正在读取记忆…')}</p>}{history.isError && <Alert type="error" message={t('版本记录读取失败')} />}{!history.isError && history.data?.versions?.map((version, index, versions) => <div key={version.version}><h3>{t('版本 {version}', { version: version.version })}</h3><p>{new Date(version.confirmed_at).toLocaleString(getLocale())}</p><p className={styles.body}>{changedText(version.content, versions.find(row => row.version === version.version - 1)?.content ?? (index === 0 ? versions[1]?.content : undefined))}</p><p>{t(groups[categories.indexOf(version.metadata?.category ?? 'unclassified')])} · {expiryLabel(version.metadata?.valid_until)}</p></div>)}
     </Modal>
   </section>;
 }

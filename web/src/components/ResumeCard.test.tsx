@@ -67,9 +67,8 @@ describe('ResumeCard v0.1', () => {
     expect(markup).toContain('求职意向');
     expect(markup).toContain('项目经历');
     expect(markup).toContain('创建于');
-    expect(markup).toContain('编辑');
-    expect(markup).toContain('复制');
-    expect(markup).toContain('基础简历不可删除');
+    expect(markup).toContain('补全');
+    expect(markup).toContain('更多操作');
     expect(markup).not.toContain('匹配');
     expect(markup).not.toContain('下载');
     expect(markup).not.toContain('导出');
@@ -127,7 +126,7 @@ describe('ResumeCard v0.1', () => {
 
     expect(markup).toContain('岗位版本');
     expect(markup).toContain('基于 基础版本');
-    expect(markup).toContain('设为基础简历');
+    expect(markup).toContain('更多操作');
     expect(markup).not.toContain('设为主简历');
     expect(markup).not.toContain('主简历不可删除');
   });
@@ -153,8 +152,7 @@ describe('ResumeCard v0.1', () => {
     } as Resume);
 
     expect(markup).toContain('关系待确认');
-    expect(markup).toContain('关系待确认，暂不能复制');
-    expect(markup).toContain('关系待确认，暂不能设为基础简历');
+    expect(markup).toContain('更多操作');
     expect(markup).toContain('未命名简历');
     expect(markup).not.toContain('#12');
   });

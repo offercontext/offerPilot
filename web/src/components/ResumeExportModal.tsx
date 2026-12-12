@@ -1,3 +1,4 @@
+import materialStyles from './MaterialWorkspace.module.css';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import ResumePdfPreview, { type PdfPreviewStatus } from './ResumePdfPreview';
 import { Alert, Button, Checkbox, Modal, Space } from 'antd';
@@ -67,20 +68,20 @@ export default function ResumeExportModal({ resume, blocked, onClose }: { resume
       setError('PDF 预览渲染失败，请重新预览后重试。');
     }
   }, []);
-  return <Modal open title={t('导出已保存简历')} width={900} onCancel={() => { invalidate(); onClose(); }} footer={null}>
+  return <Modal className={materialStyles.dialog} open title={t('导出已保存简历')} width={900} onCancel={() => { invalidate(); onClose(); }} footer={null}>
     <p>{preview ? t('已保存版本：{title}', { title: preview.title }) : t('生成预览后显示已保存版本标题')} · {locale === 'zh-CN' ? '简体中文' : 'English'}</p>
     <Alert type="info" showIcon message={t('仅导出已保存的结构化字段和“其他”补充文本，不包含原始或上传原文。导出不会标记已投递或已提交，也不会联系第三方。')} />
     <p>{t('PDF 展示实际分页。DOCX 内容相同且可编辑，但 Word 和本地字体可能改变分页。')}</p>
     {blocked && <Alert type="warning" message={t('请先保存当前编辑，保存完成后再导出。')} />}
     {error && <Alert type="error" role="alert" message={t(error)} />}
-    <Space wrap style={{ marginBlock: 16 }}>
-      <Button disabled={blocked || busy} loading={busy && !preview} onClick={() => void generate()}>{t('生成 PDF 预览')}</Button>
-      <Button disabled={blocked || busy || !preview || !previewReady || !reviewed} onClick={() => void download('pdf')}>{t('下载 PDF')}</Button>
-      <Button disabled={blocked || busy || !preview || !previewReady || !reviewed} onClick={() => void download('docx')}>{t('下载 DOCX')}</Button>
-    </Space>
     {preview && <>
       <ResumePdfPreview blob={preview.blob} onStatus={previewStatus} />
       <Checkbox checked={reviewed} disabled={busy || blocked || !previewReady} onChange={(event) => setReviewed(event.target.checked)}>{t('我已核对本次 PDF 预览，确认导出此版本。')}</Checkbox>
     </>}
+    <Space wrap style={{ marginBlock: 16 }}>
+      <Button type={preview ? 'default' : 'primary'} disabled={blocked || busy} loading={busy && !preview} onClick={() => void generate()}>{t('生成 PDF 预览')}</Button>
+      <Button disabled={blocked || busy || !preview || !previewReady || !reviewed} onClick={() => void download('pdf')}>{t('下载 PDF')}</Button>
+      <Button disabled={blocked || busy || !preview || !previewReady || !reviewed} onClick={() => void download('docx')}>{t('下载 DOCX')}</Button>
+    </Space>
   </Modal>;
 }

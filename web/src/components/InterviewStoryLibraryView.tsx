@@ -704,7 +704,9 @@ export default function InterviewStoryLibraryView({ onOpenDraft, onBack }: Props
       ? 'partial'
       : storyProjection.state;
 
+  const [archiveError, setArchiveError] = useState<string | null>(null);
   const toggleArchive = async (story: InterviewStory) => {
+    setArchiveError(null);
     const generation = storyListRequestGeneration.current;
     try {
       const updated = story.status === 'active'
@@ -719,7 +721,7 @@ export default function InterviewStoryLibraryView({ onOpenDraft, onBack }: Props
       setStories((current) => current.map((item) => item.id === normalized.id ? normalized : item));
     } catch {
       if (generation !== storyListRequestGeneration.current) return;
-      setError(true);
+      setArchiveError(story.title);
     }
   };
 
@@ -845,6 +847,7 @@ export default function InterviewStoryLibraryView({ onOpenDraft, onBack }: Props
       </div>
 
       {loading ? <Spin aria-label={t("正在加载面试故事")} /> : null}
+      {archiveError ? <Alert type="error" showIcon message={t("故事“{title}”未能完成归档操作，已保留原列表。", { title: archiveError })} action={<Button onClick={() => { setArchiveError(null); load(); }}>{t("刷新")}</Button>} /> : null}
       {error ? <Alert type="error" showIcon message={t("故事库暂时无法加载，请稍后重试。")} action={<Button size="small" onClick={() => load()}>{t("重试")}</Button>} /> : null}
       {!loading && !error && effectiveStoryListState === 'unavailable' ? (
         <Alert type="warning" showIcon message={t("故事来源暂时不可用，请稍后重试。")} />

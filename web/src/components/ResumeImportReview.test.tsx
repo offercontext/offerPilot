@@ -32,7 +32,7 @@ it('ignores a late preview from another resume and aborts its request', async ()
   api.previewResumeStructure.mockReturnValue(new Promise((done) => { resolve = done; }));
   await render(); await click('开始分类'); const signal = api.previewResumeStructure.mock.calls[0][1] as AbortSignal;
   await render({ ...resume, id: 8 }); expect(signal.aborted).toBe(true);
-  await act(async () => resolve(preview)); expect(document.body.textContent).not.toContain('滨海大学'); expect(saved).not.toHaveBeenCalled();
+  await act(async () => resolve(preview)); expect(document.querySelector('[aria-label="分类候选"]')?.textContent ?? '').not.toContain('滨海大学'); expect(saved).not.toHaveBeenCalled();
 });
 it('keeps failed confirmation candidates and recovers by reading, never rerunning AI', async () => {
   api.confirmResumeStructure.mockRejectedValue(new Error('secret raw provider content'));
@@ -59,7 +59,7 @@ it('revokes a preview when only extraction metadata changes', async () => {
   api.previewResumeStructure.mockReturnValue(new Promise((done) => { resolve = done; }));
   await render(); await click('开始分类'); const signal = api.previewResumeStructure.mock.calls[0][1] as AbortSignal;
   await render({ ...resume, parsed_data: '新的提取文本' }); expect(signal.aborted).toBe(true);
-  await act(async () => resolve(preview)); expect(document.body.textContent).not.toContain('滨海大学');
+  await act(async () => resolve(preview)); expect(document.querySelector('[aria-label="分类候选"]')?.textContent ?? '').not.toContain('滨海大学');
 });
 it('a generation failure does not clear source or write', async () => { api.previewResumeStructure.mockRejectedValue({ response: { data: { code: 'resume_structure_empty_source' } } }); await render(); await click('开始分类'); expect(document.body.textContent).toContain('扫描件'); expect(api.confirmResumeStructure).not.toHaveBeenCalled(); });
 it('retains editable candidates after a definite validation rejection without another AI call', async () => {
@@ -69,4 +69,4 @@ it('retains editable candidates after a definite validation rejection without an
   expect(button('确认填入空白模块').disabled).toBe(false);
   expect(api.previewResumeStructure).toHaveBeenCalledOnce(); expect(api.confirmResumeStructure).toHaveBeenCalledOnce();
 });
-it('rejects a mismatched preview identity', async () => { api.previewResumeStructure.mockResolvedValue({ ...preview, resume_id: 99 }); await render(); await click('开始分类'); expect(document.body.textContent).not.toContain('滨海大学'); expect(api.confirmResumeStructure).not.toHaveBeenCalled(); });
+it('rejects a mismatched preview identity', async () => { api.previewResumeStructure.mockResolvedValue({ ...preview, resume_id: 99 }); await render(); await click('开始分类'); expect(document.querySelector('[aria-label="分类候选"]')?.textContent ?? '').not.toContain('滨海大学'); expect(api.confirmResumeStructure).not.toHaveBeenCalled(); });

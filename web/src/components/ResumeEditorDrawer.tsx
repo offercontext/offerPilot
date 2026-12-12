@@ -2,7 +2,7 @@ import { liveText } from '@/i18n/liveText';
 import { localizedModal } from '@/i18n/modal';
 import { t, useLocale } from '@/i18n';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Input, Progress, Space, Tag, message } from 'antd';
+import { Alert, Button, Input, Progress, Select, Space, Tag, message } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateResume } from '@/services/resumes';
 import type { Resume, ResumeContent, UpdateResumeInput } from '@/types/resume';
@@ -209,7 +209,7 @@ export default function ResumeEditorDrawer({
       <div className={styles.editorWorkspaceToolbar}>
         <div>
           <Button type="link" className={styles.backButton} onClick={requestClose}>{t("返回简历库")}</Button>
-          <div className={styles.editorWorkspaceTitle}>{t("编辑简历")}</div>
+          <div className={styles.editorWorkspaceTitle}>{resume.title || t("编辑简历")}</div>
         </div>
         <Space wrap>
           <Button aria-expanded={auditOpen} aria-controls="resume-evidence-audit-panel" onClick={() => setAuditOpen((value) => !value)}>
@@ -219,8 +219,7 @@ export default function ResumeEditorDrawer({
             if (editorDirty || saveMut.isPending) { message.warning(liveText(() => t("请先保存当前编辑，保存完成后再导出。"))); return; }
             setExportOpen(true);
           }}>{t("导出简历")}</Button>
-          <Button onClick={requestClose}>{t("取消")}</Button>
-          <Button type="primary" disabled={parsed.mode === 'recovery' && !advancedOpen} loading={saveMut.isPending} onClick={handleSave}>{t("保存")}</Button>
+
         </Space>
       </div>
 
@@ -263,13 +262,14 @@ export default function ResumeEditorDrawer({
 
       {advancedOpen ? (
         <section className={styles.sectionEditor} aria-label={t("高级 JSON 编辑")}>
-          <Alert type="warning" showIcon message={t("高级入口会直接编辑完整 JSON；保存前仍会校验现有契约和 round-trip。")} />
-          <Input.TextArea className={styles.codeTextarea} rows={22} value={advancedJson} onChange={(event) => setAdvancedJson(event.target.value)} />
+          <Alert type="warning" showIcon message={t("高级模式会直接编辑整份简历。保存前将检查结构和内容，请先核对。")} action={<Button onClick={toggleAdvancedEditor}>{t("返回结构化表单")}</Button>} />
+          <Input.TextArea className={styles.codeTextarea} rows={22} value={advancedJson} onChange={(event) => setAdvancedJson(event.target.value)} /><div className={styles.editorSaveBar}><Button onClick={toggleAdvancedEditor}>{t("返回结构化表单")}</Button><Button type="primary" loading={saveMut.isPending} onClick={handleSave}>{t("保存")}</Button></div>
         </section>
       ) : parsed.mode === 'recovery' ? (
         <Input.TextArea className={styles.codeTextarea} rows={22} value={parsed.raw} readOnly aria-label={t("历史简历原始内容")} />
       ) : (
         <div className={styles.editorGrid}>
+          <Select className={styles.sectionSelect} aria-label={t("选择简历章节")} value={activeSection} onChange={setActiveSection} options={(resume.source === 'upload' || draft.rawText ? [...SECTIONS, { key: 'original' as const, label: resume.source === 'upload' ? t("PDF 提取原文") : t("历史原文") }] : SECTIONS).map(item => ({ value: item.key, label: item.label }))} />
           <nav className={styles.sectionNav} aria-label={t("简历章节")}>
             {(resume.source === 'upload' || draft.rawText ? [...SECTIONS, { key: 'original' as const, label: resume.source === 'upload' ? t("PDF 提取原文") : t("历史原文") }] : SECTIONS).map((section) => (
               <button key={section.key} type="button" className={activeSection === section.key ? styles.sectionNavActive : undefined} onClick={() => setActiveSection(section.key)}>
@@ -279,6 +279,9 @@ export default function ResumeEditorDrawer({
           </nav>
           <section className={styles.sectionEditor}>
             <StructuredSection section={activeSection} draft={draft} onChange={setDraft} imported={resume.source === 'upload'} />
+            <div className={styles.editorSaveBar}><Button type="text" onClick={requestClose}>{t("取消")}</Button>
+              <Button onClick={() => { const index = SECTIONS.findIndex(item => item.key === activeSection); setActiveSection(SECTIONS[(index + 1) % SECTIONS.length].key); }}>{t("下一项")}</Button>
+              <Button type="primary" loading={saveMut.isPending} onClick={handleSave}>{t("保存")}</Button></div>
           </section>
         </div>
       )}
@@ -323,15 +326,16 @@ function StructuredSection({ section, draft, onChange, imported }: { section: Se
   if (section === 'contact') {
     return <>
       <div className={styles.sectionTitle}>{t("基本信息")}</div>
-      {(['name', 'email', 'phone', 'location'] as const).map((field) => (
+      <div className={styles.fieldGrid}>{(['name', 'email', 'phone', 'location'] as const).map((field) => (
         <LabeledInput key={field} label={{ name: t("姓名"), email: t("邮箱"), phone: t("电话"), location: t("所在地") }[field]} value={stringValue(draft.contact[field])} onChange={(value) => onChange({ ...draft, contact: { ...draft.contact, [field]: value } })} />
-      ))}
+      ))}</div>
     </>;
   }
   if (section === 'skills') {
     return <>
       <div className={styles.sectionTitle}>{t("技能")}</div>
-      <Input.TextArea rows={8} value={draft.skills.join('\n')} placeholder={t("每行一个技能")} onChange={(event) => onChange({ ...draft, skills: event.target.value.split('\n').map((item) => item.trim()).filter(Boolean) })} />
+      <p>{t("输入技能后按回车添加，可逐项移除，顺序与保存后保持一致。")}</p>
+      <Select mode="tags" aria-label={t("技能清单")} style={{ width: '100%' }} value={draft.skills} tokenSeparators={[',', '，']} onChange={(values: string[]) => onChange({ ...draft, skills: values.map(value => value.trim()).filter(Boolean) })} />
     </>;
   }
   if (section === 'other') {

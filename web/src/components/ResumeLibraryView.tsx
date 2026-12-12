@@ -1,7 +1,7 @@
 import { liveText } from '@/i18n/liveText';
 import { t, useLocale } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Dropdown, Input, Spin, message } from 'antd';
+import { Button, Dropdown, Input, Modal, Spin, message } from 'antd';
 import {
   CloudUploadOutlined,
   FileAddOutlined,
@@ -62,6 +62,7 @@ export default function ResumeLibraryView({
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<Resume | null>(null);
   const [compareTargetId, setCompareTargetId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Resume | null>(null);
   const [keyword, setKeyword] = useState('');
   const [dragActive, setDragActive] = useState(false);
   const dragCounter = useRef(0);
@@ -138,6 +139,7 @@ export default function ResumeLibraryView({
     mutationFn: (id: number) => deleteResume(id),
     onSuccess: () => {
       message.success(liveText(() => t("已删除")));
+      setDeleteTarget(null);
       qc.invalidateQueries({ queryKey: ['resumes'] });
       qc.invalidateQueries({ queryKey: ONBOARDING_QUERY_KEY });
     },
@@ -367,7 +369,7 @@ export default function ResumeLibraryView({
                 onEdit={() => setEditing(r)}
                 onSetMaster={() => setMasterMut.mutate(r.id)}
                 onCopy={() => copyMut.mutate(r.id)}
-                onDelete={() => deleteMut.mutate(r.id)}
+                onDelete={() => setDeleteTarget(r)}
                 onCompare={resumes.length > 1 ? () => setCompareTargetId(r.id) : undefined}
                 onAttachToPilot={onAttachToPilot}
               />
@@ -385,6 +387,12 @@ export default function ResumeLibraryView({
 
       {dragActive && <div className={styles.overlay}>{t("松开以上传 PDF 简历")}</div>}
 
+      <Modal open={!!deleteTarget} title={t("删除这份简历？")} okText={t("确认删除")} cancelText={t("取消")} confirmLoading={deleteMut.isPending} okButtonProps={{ danger: true }} onCancel={() => !deleteMut.isPending && setDeleteTarget(null)} onOk={() => deleteTarget && deleteMut.mutateAsync(deleteTarget.id).catch(() => undefined)}>
+        <p>{t("请核对即将删除的版本，删除后无法继续编辑此版本。")}</p>
+        <div className={styles.deleteSummary}><strong>{deleteTarget?.title || deleteTarget?.name}</strong><span>{t("创建于 ")}{deleteTarget ? new Date(deleteTarget.created_at).toLocaleDateString() : ''}</span>
+          <span>{t("基础简历")} · {resumes.find(row => row.id === deleteTarget?.parent_resume_id)?.title || t("关系待确认")}</span></div>
+        {deleteMut.isError && <p role="alert">{t("删除失败，请重试")}</p>}
+      </Modal>
       <ResumeUploadModal
         open={uploadOpen}
         uploading={uploadMut.isPending}

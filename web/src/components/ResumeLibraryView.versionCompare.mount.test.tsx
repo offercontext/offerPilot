@@ -100,12 +100,7 @@ function findButton(label: string) {
   return button;
 }
 
-function findCompareButton() {
-  const button = Array.from(host?.querySelectorAll('button') ?? [])
-    .find((item) => item.textContent?.trim().length === 4);
-  if (!(button instanceof HTMLButtonElement)) throw new Error('compare button not found');
-  return button;
-}
+function findCompareButton() { return findButton('对比版本'); }
 
 beforeEach(() => {
   const parent = makeResume(1);
@@ -132,6 +127,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root?.unmount());
   host?.remove();
+  document.querySelectorAll('.ant-modal-root, .ant-dropdown, .ant-tooltip').forEach(element => element.remove());
   document.querySelectorAll('.ant-drawer-root').forEach((element) => element.remove());
   fetchSpy.mockRestore();
   xhrOpenSpy.mockRestore();
@@ -142,6 +138,28 @@ afterEach(() => {
 });
 
 describe('ResumeLibraryView version compare mounted audit', () => {
+  it('requires the targeted resume confirmation before deletion and supports cancel', async () => {
+    renderLibrary(); await flush();
+    await act(async () => findButton('更多操作').click()); await flush();
+    const remove = [...document.querySelectorAll('[role="menuitem"]')].find(node => node.textContent?.includes('删除')) as HTMLElement;
+    expect(remove).toBeDefined();
+    await act(async () => remove.click()); await flush();
+    expect(state.deleteResume).not.toHaveBeenCalled();
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('中文岗位版本');
+    expect(dialog?.textContent).toContain('中文主简历');
+    const cancel = [...dialog!.querySelectorAll('button')].find(button => button.textContent?.replace(/\s/g, '') === '取消');
+    await act(async () => cancel?.click()); await flush();
+    expect(state.deleteResume).not.toHaveBeenCalled();
+    await act(async () => findButton('更多操作').click()); await flush();
+    await act(async () => ([...document.querySelectorAll('[role="menuitem"]')].find(node => node.textContent?.includes('删除')) as HTMLElement).click()); await flush();
+    state.deleteResume.mockResolvedValue(undefined);
+    const confirm = [...document.querySelectorAll('[role="dialog"] button')].find(button => button.textContent?.replace(/\s/g, '') === '确认删除') as HTMLButtonElement;
+    await act(async () => confirm.click()); await flush();
+    expect(state.deleteResume).toHaveBeenCalledTimes(1);
+    expect(state.deleteResume).toHaveBeenCalledWith(2);
+  });
+
   it('opens, selects, expands, collapses, and closes without writes, AI, HTTP, or navigation', async () => {
     renderLibrary();
     await flush();
