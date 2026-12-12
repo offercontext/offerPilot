@@ -1504,7 +1504,7 @@ export default function ApplicationDetail({ initialTab = 'overview', application
     : allEvents.find((event) => event.id === upcomingPrepareTask.ref.eventId);
   const nextDisplayEvent = application.status === 'closed' ? undefined : upcomingEvent ?? nextApplicationSchedule(application.id, allEvents.filter(event => application.status === 'written_test' ? event.event_type === 'written_test' : true));
   const nextReminder = application.status === 'closed' ? undefined : nextApplicationSchedule(application.id, allEvents.filter(event => event.event_type === 'custom' && event.id !== nextDisplayEvent?.id));
-  const replyDeadline = offerRecords.filter(offer => offer.application_id === application.id && offer.deadline && !['declined','withdrawn','expired'].includes(offer.status)).map(offer => offer.deadline).sort((a,b) => dayjs(a).valueOf()-dayjs(b).valueOf())[0];
+  const replyDeadline = offerRecords.filter(offer => offer.application_id === application.id && offer.deadline && ['pending','negotiating'].includes(offer.status)).map(offer => offer.deadline).sort((a,b) => dayjs(a).valueOf()-dayjs(b).valueOf())[0];
   const primaryInterviewLifecycle = headerPrimaryTask?.taskId === 'application.interview_prepare'
     ? 'scheduled'
     : headerPrimaryTask?.taskId === 'application.interview_review'

@@ -249,11 +249,12 @@ function V2ProposalView({ proposal }: { proposal: OpportunityFitV2Proposal }) {
   const distinctRefs = refs.filter(ref => { const key = JSON.stringify(ref); if (seen.has(key)) return false; seen.add(key); return true; });
   return <div className="op-fit-proposal">
     <Typography.Paragraph className="op-fit-summary">{proposal.summary.text}</Typography.Paragraph>
+    {proposal.summary.evidence_refs.length > 0 && <details className="op-fit-evidence"><summary>{t("结论依据")} · {proposal.summary.evidence_refs.length}</summary><V2EvidenceRefs refs={proposal.summary.evidence_refs} /></details>}
     {sections.filter(([,items]) => items.length > 0).map(([title,items]) => <section key={title}>
       <Typography.Title level={5}>{title}</Typography.Title>
-      {items.map(item => <Card size="small" key={item.id}><Typography.Paragraph>{item.text}</Typography.Paragraph><Typography.Paragraph type="secondary">{item.rationale}</Typography.Paragraph></Card>)}
+      {items.map(item => <Card size="small" key={item.id}><Typography.Paragraph>{item.text}</Typography.Paragraph><Typography.Paragraph type="secondary">{item.rationale}</Typography.Paragraph>{item.evidence_refs.length > 0 && <details className="op-fit-evidence"><summary>{t("这项判断的依据")} · {item.evidence_refs.length}</summary><V2EvidenceRefs refs={item.evidence_refs} /></details>}</Card>)}
     </section>)}
-    {proposal.questions.length > 0 && <section><Typography.Title level={5}>{t("待确认问题")}</Typography.Title>{proposal.questions.map(item => <Card size="small" key={item.question_id}><Typography.Paragraph>{item.text}</Typography.Paragraph></Card>)}</section>}
+    {proposal.questions.length > 0 && <section><Typography.Title level={5}>{t("待确认问题")}</Typography.Title>{proposal.questions.map(item => <Card size="small" key={item.question_id}><Typography.Paragraph>{item.text}</Typography.Paragraph>{item.evidence_refs.length > 0 && <details className="op-fit-evidence"><summary>{t("这项问题的依据")} · {item.evidence_refs.length}</summary><V2EvidenceRefs refs={item.evidence_refs} /></details>}</Card>)}</section>}
     {distinctRefs.length > 0 && <details className="op-fit-evidence"><summary>{t("本次依据")} · {distinctRefs.length}</summary><V2EvidenceRefs refs={distinctRefs} /></details>}
   </div>;
 }

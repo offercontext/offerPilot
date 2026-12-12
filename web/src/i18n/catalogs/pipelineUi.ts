@@ -1,4 +1,7 @@
 const messages: Record<string, string> = {
+  "结论依据": "Sources for the conclusion",
+  "这项判断的依据": "Sources for this finding",
+  "这项问题的依据": "Sources for this question",
   "即将发生": "Upcoming",
   "已发生": "Past events",
   "本次依据": "Sources used",
