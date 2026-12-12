@@ -759,7 +759,7 @@ export default function InterviewStoryDrawer({ open, draft, onDraftChange, onClo
   };
 
   return (
-    <Drawer open={open} width={720} destroyOnClose={false} onClose={onClose} footer={!draft.proposal ? <div aria-label={t("整理故事操作")} style={{ padding: '8px 0' }}>
+    <Drawer className={materialStyles.dialog} open={open} width={720} destroyOnClose={false} onClose={onClose} footer={!draft.proposal ? <div aria-label={t("整理故事操作")} style={{ padding: '8px 0' }}>
         <Text strong>{t("3. 确认后整理 · 已选{count}项内容", { count: draft.selections.length })}{draft.assertions.length ? t("，补充{count}条经历", { count: draft.assertions.length }) : ''}</Text>
         <p style={{ margin: '6px 0 10px' }}>{showPreview && authoringMode === 'manual' ? t("手动编写不会调用 AI；请在下方填写故事，并为每段内容选择依据后保存。") : t("仅将所选内容发送给 AI；生成后需核对并确认保存。")}</p>
         {!sourceSelected ? <Button type="primary" disabled>{t("先选择内容或补充经历")}</Button> : null}
