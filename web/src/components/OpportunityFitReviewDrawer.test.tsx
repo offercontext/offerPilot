@@ -333,6 +333,17 @@ async function click(element: HTMLElement) {
 }
 
 describe('OpportunityFitReviewDrawer', () => {
+  it('requires a chosen resume before starting analysis even when resumes are available', async () => {
+    const view = await render(undefined, 'Confirmed job description');
+    const start = getByRole(view, 'button', '开始快速判断') as HTMLButtonElement;
+    expect(start.disabled).toBe(true);
+    await click(start);
+    expect(state.create).not.toHaveBeenCalled();
+    const select = getByLabelText(view, '用于审阅的简历') as HTMLSelectElement;
+    await act(async () => setValue(select, '11'));
+    await waitFor(() => expect(start.disabled).toBe(false));
+    expect(state.create).not.toHaveBeenCalled();
+  });
   it('renders stable source and action surfaces without changing the input workflow', async () => {
     const rendered = await render();
 

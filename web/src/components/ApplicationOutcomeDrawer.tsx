@@ -158,6 +158,8 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
     () => readPending(applicationId, 'outcome'),
   );
   const enabled = open && applicationId > 0;
+  const [activePanel, setActivePanel] = useState('snapshot');
+  useEffect(() => { setActivePanel('snapshot'); }, [applicationId, open]);
   const [activeStrategy, setActiveStrategy] = useState<{ appId: number; outcomeId: number }>();
   useEffect(() => { if (!open) setActiveStrategy(undefined); }, [open]);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -320,10 +322,11 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
       keyboard={!writeInFlight}
     >
       <header className={styles.hero}>
-        <p className={styles.eyebrow}>APPLICATION EVIDENCE ARCHIVE</p>
+        <p className={styles.eyebrow}>{application.position_name}</p>
         <h2>{application.company_name}{t(" · 投递事实与结果")}</h2>
         <p>{t("冻结面试官实际看到的材料，原样记录外部反馈，让每次准备都有可追溯的事实依据。")}</p>
       </header>
+      <nav className={styles.panelTabs} aria-label={t("投递档案任务")} role="tablist">{[['snapshot',t("保存档案")],['communication',t("沟通草稿")],['outcome',t("记录结果")],['history',t("历史记录")]].map(([id,label]) => <button key={id} type="button" role="tab" id={`application-archive-${id}-tab`} aria-selected={activePanel === id} aria-controls={`application-archive-${id}`} onClick={() => setActivePanel(id)}>{label}</button>)}</nav>
       <main className={styles.body}>
         <div className={styles.summaryGrid} aria-label={t("结果反馈摘要")}>
           <div className={styles.metric}><span>{t("事实档案")}</span><strong>{snapshots.data?.length ?? 0}</strong></div>
@@ -341,7 +344,7 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
         ) : null}
         {loading ? <Spin /> : null}
 
-        <section className={styles.panel}>
+        <section role="tabpanel" aria-labelledby="application-archive-snapshot-tab" hidden={activePanel !== 'snapshot'} id="application-archive-snapshot" className={styles.panel}>
           <div className={styles.panelHeader}>
             <div><h3><SafetyCertificateOutlined />{t(" 冻结本次实际投递")}</h3><p>{t("保存当时使用的版本；后续修改不会覆盖这份档案。")}</p></div>
             <Tag color="cyan">{t("只读快照")}</Tag>
@@ -367,16 +370,16 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
           </div> : null}
         </section>
 
-        {(snapshots.data?.length ?? 0) > 0 ? (
+        <section role="tabpanel" aria-labelledby="application-archive-communication-tab" hidden={activePanel !== 'communication'} id="application-archive-communication">{(snapshots.data?.length ?? 0) > 0 ? (
           <ApplicationCommunicationDraftPanel
             application={application}
             snapshots={snapshots.data ?? []}
             outcomes={outcomes.data ?? []}
             events={events}
           />
-        ) : null}
+        ) : <Empty description={t("先冻结一份实际投递档案，再记录结果")} />}</section>
 
-        <section className={styles.panel}>
+        <section role="tabpanel" aria-labelledby="application-archive-outcome-tab" hidden={activePanel !== 'outcome'} id="application-archive-outcome" className={styles.panel}>
           <div className={styles.panelHeader}>
             <div><h3><AuditOutlined />{t(" 记录外部结果")}</h3><p>{t("原始反馈与个人复盘分开保存，不让系统替你解释结果。")}</p></div>
             <Tag color="gold">{t("追加式历史")}</Tag>
@@ -408,7 +411,7 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
           )}
         </section>
 
-        <section className={styles.panel}>
+        <section role="tabpanel" aria-labelledby="application-archive-history-tab" hidden={activePanel !== 'history'} id="application-archive-history" className={styles.panel}>
           <div className={styles.panelHeader}><div><h3>{t("历史与来源风险")}</h3><p>{t("冻结内容永不覆盖；来源变化只做提示。")}</p></div></div>
           <div className={styles.historyList}>
             {(snapshots.data ?? []).map((snapshot) => (

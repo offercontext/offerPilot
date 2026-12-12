@@ -28,6 +28,7 @@ import {
   EditOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { nextApplicationSchedule, scheduleLabel } from './KanbanBoard/nextSchedule';
 import JobDescriptionContent from './JobDescriptionContent';
 import type { Application } from '@/types/application';
 import type { Offer } from '@/types/offer';
@@ -459,6 +460,9 @@ export default function ApplicationDetail({ initialTab = 'overview', application
   const locale = useLocale();
   const queryClient = useQueryClient();
   const [eventFormOpen, setEventFormOpen] = useState(false);
+  const [scheduleExistingEvent, setScheduleExistingEvent] = useState<ScheduleEvent | undefined>();
+  const [schedulePreview, setSchedulePreview] = useState(false);
+  const [scheduleInitialType, setScheduleInitialType] = useState<ScheduleEvent['event_type']>('interview');
   const [materialKitPrefill, setMaterialKitPrefill] = useState<{
     resumeID?: number;
     jdSnapshot?: string;
@@ -868,6 +872,11 @@ export default function ApplicationDetail({ initialTab = 'overview', application
       triggerKind,
     };
     scheduleFormResultRef.current = 'cancel';
+    const isStage = triggerKind === 'stage';
+    const existing = isStage && application?.status === 'written_test' ? nextApplicationSchedule(application.id, allEvents.filter(event => event.event_type === 'written_test')) : undefined;
+    setScheduleInitialType(isStage && application?.status === 'applied' ? 'custom' : isStage && application?.status === 'written_test' ? 'written_test' : 'interview');
+    setScheduleExistingEvent(existing);
+    setSchedulePreview(Boolean(existing));
     setEventFormOpen(true);
   };
 
@@ -1019,8 +1028,8 @@ export default function ApplicationDetail({ initialTab = 'overview', application
         ? taskSource('absent')
         : !Array.isArray(resumes) || resumeRecords.some((resume) => !isObjectRow(resume))
           ? taskSource('error')
-        : taskSource('ready', resumeRecords.length === 1
-          ? { id: resumeRecords[0].id, selected: true }
+        : taskSource('ready', resumeRecords.filter(resume => !resume.deleted_at).length
+          ? { availableCount: resumeRecords.filter(resume => !resume.deleted_at).length, selected: false }
           : null);
     const materialSource: FrozenApplicationTaskSnapshot['materialKit'] = materialKitQuery.isLoading
       ? taskSource('loading')
@@ -1452,6 +1461,13 @@ export default function ApplicationDetail({ initialTab = 'overview', application
 
   if (!application || !open) return null;
 
+  if (eventFormOpen && schedulePreview && scheduleExistingEvent) return <section className={styles.schedulePreview}>
+    <Button type="link" icon={<ArrowLeftOutlined />} onClick={closeScheduleForm}>{t("返回上一层")}</Button>
+    <div className={styles.scheduleHero}><CalendarOutlined /><div><Text type="secondary">{t("已安排笔试")}</Text><Title level={3} ref={scheduleFormHeadingRef} tabIndex={-1}>{application.company_name}</Title><Text>{application.position_name}</Text></div></div>
+    <div className={styles.scheduleFacts}><div><Text type="secondary">{t("时间")}</Text><strong>{formatWorkspaceDate(scheduleExistingEvent.scheduled_at)}</strong></div><div><Text type="secondary">{t("时长")}</Text><strong>{scheduleExistingEvent.duration_minutes} {t("分钟")}</strong></div><div><Text type="secondary">{t("地点")}</Text><strong>{scheduleExistingEvent.location || t("待确认")}</strong></div></div>
+    {scheduleExistingEvent.notes && <Paragraph className={styles.previewNotes}>{scheduleExistingEvent.notes}</Paragraph>}
+    <Space wrap><Button type="primary" onClick={() => setSchedulePreview(false)}>{t("调整时间")}</Button><Button onClick={() => {setScheduleExistingEvent(undefined); setSchedulePreview(false);}}>{t("另建笔试日程")}</Button></Space>
+  </section>;
   if (eventFormOpen) {
     return (
       <div className={styles.scheduleFormWorkspace} data-testid="application-schedule-form-surface">
@@ -1459,6 +1475,10 @@ export default function ApplicationDetail({ initialTab = 'overview', application
           open
           applications={[application]}
           initialApplication={application}
+          initialType={scheduleInitialType}
+          initialNotes={scheduleInitialType === 'custom' ? t("跟进投递反馈") : ''}
+          existingEvents={allEvents}
+          event={scheduleExistingEvent}
           headingRef={scheduleFormHeadingRef}
           onSuccess={markScheduleFormSuccess}
           onClose={closeScheduleForm}
@@ -1482,6 +1502,9 @@ export default function ApplicationDetail({ initialTab = 'overview', application
   const upcomingEvent = upcomingPrepareTask?.ref.eventId === undefined
     ? undefined
     : allEvents.find((event) => event.id === upcomingPrepareTask.ref.eventId);
+  const nextDisplayEvent = application.status === 'closed' ? undefined : upcomingEvent ?? nextApplicationSchedule(application.id, allEvents.filter(event => application.status === 'written_test' ? event.event_type === 'written_test' : true));
+  const nextReminder = application.status === 'closed' ? undefined : nextApplicationSchedule(application.id, allEvents.filter(event => event.event_type === 'custom' && event.id !== nextDisplayEvent?.id));
+  const replyDeadline = offerRecords.filter(offer => offer.application_id === application.id && offer.deadline && !['declined','withdrawn','expired'].includes(offer.status)).map(offer => offer.deadline).sort((a,b) => dayjs(a).valueOf()-dayjs(b).valueOf())[0];
   const primaryInterviewLifecycle = headerPrimaryTask?.taskId === 'application.interview_prepare'
     ? 'scheduled'
     : headerPrimaryTask?.taskId === 'application.interview_review'
@@ -1619,6 +1642,12 @@ export default function ApplicationDetail({ initialTab = 'overview', application
       ].filter(Boolean).join(' · '),
     })),
   ].sort((left, right) => workspaceTimestamp(right.timestamp) - workspaceTimestamp(left.timestamp));
+
+  const upcomingEventIds = new Set(allEvents.filter(event => !['done','completed','cancelled','deleted','soft_deleted'].includes(event.status) && workspaceTimestamp(event.scheduled_at) > (taskNow ?? Date.now())).map(event => `event-${event.id}`));
+  const progressGroups = [
+    { label: t("即将发生"), items: progressItems.filter(item => upcomingEventIds.has(item.id)).sort((a,b) => workspaceTimestamp(a.timestamp)-workspaceTimestamp(b.timestamp)) },
+    { label: t("已发生"), items: progressItems.filter(item => !upcomingEventIds.has(item.id)) },
+  ];
 
   const launchResolvedTask = (
     task: ApplicationTaskResolution['tasks'][number],
@@ -1856,17 +1885,19 @@ export default function ApplicationDetail({ initialTab = 'overview', application
           <Button type="link" className={styles.backButton} icon={<ArrowLeftOutlined />} onClick={closeDetail}>{t("返回上一层")}</Button>
           <div className={styles.titleRow}>
             <div className={styles.stageIdentity}>
+              <span className={styles.companyMark} aria-hidden="true">{Array.from(application.company_name)[0]}</span>
               <Title level={3} className={styles.title}>
-                {application.company_name} · {application.position_name}
+                {application.company_name}
               </Title>
-              <Space wrap>
+              <Text className={styles.positionSubtitle}>{application.position_name}</Text>
+              <Space wrap className={styles.headerMeta}>
               <Tag color={stageDataBlocked ? 'orange' : 'green'}>{stageLabel}</Tag>
-                <Text type="secondary">
+                <Text type="secondary" className={styles.headerRecordedTime}>
                   {application.first_applied_at
                     ? t("投递时间：{value}", { value: formatWorkspaceDate(application.first_applied_at) })
                     : t("记录时间：{value}", { value: formatWorkspaceDate(application.created_at) })}
                 </Text>
-                <Text type="secondary">{t("下一步时间：")}{eventsQuery.isLoading
+                <Text type="secondary" className={styles.headerNextTime}>{t("下一步时间：")}{eventsQuery.isLoading
                     ? t("读取中")
                     : eventsQuery.isError
                       ? t("暂时无法读取")
@@ -1935,47 +1966,31 @@ export default function ApplicationDetail({ initialTab = 'overview', application
         >
           <section className={`${styles.workspaceSection} ${styles.overviewSection}`} aria-labelledby="application-overview-heading">
             <Title id="application-overview-heading" level={4} className={styles.workspaceSectionTitle}>{t("概览")}</Title>
-            <div className={styles.summaryGrid}>
-              <div className={styles.summaryCard}>
-                <Text type="secondary">{t("当前阶段")}</Text>
-                <Text strong>{stageLabel}</Text>
+
+            {eventsQuery.isError ? <Alert type="warning" showIcon message={t("日程暂时无法读取")} action={<Button size="small" onClick={() => void eventsQuery.refetch()}>{t("重试")}</Button>} /> : null}
+            <section className={styles.nextSchedule} aria-label={t("下一项安排")}>
+              <CalendarOutlined className={styles.scheduleIcon} />
+              <div className={styles.scheduleMain}>
+                <Text strong>{eventsQuery.isLoading ? t("下一时间") + t("读取中") : eventsQuery.isError ? t("下一时间") + t("暂时无法读取") : application.status === 'closed' ? t("投递已结束") : nextDisplayEvent ? scheduleLabel(nextDisplayEvent) : application.status === 'offer' && replyDeadline ? t("Offer 回复期限") + ' · ' + formatWorkspaceDate(replyDeadline) : application.status === 'applied' ? t("已投递，等待反馈") : t("尚未安排日程")}</Text>
+                <Text type="secondary">{application.status === 'closed' ? application.closed_reason || t("可记录结果与经验") : nextDisplayEvent ? [nextDisplayEvent.location, nextDisplayEvent.duration_minutes ? nextDisplayEvent.duration_minutes + ' ' + t("分钟") : '', nextDisplayEvent.notes].filter(Boolean).join(' · ') : t("收到笔试或面试通知后，可以在这里记录时间。")}</Text>
+                {nextReminder && <Text type="secondary" className={styles.separateReminder}>{scheduleLabel(nextReminder)}{nextReminder.notes ? ' · '+nextReminder.notes : ''}</Text>}
               </div>
-              <div className={styles.summaryCard}>
-                <Text type="secondary">{t("下一时间")}</Text>
-                <Text strong>
-                  {eventsQuery.isLoading
-                    ? t("读取中")
-                    : eventsQuery.isError
-                      ? t("暂时无法读取")
-                      : upcomingEvent
-                        ? formatWorkspaceDate(upcomingEvent.scheduled_at)
-                        : t("待安排")}
-                </Text>
+              {application.status !== 'closed' && <Button type="link" onClick={() => openScheduleForm(getScheduleTrigger('more'), 'more')}>{t("安排日程")}</Button>}
+            </section>
+            <div className={styles.overviewGrid}>
+              <div className={styles.overviewMain}>
+                <div className={styles.overviewBlock}>
+                  <div className={styles.overviewHeading}><Text strong>{t("岗位描述")}</Text><Space size={4}>{currentJd && <Tag>{t("版本")} {currentJd.version_number}</Tag>}<Button type="link" size="small" icon={<HistoryOutlined />} onClick={() => setJdHistoryOpen(true)} disabled={!currentJd}>{t("历史")}</Button><Button type="link" size="small" icon={<EditOutlined />} onClick={startJdEditor}>{currentJd ? t("更新") : t("添加")}</Button></Space></div>
+                  {applicationJdQuery.isLoading ? <Spin size="small" /> : applicationJdQuery.isError ? <Alert type="warning" showIcon message={t("岗位资料暂时无法读取")} action={<Button size="small" onClick={() => void applicationJdQuery.refetch()}>{t("重试")}</Button>} /> : currentJd ? <JobDescriptionContent text={currentJd.jd_text} /> : <div className={styles.missingJd}><Text type="secondary">{t("尚未确认岗位描述")}</Text><Button onClick={startJdEditor}>{t("添加岗位资料")}</Button></div>}
+                </div>
+                <div className={styles.overviewBlock}>
+                  <Text strong>{t("备注")}</Text><Paragraph type="secondary" className={styles.overviewText}>{application.notes || t("暂无补充备注")}</Paragraph>
+                </div>
               </div>
-              <div className={styles.summaryCard}>
-                <Text type="secondary">{t("最近变化")}</Text>
-                <Text strong>{formatWorkspaceDate(application.updated_at, t("暂无更新"))}</Text>
-                <Text type="secondary">{t("投递记录已更新")}</Text>
-              </div>
-            </div>
-            {eventsQuery.isError ? (
-              <Alert type="warning" showIcon message={t("日程暂时无法读取")} action={<Button size="small" onClick={() => void eventsQuery.refetch()}>{t("重试")}</Button>} />
-            ) : null}
-            <div className={styles.overviewBlock}>
-              <Text strong>{t("JD 摘要")}</Text>
-              {applicationJdQuery.isLoading ? <Spin size="small" /> : applicationJdQuery.isError ? (
-                <Alert type="warning" showIcon message={t("岗位资料暂时无法读取")} action={<Button size="small" onClick={() => void applicationJdQuery.refetch()}>{t("重试")}</Button>} />
-              ) : applicationJdQuery.data?.current ? (
-                <Paragraph ellipsis={{ rows: 3 }} className={styles.overviewText}>
-                  {applicationJdQuery.data.current.jd_text}
-                </Paragraph>
-              ) : <Text type="secondary">{t("尚未确认岗位描述")}</Text>}
-            </div>
-            <div className={styles.overviewBlock}>
-              <Text strong>{t("备注")}</Text>
-              <Paragraph type="secondary" className={styles.overviewText}>
-                {application.notes || t("暂无补充备注")}
-              </Paragraph>
+              <aside className={styles.overviewBlock}>
+                <Text strong>{t("投递信息")}</Text>
+                <dl className={styles.metaList}><div><dt>{t("当前阶段")}</dt><dd>{stageLabel}</dd></div><div><dt>{t("来源")}</dt><dd>{application.source || t("未填写")}</dd></div><div><dt>{t("投递时间")}</dt><dd>{formatWorkspaceDate(application.first_applied_at || application.applied_at || application.created_at)}</dd></div><div><dt>{t("最近更新")}</dt><dd>{formatWorkspaceDate(application.updated_at)}</dd></div></dl>
+              </aside>
             </div>
           </section>
 
@@ -2104,7 +2119,8 @@ export default function ApplicationDetail({ initialTab = 'overview', application
             <div className={styles.taskList}>
               {remainingPreparationTasks.length > 0 ? remainingPreparationTasks.map((task) => {
                 const baseCopy = TASK_COPY[task.taskId] ?? { title: t("当前任务"), description: t("当前任务状态已更新。"), action: t("查看任务") };
-                const copy = task.taskId === 'application.interview_prepare' ? { ...baseCopy, action: t("准备这场面试") }
+                const copy = task.taskId === 'application.opportunity_fit' && resumeRecords.filter(resume => !resume.deleted_at).length > 1 ? { ...baseCopy, action: t("选择简历并继续") }
+                  : task.taskId === 'application.interview_prepare' ? { ...baseCopy, action: t("准备这场面试") }
                   : task.taskId === 'application.interview_review' ? { ...baseCopy, action: task.reason === 'interview_review_available' ? t("查看复盘") : t("开始复盘") }
                     : baseCopy;
                 const taskEvent = task.ref.eventId === undefined ? undefined : allEvents.find((event) => event.id === task.ref.eventId);
@@ -2123,7 +2139,7 @@ export default function ApplicationDetail({ initialTab = 'overview', application
                       <Text type="secondary">
                         {task.availability === 'loading' ? t("正在读取状态")
                           : task.availability === 'unavailable' ? t("当前资料暂不可用")
-                            : task.availability === 'blocked' ? t("还缺少必要资料")
+                            : task.availability === 'blocked' ? (!currentJd ? t("尚未确认岗位描述") : resumeRecords.filter(resume => !resume.deleted_at).length === 0 ? t("请先添加简历") : t("还缺少必要资料"))
                                : task.availability === 'waiting_confirmation' ? t("等待确认")
                                 : task.reason === 'result_unknown' ? t("结果待确认") : ''}
                       </Text>
@@ -2136,6 +2152,7 @@ export default function ApplicationDetail({ initialTab = 'overview', application
                     >
                       {copy.action}
                     </Button>
+                    {task.taskId === 'application.opportunity_fit' && !currentJd && <Button type="link" onClick={startJdEditor}>{t("添加岗位资料")}</Button>}
                   </div>
                 );
               }) : (
@@ -2394,8 +2411,8 @@ export default function ApplicationDetail({ initialTab = 'overview', application
               <Alert type="warning" showIcon message={t("部分 Offer 进展暂时无法读取")} action={onRetryOffers ? <Button size="small" onClick={onRetryOffers}>{t("重试")}</Button> : undefined} />
             ) : null}
             {progressItems.length > 0 ? (
-              <div className={styles.progressTimeline} role="list" aria-label={t("进展时间线")}>
-                {progressItems.map((item) => (
+              <div>{progressGroups.filter(group => group.items.length > 0).map(group => <section key={group.label} className={styles.progressGroup}><Title level={5}>{group.label}</Title><div className={styles.progressTimeline} role="list" aria-label={t("进展时间线")}>
+                {group.items.map((item) => (
                   <article key={item.id} className={styles.progressItem} role="listitem">
                     <span className={styles.progressMarker} aria-hidden="true" />
                     <div className={styles.progressBody}>
@@ -2407,7 +2424,7 @@ export default function ApplicationDetail({ initialTab = 'overview', application
                     </div>
                   </article>
                 ))}
-              </div>
+              </div></section>)}</div>
             ) : (
               <Empty description={t("暂无进展记录")} />
             )}

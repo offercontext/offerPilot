@@ -3,7 +3,8 @@ import { t, useLocale } from '@/i18n';
 import { useEffect, type Ref } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { Button, DatePicker, Form, Input, InputNumber, Select, Space, message } from 'antd';
+import { Button, DatePicker, Form, Input, InputNumber, Select, Typography, message } from 'antd';
+import styles from './ScheduleEventForm.module.css';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { createEvent, updateEvent } from '@/services/events';
@@ -17,6 +18,10 @@ interface ScheduleEventFormProps {
   applications: Application[];
   initialApplication?: Application;
   initialDate?: string;
+  embedded?: boolean;
+  initialType?: ScheduleEventType;
+  initialNotes?: string;
+  existingEvents?: ScheduleEvent[];
   event?: ScheduleEvent;
   onClose: () => void;
   headingRef?: Ref<HTMLHeadingElement>;
@@ -48,6 +53,10 @@ export default function ScheduleEventForm({
   applications,
   initialApplication,
   initialDate,
+  embedded = false,
+  initialType = 'interview',
+  initialNotes = '',
+  existingEvents = [],
   event,
   onClose,
   headingRef,
@@ -101,7 +110,7 @@ const EVENT_TYPE_OPTIONS = (Object.entries(EVENT_TYPE_LABELS) as [ScheduleEventT
 
     form.setFieldsValue({
       application_id: initialApplication?.id,
-      event_type: 'interview',
+      event_type: initialType,
       subtype: '',
       tags: [],
       round: 0,
@@ -109,10 +118,10 @@ const EVENT_TYPE_OPTIONS = (Object.entries(EVENT_TYPE_LABELS) as [ScheduleEventT
       remind_at: null,
       duration_minutes: 60,
       location: '',
-      notes: '',
+      notes: initialNotes,
       status: 'todo',
     });
-  }, [event, form, initialApplication, initialDate, open]);
+  }, [event, form, initialApplication, initialDate, initialType, initialNotes, open]);
 
   const handleClose = () => {
     form.resetFields();
@@ -138,8 +147,8 @@ const EVENT_TYPE_OPTIONS = (Object.entries(EVENT_TYPE_LABELS) as [ScheduleEventT
   if (!open) return null;
 
   return (
-    <section data-testid="schedule-event-form" aria-label={isEdit ? t("编辑日程") : t("新建日程")} className={`${workflowStyles.surface} ${workflowStyles.stack}`}>
-      <div className={workflowStyles.sectionHeader}>
+    <section data-testid="schedule-event-form" aria-label={isEdit ? t("编辑日程") : t("新建日程")} className={`${workflowStyles.surface} ${workflowStyles.stack} ${styles.formSurface} ${embedded ? styles.embedded : ''}`}>
+      {!embedded ? <div className={workflowStyles.sectionHeader}>
         <div>
           <Button
             type="link"
@@ -151,13 +160,9 @@ const EVENT_TYPE_OPTIONS = (Object.entries(EVENT_TYPE_LABELS) as [ScheduleEventT
             {isEdit ? t("编辑日程") : t("新建日程")}
           </h2>
         </div>
-        <Space className={workflowStyles.actionGroup}>
-          <Button onClick={handleClose}>{t("取消")}</Button>
-          <Button type="primary" loading={mutation.isPending} onClick={() => form.submit()}>
-            {isEdit ? t("保存") : t("创建")}
-          </Button>
-        </Space>
-      </div>
+
+      </div> : <h2 ref={headingRef} tabIndex={-1} className={styles.srOnly}>{isEdit ? t("编辑日程") : t("新建日程")}</h2>}
+      {initialApplication && existingEvents.filter(item => item.application_id === initialApplication.id && item.event_type === 'interview' && !['done', 'completed', 'cancelled'].includes(item.status)).length > 0 && !event && <div className={styles.existing}><Typography.Text type="secondary">{t("已有安排，新增前请核对")}</Typography.Text>{existingEvents.filter(item => item.application_id === initialApplication.id && item.event_type === 'interview' && !['done', 'completed', 'cancelled'].includes(item.status)).slice(0, 2).map(item => <p key={item.id}>{initialApplication.company_name} · {EVENT_TYPE_LABELS[item.event_type]} · {dayjs(item.scheduled_at).format('MM/DD HH:mm')}</p>)}</div>}
       <Form form={form} layout="vertical" onFinish={handleFinish} requiredMark={false} className={workflowStyles.section}>
         <Form.Item
           name="application_id"
@@ -169,6 +174,7 @@ const EVENT_TYPE_OPTIONS = (Object.entries(EVENT_TYPE_LABELS) as [ScheduleEventT
             disabled={!!initialApplication || isEdit}
             placeholder={t("选择投递")}
             optionFilterProp="label"
+            optionRender={option => <div><strong>{applications.find(item => item.id === option.value)?.company_name}</strong><div className={styles.optionMeta}>{applications.find(item => item.id === option.value)?.position_name}</div></div>}
             options={applications.map((application) => ({
               value: application.id,
               label: `${application.company_name} · ${application.position_name}`,
@@ -184,18 +190,8 @@ const EVENT_TYPE_OPTIONS = (Object.entries(EVENT_TYPE_LABELS) as [ScheduleEventT
           >
             <Select options={EVENT_TYPE_OPTIONS} />
           </Form.Item>
-          <Form.Item name="round" label={t("轮次")}>
-            <InputNumber min={0} precision={0} style={{ width: '100%' }} />
-          </Form.Item>
+
         </div>
-
-        <Form.Item name="subtype" label={t("子类型")}>
-          <Input placeholder={t("例如 assessment / technical / negotiation")} />
-        </Form.Item>
-
-        <Form.Item name="tags" label={t("标签")}>
-          <Select mode="tags" placeholder={t("输入后回车添加标签")} tokenSeparators={[',', '，']} />
-        </Form.Item>
 
         <div className={workflowStyles.formGridCompact}>
           <Form.Item
@@ -214,6 +210,15 @@ const EVENT_TYPE_OPTIONS = (Object.entries(EVENT_TYPE_LABELS) as [ScheduleEventT
           </Form.Item>
         </div>
 
+        <Form.Item name="location" label={t("地点")}>
+          <Input placeholder={t("线上链接或线下地址")} />
+        </Form.Item>
+        <details className={styles.advanced}>
+          <summary>{t("提醒、轮次与其他设置")}</summary>
+          <div className={styles.advancedBody}>
+          <Form.Item name="round" label={t("轮次")}><InputNumber min={0} precision={0} style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="subtype" label={t("子类型")}><Input placeholder={t("例如 assessment / technical / negotiation")} /></Form.Item>
+          <Form.Item name="tags" label={t("标签")}><Select mode="tags" placeholder={t("输入后回车添加标签")} tokenSeparators={[',', '，']} /></Form.Item>
         <div className={workflowStyles.formGridStatus}>
           <Form.Item name="remind_at" label={t("提醒时间")}>
             <DatePicker showTime style={{ width: '100%' }} format="YYYY-MM-DD HH:mm" />
@@ -229,14 +234,13 @@ const EVENT_TYPE_OPTIONS = (Object.entries(EVENT_TYPE_LABELS) as [ScheduleEventT
           </Form.Item>
         </div>
 
-        <Form.Item name="location" label={t("地点")}>
-          <Input placeholder={t("线上链接或线下地址")} />
-        </Form.Item>
-
+          </div>
+        </details>
         <Form.Item name="notes" label={t("备注")}>
           <Input.TextArea rows={3} placeholder={t("准备事项、联系人等")} />
         </Form.Item>
       </Form>
+      <footer className={styles.footer}><span>{t("显示时间按本地时区")}{' · '}{Intl.DateTimeFormat().resolvedOptions().timeZone}</span><div><Button onClick={handleClose}>{t("取消")}</Button><Button type="primary" loading={mutation.isPending} onClick={() => form.submit()}>{isEdit ? t("保存") : t("创建")}</Button></div></footer>
     </section>
   );
 }

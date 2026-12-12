@@ -158,8 +158,8 @@ const WEEKDAYS = [t("一"), t("二"), t("三"), t("四"), t("五"), t("六"), t(
               {applications.some((app) => app.id === selected.source.app_id) && <Button onClick={() => { const app = applications.find((app) => app.id === selected.source.app_id); if (app) onOpenDetail(app); }}>{t("查看岗位")}</Button>}
               {selected.source.editable && sourceReady && eventId && <>
                 <Button icon={<EditOutlined />} disabled={busy} loading={editMutation.isPending} onClick={() => { const token = ++editRequestToken.current; editMutation.mutate({ id: eventId, appId: selected.source.app_id, token }); }}>{t("调整时间")}</Button>
-                {!terminal && <Popconfirm title={t("将这项日程标记为已完成？")} onConfirm={() => completeMutation.mutate({ id: eventId, appId: selected.source.app_id })} okText={t("标记完成")} cancelText={t("取消")}><Button icon={<CheckCircleOutlined />} disabled={busy}>{t("标记完成")}</Button></Popconfirm>}
-                <Popconfirm title={t("删除日程")} description={t("确定删除这个日程吗？")} okText={t("删除")} cancelText={t("取消")} onConfirm={() => deleteMutation.mutate(eventId)}><Button danger icon={<DeleteOutlined />} disabled={busy}>{t("删除日程")}</Button></Popconfirm>
+                {!terminal && <Popconfirm title={t("将这项日程标记为已完成？")} description={text(selected) + (dayjs(selected.source.scheduled_at).isAfter(dayjs()) ? t(" · 该日程尚未开始，请核对后确认。") : "")} onConfirm={() => completeMutation.mutate({ id: eventId, appId: selected.source.app_id })} okText={t("标记完成")} cancelText={t("取消")}><Button icon={<CheckCircleOutlined />} disabled={busy}>{t("标记完成")}</Button></Popconfirm>}
+                <Popconfirm title={t("删除日程")} description={<div>{text(selected)}<br />{dateLabel}<p>{t("确定删除这个日程吗？")}</p></div>} okText={t("删除")} cancelText={t("取消")} onConfirm={() => deleteMutation.mutate(eventId)}><Button danger className={styles.deleteAction} icon={<DeleteOutlined />} disabled={busy}>{t("删除日程")}</Button></Popconfirm>
               </>}
             </div>
           </article>
@@ -191,7 +191,7 @@ const WEEKDAYS = [t("一"), t("二"), t("三"), t("四"), t("五"), t("六"), t(
               const count = visibleEntryCount(cellHeight, dayEntries.length);
               const today = date === dayjs().format('YYYY-MM-DD');
               return <div key={date} data-calendar-date={date} className={`${styles.cell} ${date.slice(0, 7) !== monthKey ? styles.cellMuted : ''} ${selectedDate === date ? styles.cellSelected : ''}`}>
-                <button data-date-select={date} className={styles.dateButton} aria-label={t("{date}{value2}，{length} 项安排", { date: date, value2: today ? t(" 今天") : '', length: dayEntries.length })} aria-pressed={selectedDate === date} onClick={(event) => { triggerRef.current = event.currentTarget; selectDate(date); }}><span className={today ? styles.today : ''}>{dayjs(date).date()}</span></button>
+                <button data-date-select={date} className={styles.dateButton} aria-label={t("{date}{value2}，{length} 项安排", { date: date, value2: today ? t(" 今天") : '', length: dayEntries.length })} aria-pressed={selectedDate === date} onClick={(event) => { triggerRef.current = event.currentTarget; selectDate(date); }}><span className={today ? styles.today : ''}>{dayjs(date).date()}</span><span className={styles.mobileDots} aria-hidden="true">{dayEntries.slice(0, 3).map(entry => <i key={entry.key} data-kind={entry.kind} />)}</span></button>
                 <div className={styles.entries}>{dayEntries.slice(0, count).map((entry) => <Tooltip title={text(entry)} key={entry.key}><button data-calendar-event={entry.source.event_id} data-kind={entry.kind} className={styles.entryChip} onClick={(event) => { triggerRef.current = event.currentTarget; selectDate(date, entry); }}><span>{entry.time} {entry.label}</span><span className={styles.chipTitle}> · {entry.title}{entry.source.subtitle ? ` · ${entry.source.subtitle}` : ''}</span></button></Tooltip>)}
                   {dayEntries.length > count && <button className={styles.moreCount} onClick={(event) => { triggerRef.current = event.currentTarget; selectDate(date); }}>{t("另有 {count} 项", { count: dayEntries.length - count })}</button>}
                 </div>
@@ -200,13 +200,14 @@ const WEEKDAYS = [t("一"), t("二"), t("三"), t("四"), t("五"), t("六"), t(
           </div>
         )}
       </section>
+      <div className={styles.mobileDay}>{narrow && !drawerOpen && !formOpen ? detailContent : null}</div>
       <aside className={styles.rightRail} aria-label={t("日历侧栏")}>
         {!narrow && detailContent}
         <div ref={haruHostRef} className={styles.haruHost} data-calendar-haru-host />
       </aside>
       <Drawer title={t("当天安排")} open={narrow && drawerOpen && !formOpen} width={360} onClose={closeDrawer} afterOpenChange={(open) => { if (!open && !formOpen) triggerRef.current?.focus({ preventScroll: true }); }} destroyOnClose>{narrow ? detailContent : null}</Drawer>
       <Drawer title={editingEvent ? t("编辑日程") : t("新建日程")} open={formOpen} width={620} onClose={() => { cancelPendingEdit(); setFormOpen(false); setEditingEvent(null); }} afterOpenChange={(open) => { if (open) headingRef.current?.focus({ preventScroll: true }); }} destroyOnClose>
-        {formOpen && <ScheduleEventForm open applications={applications} event={editingEvent ?? undefined} initialDate={selectedDate} headingRef={headingRef} onClose={() => { cancelPendingEdit(); setFormOpen(false); setEditingEvent(null); }} />}
+        {formOpen && <ScheduleEventForm open embedded applications={applications} event={editingEvent ?? undefined} initialDate={selectedDate} headingRef={headingRef} onClose={() => { cancelPendingEdit(); setFormOpen(false); setEditingEvent(null); }} />}
       </Drawer>
     </div>
   );

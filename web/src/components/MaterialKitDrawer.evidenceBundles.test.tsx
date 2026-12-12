@@ -434,7 +434,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     expect(view.textContent).toContain('缺少已选择的简历，请先选择简历');
     expect(view.textContent).toContain('材料证据尚未准备完成，请补充必要来源');
     expect(view.textContent).not.toContain('服务端返回的校验问题');
-    expect([...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认投递'))?.disabled).toBe(true);
+    expect([...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认保存记录'))?.disabled).toBe(true);
   });
 
   it('shows preview loading separately from unready evidence', async () => {
@@ -446,7 +446,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     clickByText(view, '确认已投递');
 
     const modal = view.querySelector<HTMLElement>('[role="dialog"]');
-    const confirmButton = [...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认投递'));
+    const confirmButton = [...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认保存记录'));
     expect(modal?.textContent).toContain('正在加载材料证据，请稍候');
     expect(modal?.textContent).not.toContain('材料证据尚未准备完成');
     expect(confirmButton?.disabled).toBe(true);
@@ -476,7 +476,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     await flush();
 
     clickByText(view, '确认已投递');
-    clickByText(view, '确认投递');
+    clickByText(view, '确认保存记录');
     await flush();
 
     expect(view.querySelector('[data-testid="material-kit-surface-state"]')?.getAttribute('data-state')).toBe('result_unknown');
@@ -486,7 +486,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     expect(buttonByText(view, '生成基于证据的简历提案')?.disabled).toBe(true);
     expect(buttonByText(view, '确认已投递')?.disabled).toBe(true);
 
-    clickByText(view, '确认投递');
+    clickByText(view, '确认保存记录');
     await flush();
     expect(evidenceService.confirmEvidenceBundle).toHaveBeenCalledTimes(1);
   });
@@ -603,7 +603,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     const submittedAt = view.querySelector<HTMLInputElement>('input[type="datetime-local"]');
     expect(submittedAt).toBeInstanceOf(HTMLInputElement);
     expect(submittedAt?.value).toBe(expectedLocalDateTime);
-    clickByText(view, '确认投递');
+    clickByText(view, '确认保存记录');
     await flush();
 
     expect(evidenceService.confirmEvidenceBundle).toHaveBeenCalledWith(7, expect.objectContaining({
@@ -625,21 +625,21 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     await flush();
 
     clickByText(view, '确认已投递');
-    clickByText(view, '确认投递');
+    clickByText(view, '确认保存记录');
     await flush();
 
     expect(evidenceService.confirmEvidenceBundle).toHaveBeenCalledTimes(1);
     expect(queryState.previewRefetch).toHaveBeenCalledTimes(1);
     expect(view.querySelector('[role="dialog"]')).not.toBeNull();
     expect(view.textContent).toContain('提交材料已变化，请重新核对');
-    const confirmButton = [...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认投递'));
+    const confirmButton = [...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认保存记录'));
     expect(confirmButton?.disabled).toBe(true);
 
     queryState.preview = { ...readyPreview, bundle_sha256: 'e'.repeat(64) };
     await act(async () => resolvePreviewRefetch?.({ data: queryState.preview!, isError: false, isSuccess: true }));
     await flush();
     expect(confirmButton?.disabled).toBe(false);
-    clickByText(view, '确认投递');
+    clickByText(view, '确认保存记录');
     await flush();
     expect(evidenceService.confirmEvidenceBundle).toHaveBeenCalledTimes(2);
     expect(evidenceService.confirmEvidenceBundle).toHaveBeenLastCalledWith(7, expect.objectContaining({
@@ -656,7 +656,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     await flush();
 
     clickByText(view, '确认已投递');
-    clickByText(view, '确认投递');
+    clickByText(view, '确认保存记录');
     rerender(switchedApplication);
     await flush();
 
@@ -721,7 +721,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     await flush();
 
     clickByText(view, '确认已投递');
-    clickByText(view, '确认投递');
+    clickByText(view, '确认保存记录');
     await flush();
     const pendingKey = materialKitOwnerStore.getSnapshot(7).confirmation?.key;
     expect(pendingKey).toBe('e2ddc6c1-2a4d-4bd6-8969-7c0bc29cc771');
@@ -731,7 +731,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     const reopened = render();
     await flush();
     expect(reopened.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(buttonByText(reopened, '确认投递')?.disabled).toBe(true);
+    expect(buttonByText(reopened, '确认保存记录')?.disabled).toBe(true);
     expect(materialKitOwnerStore.getSnapshot(7).confirmation?.key).toBe(pendingKey);
     expect(evidenceService.confirmEvidenceBundle).toHaveBeenCalledTimes(1);
 
@@ -754,11 +754,11 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     await flush();
 
     clickByText(view, '确认已投递');
-    clickByText(view, '确认投递');
+    clickByText(view, '确认保存记录');
     await flush();
 
     const modal = view.querySelector<HTMLElement>('[role="dialog"]');
-    const confirmButton = [...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认投递'));
+    const confirmButton = [...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认保存记录'));
     expect(modal?.textContent).toContain('材料证据刷新失败，请重试刷新后再确认');
     expect(modal?.textContent).not.toContain('Backend Resume');
     expect(modal?.textContent).not.toContain('a'.repeat(64));
@@ -775,7 +775,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     clickByText(view, '确认已投递');
 
     const modal = view.querySelector<HTMLElement>('[role="dialog"]');
-    const confirmButton = [...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认投递'));
+    const confirmButton = [...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认保存记录'));
     expect(modal?.textContent).toContain('材料证据加载失败，请刷新后再确认');
     expect(confirmButton?.disabled).toBe(true);
     clickByText(view, '重新刷新证据');
@@ -818,7 +818,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     await flush();
 
     const modal = view.querySelector<HTMLElement>('[role="dialog"]');
-    const confirmButton = [...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认投递'));
+    const confirmButton = [...view.querySelectorAll('button')].find((item) => item.textContent?.includes('确认保存记录'));
     expect(modal?.textContent).not.toContain('f'.repeat(64));
     expect(confirmButton?.disabled).toBe(false);
   });
@@ -846,7 +846,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     expect(history?.querySelector('input, select, textarea')).toBeNull();
 
     clickByText(view, '确认已投递');
-    clickByText(view, '确认投递');
+    clickByText(view, '确认保存记录');
     await flush();
 
     expect(queryState.queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['application-evidence-bundle-preview', 7] });

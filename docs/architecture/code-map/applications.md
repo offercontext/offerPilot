@@ -26,6 +26,8 @@
 
 依据：[可靠单次录入 ADR](../decisions/0006-reliable-single-application-intake.md)、[JD 版本设计](../../superpowers/specs/2026-08-05-application-jd-versions-design.md)。设计文档保留历史状态，字段以当前代码和测试核对。
 
+2026-12-12 界面优化补充。看板及岗位概览通过 [nextApplicationSchedule](../../../web/src/components/KanbanBoard/nextSchedule.ts) 读取所属投递的有效安排，忽略取消、完成及已结束的日程。概览区分正式面试和自定义事项。已投递的跟进按钮由 `ApplicationDetail.openScheduleForm` 向 `ScheduleEventForm` 传入 `initialType=custom`。笔试阶段优先展示已有笔试详情，调整时间编辑原日程，另建操作明确创建新笔试。保存与返回继续走原日程导航恢复链。
+
 ## 3. 生命周期与关联写入
 
 | 动作 / 症状 | 调用位置 | 关键边界与观察点 |
@@ -47,6 +49,8 @@
 [buildApplicationCommunicationDraft](../../../web/src/lib/applicationCommunicationDraft.ts) 只用选中的档案、面试结果、可选日程和用户填写的亮点生成跟进/感谢文案。草稿和证据共用日期投影：投递档案、结果的旧无时区值按确认的 UTC 契约解析，关联日程必须有 RFC3339 时区；按浏览器命名时区在实际时间点取日历日期，不猜测无效值。复制到剪贴板不代表邮件发送，也不创建后台任务。来源失效后旧草稿的 UI 清理在 `ApplicationCommunicationDraftPanel`。
 
 依据：[结果反馈设计](../../superpowers/specs/2026-08-12-application-outcome-feedback-design.md)、[沟通草稿设计](../../superpowers/specs/2026-08-12-application-communication-drafts-design.md)。
+
+界面将保存档案、沟通草稿、记录结果、历史记录分成四个任务页。切换只控制已挂载内容的显示，仍由各自表单和原请求标识持有写入及恢复状态。
 
 ## 5. 症状与回归入口
 

@@ -49,12 +49,18 @@ vi.mock('antd', () => ({
       </div>
     ) : null,
   Popconfirm: ({ children }: any) => <>{children}</>,
+  Popover: ({ children }: any) => <>{children}</>,
+  Empty: () => null,
   Select: () => <select />,
   Typography: { Paragraph: ({ children }: any) => <p>{children}</p> },
   message: { error: vi.fn(), success: vi.fn() },
 }));
 
 vi.mock('@ant-design/icons', () => ({
+  ClockCircleOutlined: () => null,
+  StopOutlined: () => null,
+  MoreOutlined: () => null,
+  PlusOutlined: () => null,
   DeleteOutlined: () => null,
   RightOutlined: () => null,
   RobotOutlined: () => null,

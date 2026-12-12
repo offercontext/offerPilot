@@ -8,7 +8,9 @@ import {
   useDndMonitor,
 } from '@dnd-kit/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { Input, Modal, Typography, message } from 'antd';
+import { Button, Empty, Input, Modal, Typography, message } from 'antd';
+import type { ScheduleEvent } from '@/types/event';
+import { nextApplicationSchedule } from './nextSchedule';
 import { updateApplication } from '@/services/applications';
 import {
   KANBAN_COLUMNS,
@@ -31,12 +33,14 @@ import styles from './KanbanBoard.module.css';
 
 interface KanbanBoardProps {
   applications: Application[];
+  events?: ScheduleEvent[];
+  onAddApplication?: (status?: ApplicationStatus) => void;
   onOpenDetail?: (app: Application) => void;
   onAttachToPilot?: (attachment: import('@/types/chat').PilotContextAttachment) => void;
   viewState?: ApplicationViewState;
 }
 
-export default function KanbanBoard({ applications, onOpenDetail, onAttachToPilot, viewState }: KanbanBoardProps) {
+export default function KanbanBoard({ applications, events = [], onAddApplication, onOpenDetail, onAttachToPilot, viewState }: KanbanBoardProps) {
   useLocale();
   const queryClient = useQueryClient();
   const [activeId, setActiveId] = useState<number | null>(null);
@@ -121,13 +125,20 @@ export default function KanbanBoard({ applications, onOpenDetail, onAttachToPilo
     onDragCancel: handleDragCancel,
   });
 
+  const orderedColumns = [...KANBAN_COLUMNS].sort((a, b) => {
+    const first = (status: ApplicationStatus) => Math.min(...columns[status].map(app => nextApplicationSchedule(app.id, events)?.scheduled_at).filter(Boolean).map(date => new Date(date!).getTime()));
+    return first(a) - first(b);
+  });
   return (
     <>
-      <div className={styles.board} data-kanban-board>
-        {KANBAN_COLUMNS.map((status) => (
+      {applications.filter(app => !app.deleted_at).length === 0 ? <div className={styles.emptyBoard}><Empty description={t("还没有投递记录")} /><p>{t("输入公司与岗位即可保存，之后可按阶段查看进展。")}</p>{onAddApplication && <Button type="primary" onClick={() => onAddApplication()}>{t("添加第一条投递")}</Button>}</div> : <div className={styles.board} data-kanban-board>
+        {orderedColumns.map((status) => (
           <KanbanColumn
             key={status}
             status={status}
+            order={KANBAN_COLUMNS.indexOf(status)}
+            events={events}
+            onAddApplication={onAddApplication}
             label={STATUS_LABELS[status]}
             color={STATUS_COLORS[status]}
             cards={columns[status]}
@@ -136,7 +147,7 @@ export default function KanbanBoard({ applications, onOpenDetail, onAttachToPilo
             onRequestStatusChange={requestStatusChange}
           />
         ))}
-      </div>
+      </div>}
       <DragOverlay dropAnimation={null}>
         {activeRecord ? <KanbanCard record={activeRecord} overlay /> : null}
       </DragOverlay>

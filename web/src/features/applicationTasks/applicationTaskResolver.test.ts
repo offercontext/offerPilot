@@ -37,6 +37,16 @@ function event(overrides: Record<string, unknown> = {}) {
 }
 
 describe('resolveApplicationTasks', () => {
+  it('opens the resume picker with multiple available resumes without choosing one', () => {
+    const result = resolveApplicationTasks(base({ application: ready({ id: 7, status: 'pending' }), resume: ready({ availableCount: 3, selected: false }) }), NOW);
+    const entry = result.tasks.find(task => task.taskId === 'application.opportunity_fit');
+    expect(entry?.executable).toBe(true);
+    expect(entry?.ref.resumeId).toBeUndefined();
+  });
+  it.each([0, -1, NaN])('blocks an invalid available resume count (%s)', availableCount => {
+    const result = resolveApplicationTasks(base({ application: ready({ id: 7, status: 'pending' }), resume: ready({ availableCount }) }), NOW);
+    expect(result.tasks.find(task => task.taskId === 'application.opportunity_fit')?.executable).toBe(false);
+  });
   it('allows deliberate preparation beyond 24h without blocking a completed event review', () => {
     const result = resolveApplicationTasks(base({ events: ready([
       event({ scheduledAtTimestamp: NOW + 48 * 60 * 60_000 }),

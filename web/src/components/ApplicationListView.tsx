@@ -1,5 +1,6 @@
 import { t, useLocale } from '@/i18n';
 import { Button, Input, Select, Table, Tag } from 'antd';
+import { applicationScheduleLabel, nextApplicationSchedule } from './KanbanBoard/nextSchedule';
 import { RobotOutlined } from '@ant-design/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
@@ -156,6 +157,12 @@ export default function ApplicationListView({
         />
         <div className={styles.fallbackDock} data-pilot-mascot-fallback-dock />
       </div>
+      {(keyword.trim() || status !== 'all') && <div className={styles.filterSummary}><Tag closable onClose={() => updateViewState({ keyword: '', status: 'all' })}>{keyword.trim() || STATUS_LABELS[status as ApplicationStatus]} · {rows.length} {t("条匹配")}</Tag></div>}
+      <div className={styles.mobileList}>{rows.map(row => <article key={row.id} className={styles.mobileCard}>
+        <button type="button" className={styles.mobileIdentity} onClick={() => onOpenDetail(row)}><span className={styles.mobileMark}>{Array.from(row.company_name)[0]}</span><span><strong>{row.company_name}</strong><small>{row.position_name}</small></span><Tag>{STATUS_LABELS[row.status]}</Tag></button>
+        <p>{applicationScheduleLabel(row, nextApplicationSchedule(row.id, events))}</p>
+        <div className={styles.mobileFoot}><span>{row.source || t("来源未填写")}</span><Button type="link" size="small" icon={<RobotOutlined />} onClick={() => onAskPilot(row)}>{t("问 Pilot")}</Button></div>
+      </article>)}</div>
       <div className={styles.tableArea} data-pilot-mascot-safe-area data-pilot-table-min-width={982} ref={tableRef}
         role="region" aria-label={t("投递表格，可横向滚动")} tabIndex={horizontalOverflow ? 0 : undefined}
         aria-describedby={horizontalOverflow ? 'application-table-scroll-hint' : undefined}

@@ -254,6 +254,7 @@ export default function MaterialProposalReviewModal({
         )}
       >
         <div className={styles.body}>
+          <div className={styles.selectionSummary}><strong>{t("已选")} {selected.length} / {proposalValid ? proposal.changes.length : 0}</strong><Typography.Text type="secondary">{t("确认后创建新简历版本，并关联当前投递。")}</Typography.Text></div>
           <Typography.Text className={styles.warning}>
             {MATERIAL_FLOW_COPY.proposal.warning}
           </Typography.Text>
@@ -322,6 +323,7 @@ export default function MaterialProposalReviewModal({
       >
         <Typography.Paragraph>
           {MATERIAL_FLOW_COPY.proposal.confirmBody}
+          <div className={styles.confirmSource}><Typography.Text>{MATERIAL_FLOW_COPY.proposal.sourceResume} · {proposalSource?.resume.title}</Typography.Text><Typography.Text>{t("已选")} {selected.length} {t("项修改")}</Typography.Text></div>
         </Typography.Paragraph>
       </Modal>
     </>

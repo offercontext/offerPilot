@@ -58,3 +58,33 @@
 @media (max-width: 1279px) { .detailTitle { margin: 0 0 18px; padding: 0 0 18px; } }
 @media (max-height: 760px) { .panel { grid-template-rows: 56px 30px minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .cell { transition: none; } }
+
+.panel,.dayDetail { border-radius:15px; box-shadow:var(--op-shadow-sm); }
+.mobileDots,.mobileDay { display:none; }
+.detailActions { gap:9px; }
+.deleteAction { margin-top:12px; }
+.detailActions .deleteAction { flex-basis:100%; width:100%; background:transparent; justify-content:flex-start; border-color:transparent; border-top:1px solid var(--op-border); border-radius:0; padding-top:10px; height:auto; }
+@media(max-width:700px){
+ .workspace { display:flex; flex-direction:column; height:auto; overflow:auto; gap:16px; flex:none; }
+ .panel { display:grid; grid-template-rows:auto 34px 318px; flex:none; }
+ .toolbar { padding:12px; flex-direction:column; align-items:stretch; gap:12px; }
+ .monthControls { justify-content:space-between; width:100%; gap:6px; }
+ .monthLabel { font-size:17px; margin-inline:0; flex:1; text-align:center; }
+ .toolbarActions { display:flex; justify-content:space-between; gap:10px; }
+ .toolbarActions :global(.ant-select) { flex:1; max-width:160px; }
+ .toolbarActions :global(.ant-btn) { min-height:38px; flex:1; max-width:140px; padding-inline:8px; }
+ .cell { padding:4px; }
+ .dateButton { width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:7px; padding-top:2px; }
+ .dateButton>span:first-child { width:27px; height:27px; }
+ .dateButton .mobileDots { display:flex; gap:3px; height:8px; align-items:center; width:auto; }
+ .mobileDots i { display:block; width:5px; height:5px; border-radius:50%; background:var(--op-primary); }
+ .mobileDots i[data-kind=written_test] { background:var(--op-warning-strong); }
+ .mobileDots i[data-kind=deadline] { background:var(--op-error); }
+ .mobileDots i[data-kind=offer] { background:var(--op-success); }
+ .entries { display:none; }
+ .rightRail { display:none; }
+ .mobileDay { display:block; border:1px solid var(--op-border); background:var(--op-surface); border-radius:14px; padding:18px; }
+ .dayDetail { box-shadow:none; overflow:visible; }
+ .detailTitle { font-size:17px; margin:0 0 16px; padding-bottom:12px; }
+ .eventTitle { font-size:17px; }
+}

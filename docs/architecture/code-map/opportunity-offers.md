@@ -15,6 +15,8 @@
 
 ## 2. 岗位匹配 V2 执行与恢复
 
+2026-12-12 入口补充。投递详情的任务快照在有可用简历时提供 `resume.availableCount`，多份简历进入选择界面前不绑定简历 ID。数量只控制能否打开界面，`OpportunityFitReviewDrawer.canSubmit` 仍要求明确选择简历和当前 JD 版本。相关回归见 [任务解析器](../../../web/src/features/applicationTasks/applicationTaskResolver.test.ts) 与 [Drawer 输入测试](../../../web/src/components/OpportunityFitReviewDrawer.test.tsx)。
+
 HTTP 在 [api.py](../../../src/offerpilot/api.py)：`create_opportunity_fit_review` → [create_triage_v2](../../../src/offerpilot/repositories/opportunity_fit_reviews.py)；`confirm_opportunity_fit_triage` → `confirm_triage_v2`；`create_opportunity_fit_deep_review` → `create_deep_review_v2`。
 
 1. 初筛先冻结来源、保存 session/stage 和生成资格，再调用模型。同 key 的请求要匹配原来源，活跃租约期间返回已有 stage；过期接管递增 generation 并换 provider token。

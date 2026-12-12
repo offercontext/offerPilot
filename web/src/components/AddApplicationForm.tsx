@@ -8,17 +8,19 @@ import { isAxiosError } from 'axios';
 import { checkApplicationDuplicates, createApplicationWithJd, getApplicationCreationScope } from '@/services/applications';
 import { claimPendingCreation, clearPendingCreation, loadPendingCreations, savePendingCreation } from '@/services/applicationCreationRecovery';
 import type { PendingCreation } from '@/services/applicationCreationRecovery';
+import './AddApplicationForm.css';
 import { ONBOARDING_QUERY_KEY } from '@/services/onboarding';
 import { STATUS_LABELS } from '@/types/application';
 import type { Application, ApplicationCreationInput, ApplicationDuplicates, ApplicationStatus } from '@/types/application';
 
 interface AddApplicationFormProps {
   open: boolean;
+  initialStatus?: ApplicationStatus;
   onClose: () => void;
   onCreated?: (application: Application) => void;
 }
 
-export default function AddApplicationForm({ open, onClose, onCreated }: AddApplicationFormProps) {
+export default function AddApplicationForm({ open, initialStatus = 'pending', onClose, onCreated }: AddApplicationFormProps) {
   useLocale();
 const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, string][]).map(
   ([value, label]) => ({ value, label: value === 'pending' ? t("准备投递") : value === 'applied' ? t("补录已投递") : label }),
@@ -61,6 +63,7 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
       // Permission to bypass an unknown attempt lasts for this opening only.
       bypassed.current.clear();
       setOverride(false);
+      form.setFieldValue('status', initialStatus);
       void initialize();
     }
   }, [open]);
@@ -100,7 +103,8 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
         if (generation.current === currentGeneration && openRef.current) setCheckFailed(true);
       }
     } catch (err) {
-      if (!(err && typeof err === 'object' && 'errorFields' in err)) setError(t("无法读取恢复记录，暂未提交。"));
+      if (err && typeof err === 'object' && 'errorFields' in err) setError(t("请补全标注的必填项，再检查重复记录。"));
+      else setError(t("无法读取恢复记录，暂未提交。"));
     } finally { busyRef.current = false; setBusy(false); }
   }
   async function submit(request: ApplicationCreationInput) {
@@ -150,8 +154,9 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
     }
   }
   return (
-    <Modal title={t("添加投递")} open={open} width={640} onCancel={close} footer={null}>
+    <Modal className="op-application-intake" title={t("添加投递")} open={open} width={640} onCancel={close} footer={null}>
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <div className="op-intake-steps" aria-label={t("添加投递步骤")}><span data-active={!review && !pending}>1 · {t("填写岗位")}</span><span data-active={Boolean(review)}>2 · {t("检查重复")}</span><span data-active={Boolean(pending)}>3 · {t("确认保存")}</span></div>
         {error && <Alert type="error" showIcon message={applicationUiMessage(error)} />}
         {!scope && <Button onClick={() => void initialize()}>{t("重试读取工作区")}</Button>}
         {pending ? <>
@@ -178,7 +183,7 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
           {duplicates?.items.map((item) => <div key={item.id}>
             <Typography.Text>{item.company_name} · {item.position_name} · {STATUS_LABELS[item.status]}</Typography.Text>
             <div style={{ overflowWrap: 'anywhere' }}>{item.job_url || t("未填写岗位链接")}</div>
-            <Button onClick={() => { cacheApplication(item); close(); onCreated?.(item); }}>{t("打开已有记录")}</Button>
+            <Button type="primary" onClick={() => { cacheApplication(item); close(); onCreated?.(item); }}>{t("打开已有记录")}</Button>
           </div>)}
           {duplicates?.has_more && <Typography.Text>{t("还有更多可能重复记录，仅展示前 20 条。")}</Typography.Text>}
           <Space><Button disabled={busy} onClick={() => {
@@ -186,12 +191,12 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
               jd_text: review.initial_jd?.jd_text, source_url: review.initial_jd?.source_url ?? '' });
             setReview(null);
           }}>{t("返回修改")}</Button>
-            <Button type="primary" loading={busy} disabled={!scope || (!duplicates && !checkFailed)} onClick={() => void submit(review)}>{checkFailed || duplicates?.items.length ? t("仍然创建") : t("确认保存")}</Button>
+            <Button type={checkFailed || duplicates?.items.length ? "default" : "primary"} loading={busy} disabled={!scope || (!duplicates && !checkFailed)} onClick={() => void submit(review)}>{checkFailed || duplicates?.items.length ? t("仍然创建") : t("确认保存")}</Button>
           </Space>
-        </> : <Form form={form} layout="vertical" initialValues={{ status: 'pending', jd_mode: 'later' }}>
+        </> : <Form form={form} layout="vertical" initialValues={{ status: initialStatus, jd_mode: 'later' }}>
           <Form.Item name="company_name" label={t("公司")} rules={[{ required: true, whitespace: true, message: t("请输入公司名称") }]}><Input /></Form.Item>
           <Form.Item name="position_name" label={t("岗位")} rules={[{ required: true, whitespace: true, message: t("请输入岗位名称") }]}><Input /></Form.Item>
-          <Form.Item name="status" label={t("录入意图／状态")}><Select options={STATUS_OPTIONS} /></Form.Item>
+          <Form.Item name="status" label={t("投递阶段")}><Select options={STATUS_OPTIONS} /></Form.Item>
           {status === 'closed' && <Form.Item name="closed_reason" label={t("关闭原因")} rules={[{ required: true, whitespace: true, message: t("请输入关闭原因") }]}><Input.TextArea rows={2} /></Form.Item>}
           <Form.Item name="job_url" label={t("岗位链接")}><Input placeholder={t("仅保存，不访问来源网址")} /></Form.Item>
           <Form.Item name="jd_mode" label={t("JD 原文")}><Select options={[{ value: 'later', label: t("稍后补充 JD") }, { value: 'now', label: t("现在填写／粘贴 JD") }]} /></Form.Item>

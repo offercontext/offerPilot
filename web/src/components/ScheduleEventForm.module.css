@@ -1,0 +1,19 @@
+.formSurface { max-width:920px; margin-inline:auto; padding:24px; border-radius:15px; }
+.formSurface h2 { color:var(--op-ink); font-size:22px; }
+.formSurface :global(.ant-form-item) { margin-bottom:19px; }
+.formSurface :global(.ant-form-item-label label) { font-weight:550; }
+.existing { padding:12px 14px; border:1px solid var(--op-border); background:var(--surface-sunken); border-radius:10px; font-size:13px; }
+.existing p { margin:5px 0 0; color:var(--op-ink); }
+.optionMeta { color:var(--op-muted); font-size:12px; padding-top:3px; }
+.advanced { margin:0 0 20px; border:1px solid var(--op-border); border-radius:10px; }
+.advanced summary { color:var(--op-muted); padding:12px 14px; cursor:pointer; }
+.advancedBody { padding:10px 14px 0; }
+.footer { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; position:sticky; bottom:-24px; background:var(--op-surface); border-top:1px solid var(--op-border); padding:16px 0 0; margin-top:0; z-index:2; }
+.footer>span { color:var(--op-muted); font-size:12px; }
+.footer>div { display:flex; gap:10px; }
+@media(max-width:700px){.formSurface { padding:16px; }.footer { bottom:-16px; gap:10px; }.footer>div { width:100%; }.footer :global(.ant-btn) { flex:1; min-height:42px; }}
+
+.embedded { padding:0; margin:0; border:0; box-shadow:none; }
+.embedded :global(.ant-form) { border:0; padding:0; margin:0; }
+.srOnly { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+@media(max-width:700px) { .embedded { padding:0; }.embedded .footer { bottom:-16px; } }

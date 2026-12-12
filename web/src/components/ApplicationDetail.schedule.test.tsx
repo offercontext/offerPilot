@@ -58,10 +58,13 @@ vi.mock('./ScheduleEventForm', () => ({
   default: (props: {
     open?: boolean;
     headingRef?: Ref<HTMLHeadingElement>;
+    initialType?: string;
+    initialNotes?: string;
+    initialApplication?: Application;
     onClose?: () => void;
     onSuccess?: () => void;
   }) => props.open ? (
-    <section data-testid="schedule-event-form" aria-label="新建日程">
+    <section data-testid="schedule-event-form" data-initial-type={props.initialType} data-initial-notes={props.initialNotes} data-application={props.initialApplication?.id} aria-label="新建日程">
       <h2 ref={props.headingRef} tabIndex={-1}>新建日程</h2>
       <button type="button" data-testid="schedule-cancel" onClick={props.onClose}>取消</button>
       <button
@@ -171,7 +174,7 @@ let container: HTMLDivElement | undefined;
 let content: HTMLDivElement | undefined;
 let scrollIntoView: ReturnType<typeof vi.fn>;
 
-function renderDetail() {
+function renderDetail(overrides: Partial<Application> = {}) {
   content = document.createElement('div');
   content.className = 'op-app-content';
   content.tabIndex = -1;
@@ -179,7 +182,7 @@ function renderDetail() {
   content.appendChild(container);
   document.body.appendChild(content);
   root = createRoot(container);
-  act(() => root?.render(<ApplicationDetail application={application} open onClose={vi.fn()} />));
+  act(() => root?.render(<ApplicationDetail application={{ ...application, ...overrides }} open onClose={vi.fn()} />));
 }
 
 function button(testId: string): HTMLButtonElement {
@@ -216,6 +219,12 @@ afterEach(() => {
 });
 
 describe('ApplicationDetail schedule task surface', () => {
+  it('defaults a new written-test event to written_test when no existing test is scheduled', () => {
+    renderDetail({ status: 'written_test' });
+    act(() => button('application-stage-action').click());
+    expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-initial-type')).toBe('written_test');
+    expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-application')).toBe('7');
+  });
   it('replaces the detail workspace, resets the real app scroller, and focuses the form heading', () => {
     renderDetail();
     content!.scrollTop = 240;
@@ -224,6 +233,9 @@ describe('ApplicationDetail schedule task surface', () => {
     act(() => button('application-stage-action').click());
 
     expect(document.querySelector('[data-testid="schedule-event-form"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-initial-type')).toBe('custom');
+    expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-initial-notes')).toBe('跟进投递反馈');
+    expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-application')).toBe('7');
     expect(document.querySelector('[role="tablist"]')).toBeNull();
     expect(content?.scrollTop).toBe(0);
     expect(document.activeElement).toBe(document.querySelector('[data-testid="schedule-event-form"] h2'));
@@ -246,6 +258,9 @@ describe('ApplicationDetail schedule task surface', () => {
       trigger.focus();
       act(() => trigger.click());
       expect(document.querySelector('[data-testid="schedule-event-form"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-initial-type')).toBe('custom');
+    expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-initial-notes')).toBe('跟进投递反馈');
+    expect(document.querySelector('[data-testid="schedule-event-form"]')?.getAttribute('data-application')).toBe('7');
       act(() => button('schedule-cancel').click());
       expect(document.querySelector('[data-testid="schedule-event-form"]')).toBeNull();
       expect(document.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.textContent).toBe('进展');

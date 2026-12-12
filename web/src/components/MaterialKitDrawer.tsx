@@ -481,6 +481,7 @@ export default function MaterialKitDrawer({
   activeApplicationIDRef.current = applicationID;
 
   const [existingKit, setExistingKit] = useState<MaterialKitViewModel | null>(null);
+  const [editorTab, setEditorTab] = useState('advice');
   const [resumeID, setResumeID] = useState<number | undefined>(() => initialOwnerDraft?.resumeID);
   const [jdSnapshot, setJdSnapshotState] = useState(() => initialOwnerDraft?.jdSnapshot || '');
   const [jdVersionID, setJdVersionID] = useState<number | undefined>(() => initialOwnerDraft?.jdVersionID ?? initialJdVersionID);
@@ -546,7 +547,7 @@ export default function MaterialKitDrawer({
     ownerDraftActiveRef.current = Boolean(storedDraft || (ownerLease && hasInitialPrefill));
     setExistingKit(null);
     setResumeID(storedDraft?.resumeID ?? initialResumeID);
-    setJdSnapshotState(storedDraft?.jdSnapshot ?? ((initialJdSnapshot ?? nextApplication?.notes) || ''));
+    setJdSnapshotState(storedDraft?.jdSnapshot ?? (initialJdSnapshot || ''));
     setJdVersionID(storedDraft?.jdVersionID ?? initialJdVersionID);
     setStatus(storedDraft?.status ?? 'draft');
     setContent(storedDraft ? cloneContent(storedDraft.content) : createDefaultContent());
@@ -579,7 +580,7 @@ export default function MaterialKitDrawer({
       ownerLease.writeDraft({
         hasLocalState: true,
         resumeID: initialResumeID,
-        jdSnapshot: (initialJdSnapshot ?? nextApplication?.notes) || '',
+        jdSnapshot: initialJdSnapshot || '',
         jdVersionID: initialJdVersionID,
         status: 'draft',
         content: createDefaultContent(),
@@ -707,7 +708,7 @@ export default function MaterialKitDrawer({
     }
     setExistingKit(null);
     setResumeID(undefined);
-    setJdSnapshotState(application?.notes || '');
+    setJdSnapshotState('');
     setJdVersionID(undefined);
     setStatus('draft');
     setContent(createDefaultContent());
@@ -1352,6 +1353,7 @@ export default function MaterialKitDrawer({
                     markOwnerDraftDirty();
                   }}
                   options={resumeOptions}
+                  optionRender={option => <div><strong>{availableResumes.find(resume => resume.id === option.value)?.title || option.label}</strong><div className={styles.optionMeta}>{availableResumes.find(resume => resume.id === option.value)?.parent_resume_id ? t("岗位定制版本") : t("原始简历版本")}</div></div>}
                   loading={resumesQuery.isFetching}
                   disabled={!open || resumesQuery.isFetching || legacySubmitted || editorWritesBlocked}
                   showSearch
@@ -1365,8 +1367,8 @@ export default function MaterialKitDrawer({
                   readOnly
                   aria-readonly="true"
                   onChange={(event) => setJdSnapshot(event.target.value)}
-                  placeholder={t("粘贴岗位 JD，或使用投递备注作为默认内容")}
-                  rows={8}
+                  placeholder={t("尚未确认岗位描述，请返回投递详情补充")}
+                  autoSize={{ minRows: 3, maxRows: 9 }}
                   disabled={!application || legacySubmitted || editorWritesBlocked}
                 />
               </Form.Item>
@@ -1379,7 +1381,7 @@ export default function MaterialKitDrawer({
                     setProposalAssertions(event.target.value);
                   }}
                   placeholder={MATERIAL_FLOW_COPY.drawer.candidateFactsPlaceholder}
-                  rows={4}
+                  rows={3}
                   disabled={!application || legacySubmitted || editorWritesBlocked}
                 />
                 {proposalAssertionsValidation.error ? (
@@ -1400,6 +1402,7 @@ export default function MaterialKitDrawer({
               </Form.Item>
             </Form>
 
+            <div className={styles.savedState}><Typography.Text strong>{t("当前工作草稿")}</Typography.Text><Typography.Text type="secondary">{existingKit ? t("已有材料包，修改后请保存") : t("选择简历后，生成本次准备资料")}</Typography.Text></div>
             <div className={styles.progressBlock}>
               <div className={styles.progressHeader}>
                 <span>{t("完成度")}</span>
@@ -1521,7 +1524,8 @@ export default function MaterialKitDrawer({
               />
             ) : (
               <div className={styles.sections}>
-                <section className={styles.section}>
+                <nav className={styles.editorTabs} role="tablist" aria-label={t("投递准备内容")}>{[['advice',t("简历优化建议")],['messages',t("沟通话术")],['checklist',t("投递检查清单")]].map(([id,label])=><button type="button" role="tab" id={`material-kit-${id}-tab`} aria-controls={`material-kit-${id}-panel`} aria-selected={editorTab===id} onClick={()=>setEditorTab(id)} key={id}>{label}</button>)}</nav>
+                <section role="tabpanel" id="material-kit-advice-panel" aria-labelledby="material-kit-advice-tab" hidden={editorTab !== 'advice'} className={styles.section}>
                   <div className={styles.sectionHeader}>
                     <div>
                       <Typography.Title level={5} className={styles.sectionTitle}>
@@ -1546,7 +1550,7 @@ export default function MaterialKitDrawer({
                       <Input.TextArea
                         value={linesToText(content.resume_advice.highlights)}
                         onChange={(event) => updateAdvice('highlights', textToLines(event.target.value))}
-                        rows={4}
+                        rows={3}
                         placeholder={t("每行一条亮点")}
                         disabled={legacySubmitted || editorWritesBlocked}
                       />
@@ -1555,7 +1559,7 @@ export default function MaterialKitDrawer({
                       <Input.TextArea
                         value={linesToText(content.resume_advice.rewrite_bullets)}
                         onChange={(event) => updateAdvice('rewrite_bullets', textToLines(event.target.value))}
-                        rows={4}
+                        rows={3}
                         placeholder={t("每行一条改写建议")}
                         disabled={legacySubmitted || editorWritesBlocked}
                       />
@@ -1580,7 +1584,7 @@ export default function MaterialKitDrawer({
                   </Form>
                 </section>
 
-                <section className={styles.section}>
+                <section role="tabpanel" id="material-kit-messages-panel" aria-labelledby="material-kit-messages-tab" hidden={editorTab !== 'messages'} className={styles.section}>
                   <Typography.Title level={5} className={styles.sectionTitle}>
                     {t("沟通话术")}</Typography.Title>
                   <div className={styles.messageList}>
@@ -1598,7 +1602,7 @@ export default function MaterialKitDrawer({
                           onClick={() => copyMessageBody(item.body)}
                             disabled={legacySubmitted || editorWritesBlocked || !item.body.trim()}
                           >
-                            {t("复制")}</Button>
+                            {t("复制正文")}</Button>
                         </div>
                         <Input.TextArea
                           value={item.body}
@@ -1619,7 +1623,7 @@ export default function MaterialKitDrawer({
                   </div>
                 </section>
 
-                <section className={styles.section}>
+                <section role="tabpanel" id="material-kit-checklist-panel" aria-labelledby="material-kit-checklist-tab" hidden={editorTab !== 'checklist'} className={styles.section}>
                   <Typography.Title level={5} className={styles.sectionTitle}>
                     {t("投递检查清单")}</Typography.Title>
                   <div className={styles.checklist}>
@@ -1658,7 +1662,7 @@ export default function MaterialKitDrawer({
       />
       <Modal
         open={confirmationOpen}
-        title={t("确认本次投递记录")}
+        title={t("记录这次投递")}
         onCancel={closeConfirmation}
         destroyOnClose
         footer={(
@@ -1683,12 +1687,12 @@ export default function MaterialKitDrawer({
               loading={confirmMutation.isPending}
               disabled={confirmationWriteBlocked || confirmationRefreshing || evidencePreviewQuery.isError || !confirmationPreviewValid || !confirmationPreview?.ready || !confirmationKey || !confirmationSubmittedAt}
             >
-              {t("确认投递")}</Button>
+              {t("确认保存记录")}</Button>
           </Space>
         )}
       >
         <ConfirmationPanel
-          title={t("确认本次投递记录")}
+          title={t("记录这次投递")}
           description={t("请核对当前展示的来源后再保存；保存不会替你执行平台操作。")}
           sources={confirmationPreview?.ready
             ? [{ state: 'pending', detail: t("待确认的本次投递记录预览") }]

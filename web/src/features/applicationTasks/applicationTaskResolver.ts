@@ -62,7 +62,7 @@ export interface ApplicationTaskOffer {
 }
 
 export interface ApplicationTaskJd { readonly id?: number; readonly versionId?: number }
-export interface ApplicationTaskResume { readonly id?: number; readonly selected?: boolean; readonly deleted?: boolean }
+export interface ApplicationTaskResume { readonly id?: number; readonly selected?: boolean; readonly deleted?: boolean; readonly availableCount?: number }
 export interface ApplicationTaskFit { readonly reviewId?: number; readonly status?: string }
 export interface ApplicationTaskPending {
   readonly ref?: unknown;
@@ -205,7 +205,10 @@ export function resolveApplicationTasks(snapshot: FrozenApplicationTaskSnapshot,
   const offersMalformed = sources.offers.state === 'ready' && !Array.isArray(sources.offers.value);
   const reviewsMalformed = sources.reviews.state === 'ready' && !Array.isArray(sources.reviews.value);
   const jdMalformed = sources.jd.state === 'ready' && sources.jd.value !== null && !isRecord(sources.jd.value);
-  const resumeMalformed = sources.resume.state === 'ready' && sources.resume.value !== null && !isRecord(sources.resume.value);
+  // Entering the picker only requires available resumes. The owner requires an explicit selection before any analysis.
+  const resumeMalformed = sources.resume.state === 'ready' && sources.resume.value !== null
+    && (!isRecord(sources.resume.value) || (!safeId(sources.resume.value.id)
+      && !(typeof sources.resume.value.availableCount === 'number' && Number.isSafeInteger(sources.resume.value.availableCount) && sources.resume.value.availableCount > 0)));
   const fitMalformed = sources.fit.state === 'ready' && sources.fit.value !== null && !isRecord(sources.fit.value);
   if (jdMalformed) sources.jd.malformed = true;
   if (resumeMalformed) sources.resume.malformed = true;

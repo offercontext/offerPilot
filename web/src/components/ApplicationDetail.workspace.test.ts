@@ -27,8 +27,8 @@ describe('ApplicationDetail staged workspace', () => {
     expect(source).toContain('aria-controls');
     expect(source).toContain('onKeyDown');
     expect(source).toContain('role="tabpanel"');
-    expect(source).toContain('最近变化');
-    expect(source).toContain('JD 摘要');
+    expect(source).toContain('最近更新');
+    expect(source).toContain('岗位描述');
     expect(source).toContain('准备');
     expect(source).toContain('进展');
   });

@@ -70,3 +70,12 @@
 .error {
   margin: 0;
 }
+
+.selectionSummary { display:flex; justify-content:space-between; flex-wrap:wrap; gap:9px; padding:12px 14px; border:1px solid var(--op-border); border-radius:10px; background:var(--surface-sunken); }
+.selectionSummary strong { color:var(--op-primary); font-size:14px; }
+.selectionSummary>:last-child { font-size:12px; }
+.source,.change { border-radius:12px; padding:16px; }
+.before,.after { display:block; line-height:1.8; white-space:pre-wrap; padding:10px 12px; background:var(--op-surface); border-radius:5px; }
+.after { background:color-mix(in srgb,var(--op-primary) 5%,var(--op-surface)); }
+.confirmSource { display:grid; gap:10px; margin-top:18px; padding:14px; border:1px solid var(--op-border); background:var(--surface-sunken); border-radius:10px; }
+@media(max-width:700px){.change,.source{padding:14px;}.changeHeader{gap:8px;}}

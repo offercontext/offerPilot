@@ -1,4 +1,5 @@
 import { applicationUiMessage } from '@/components/applicationUiText';
+import './OpportunityFitReviewDrawer.css';
 import { t, useLocale, getLocale } from '@/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -242,37 +243,19 @@ function V2EvidenceRefs({ refs }: { refs: OpportunityFitV2EvidenceRef[] }) {
 
 function V2ProposalView({ proposal }: { proposal: OpportunityFitV2Proposal }) {
   useLocale();
-  const sections = [
-    [t("条件"), proposal.conditions],
-    [t("风险"), proposal.risks],
-    [t("下一步"), proposal.next_steps],
-  ] as const;
-  return (
-    <div>
-      <Typography.Paragraph>{proposal.summary.text}</Typography.Paragraph>
-      <V2EvidenceRefs refs={proposal.summary.evidence_refs} />
-      {sections.map(([title, items]) => (
-        <section key={title}>
-          <Typography.Title level={5}>{title}</Typography.Title>
-          {items.length === 0 ? <Typography.Text type="secondary">{t("暂无可验证内容")}</Typography.Text> : null}
-          {items.map((item) => (
-            <Card size="small" key={item.id} style={{ marginBottom: 8 }}>
-              <Typography.Paragraph>{item.text}</Typography.Paragraph>
-              <Typography.Paragraph type="secondary">{item.rationale}</Typography.Paragraph>
-              <V2EvidenceRefs refs={item.evidence_refs} />
-            </Card>
-          ))}
-        </section>
-      ))}
-      <Typography.Title level={5}>{t("待确认问题")}</Typography.Title>
-      {proposal.questions.map((item) => (
-        <Card size="small" key={item.question_id} style={{ marginBottom: 8 }}>
-          <Typography.Paragraph>{item.text}</Typography.Paragraph>
-          <V2EvidenceRefs refs={item.evidence_refs} />
-        </Card>
-      ))}
-    </div>
-  );
+  const sections = [[t("条件"), proposal.conditions], [t("风险"), proposal.risks], [t("下一步"), proposal.next_steps]] as const;
+  const refs = [proposal.summary.evidence_refs, ...proposal.conditions.map(item => item.evidence_refs), ...proposal.risks.map(item => item.evidence_refs), ...proposal.next_steps.map(item => item.evidence_refs), ...proposal.questions.map(item => item.evidence_refs)].flat();
+  const seen = new Set<string>();
+  const distinctRefs = refs.filter(ref => { const key = JSON.stringify(ref); if (seen.has(key)) return false; seen.add(key); return true; });
+  return <div className="op-fit-proposal">
+    <Typography.Paragraph className="op-fit-summary">{proposal.summary.text}</Typography.Paragraph>
+    {sections.filter(([,items]) => items.length > 0).map(([title,items]) => <section key={title}>
+      <Typography.Title level={5}>{title}</Typography.Title>
+      {items.map(item => <Card size="small" key={item.id}><Typography.Paragraph>{item.text}</Typography.Paragraph><Typography.Paragraph type="secondary">{item.rationale}</Typography.Paragraph></Card>)}
+    </section>)}
+    {proposal.questions.length > 0 && <section><Typography.Title level={5}>{t("待确认问题")}</Typography.Title>{proposal.questions.map(item => <Card size="small" key={item.question_id}><Typography.Paragraph>{item.text}</Typography.Paragraph></Card>)}</section>}
+    {distinctRefs.length > 0 && <details className="op-fit-evidence"><summary>{t("本次依据")} · {distinctRefs.length}</summary><V2EvidenceRefs refs={distinctRefs} /></details>}
+  </div>;
 }
 
 export default function OpportunityFitReviewDrawer({
@@ -1035,7 +1018,8 @@ export default function OpportunityFitReviewDrawer({
   return (
     <Drawer
       open={open}
-      width={680}
+      width={760}
+      className="op-fit-review"
       title={OPPORTUNITY_FIT_COPY.drawer.title}
       onClose={handleClose}
       destroyOnClose
@@ -1045,7 +1029,7 @@ export default function OpportunityFitReviewDrawer({
         {OPPORTUNITY_FIT_COPY.drawer.description}
       </Typography.Paragraph>
       {actionError ? <Alert type="error" showIcon message={applicationUiMessage(actionError)} /> : null}
-      {stage === 'input' ? (
+      {stage === 'input' && (historyProjection.items.length > 0 || historyProjection.partial) ? (
         <Card size="small" title={OPPORTUNITY_FIT_COPY.drawer.history} className={workflowStyles.section} style={{ marginBottom: 16 }}>
           {historyProjection.partial ? (
             <Alert
@@ -1113,7 +1097,7 @@ export default function OpportunityFitReviewDrawer({
           <Form.Item label={OPPORTUNITY_FIT_COPY.drawer.jdLabel} required>
             <Input.TextArea
               value={jdText}
-              rows={9}
+              autoSize={{ minRows: 3, maxRows: 10 }}
               readOnly
               aria-readonly="true"
               placeholder={OPPORTUNITY_FIT_COPY.drawer.jdPlaceholder}
@@ -1130,7 +1114,7 @@ export default function OpportunityFitReviewDrawer({
                 setAssertionsText(event.target.value);
                 persistDraft({ assertionsText: event.target.value });
               }}
-              rows={5}
+              rows={3}
               placeholder={OPPORTUNITY_FIT_COPY.drawer.assertionsPlaceholder}
             />
             <Typography.Text type="secondary">{OPPORTUNITY_FIT_COPY.drawer.assertionsHint}</Typography.Text>

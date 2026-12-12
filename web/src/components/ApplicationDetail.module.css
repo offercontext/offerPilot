@@ -508,3 +508,75 @@
     transform: none;
   }
 }
+
+/* Application identity and the current schedule share the same reading order. */
+.header { margin:26px 0 18px; gap:12px; }
+.backButton { font-size:13px; }
+.titleRow { align-items:center; flex-direction:row; gap:18px; }
+.stageIdentity { display:grid; grid-template-columns:54px minmax(0,1fr); column-gap:13px; align-items:center; }
+.companyMark { grid-row:1/4; width:54px; height:54px; display:grid; place-items:center; background:var(--op-tint,var(--surface-sunken)); color:var(--op-primary); border-radius:15px; font-size:25px; font-weight:650; }
+.title { font-size:25px !important; line-height:1.4 !important; overflow-wrap:anywhere; }
+.positionSubtitle { font-size:13px; color:var(--op-muted); }
+.headerMeta { grid-column:2; font-size:12px; }
+.headerRecordedTime,.headerNextTime { display:none; }
+.headerActions :global(.ant-btn) { font-size:14px; border-radius:9px; min-height:40px; }
+.headerActions :global(.ant-btn[data-testid="application-more-actions"]) { padding-inline:9px; }
+.tabList { padding:0; margin:0; gap:22px; background:transparent; border:0; border-bottom:1px solid var(--op-border); border-radius:0; }
+.tab { min-width:0; min-height:45px; padding:10px 2px; border-radius:0; font-size:14px; border-bottom:3px solid transparent; color:var(--op-muted); }
+.tab:hover { color:var(--op-primary); background:none; }
+.tabActive { background:none; border-bottom-color:var(--op-primary); color:var(--op-primary); box-shadow:none; }
+.workspaceSection { border:0; padding:0; margin-top:20px; }
+.overviewSection>.workspaceSectionTitle { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+.nextSchedule { display:flex; align-items:flex-start; gap:12px; padding:20px; background:var(--op-surface); border:1px solid var(--op-border); border-radius:14px; box-shadow:var(--op-shadow-sm); }
+.scheduleIcon { display:grid; place-items:center; width:40px; height:40px; flex:none; background:var(--op-tint,var(--surface-sunken)); color:var(--op-primary); border-radius:11px; font-size:20px; }
+.scheduleMain { min-width:0; flex:1; display:grid; gap:6px; }
+.scheduleMain :global(.ant-typography) { overflow-wrap:anywhere; line-height:1.7; }
+.scheduleMain>:first-child { font-size:16px; }
+.scheduleMain>:nth-child(n+2) { font-size:13px; }
+.separateReminder { border-top:1px solid var(--op-border); padding-top:10px; margin-top:6px; }
+.overviewGrid { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(270px,1fr); gap:18px; align-items:start; margin-top:16px; }
+.overviewMain { display:grid; gap:16px; }
+.overviewBlock { margin:0; gap:15px; padding:22px; border-radius:14px; box-shadow:var(--op-shadow-sm); }
+.overviewBlock>strong,.overviewBlock>:first-child { font-size:17px; }
+.overviewText { font-size:14px; line-height:1.8; overflow-wrap:anywhere; }
+.overviewHeading { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.overviewHeading>strong { font-size:17px; }
+.overviewHeading :global(.ant-btn) { padding-inline:5px; }
+.metaList { margin:0; }
+.metaList>div { display:grid; grid-template-columns:105px minmax(0,1fr); gap:10px; border-bottom:1px solid var(--op-border); padding:13px 0; font-size:13px; line-height:1.6; }
+.metaList>div:last-child { border:0; }
+.metaList dt { color:var(--op-muted); }
+.metaList dd { margin:0; color:var(--op-ink); overflow-wrap:anywhere; }
+.missingJd { display:grid; justify-items:start; gap:14px; padding:10px 0; }
+.preparationCard { border-radius:14px; box-shadow:var(--op-shadow-sm); }
+.jdCard { padding:22px; }
+.jdCardTitle { font-size:18px !important; }
+.jdCardHeader { border:0; margin-bottom:8px; padding-bottom:0; }
+.schedulePreview { padding:24px; max-width:880px; margin:24px auto; border:1px solid var(--op-border); border-radius:15px; background:var(--op-surface); }
+.scheduleHero { display:flex; gap:18px; align-items:center; margin:20px 0; }
+.scheduleHero>:first-child { font-size:28px; color:var(--op-warning-strong); padding:18px; background:color-mix(in srgb,var(--op-warning-strong) 9%,var(--op-surface)); border-radius:14px; }
+.scheduleHero h3 { margin:4px 0 !important; }
+.scheduleFacts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin:20px 0; padding:20px 0; border-block:1px solid var(--op-border); }
+.scheduleFacts>div { display:grid; gap:8px; font-size:14px; overflow-wrap:anywhere; }
+.previewNotes { white-space:pre-wrap; font-size:15px; line-height:1.8; }
+@container application-detail (max-width:850px) { .overviewGrid { grid-template-columns:1fr; } }
+@media(max-width:700px) {
+ .header { margin-top:20px; }
+ .titleRow { flex-direction:column; align-items:stretch; gap:15px; }
+ .title { font-size:23px !important; }
+ .headerActions { width:100%; display:flex; }
+ .headerActions>:first-child { flex:1; }
+ .headerActions>:first-child :global(.ant-btn) { width:100%; }
+ .nextSchedule { padding:16px; flex-wrap:wrap; }
+ .nextSchedule>:last-child:global(.ant-btn) { margin-left:auto; height:28px; padding:0; }
+ .overviewGrid { grid-template-columns:minmax(0,1fr); gap:16px; }
+ .overviewBlock,.jdCard { padding:19px; }
+ .overviewHeading { align-items:center; gap:8px; }
+ .overviewHeading :global(.ant-space) { gap:2px !important; }
+ .metaList>div { grid-template-columns:90px minmax(0,1fr); }
+ .schedulePreview { padding:17px; }
+ .scheduleFacts { grid-template-columns:1fr; gap:16px; }
+}
+
+.progressGroup { max-width:960px; margin-top:22px; }
+.progressGroup>h5 { margin:0 0 12px; font-size:15px; color:var(--op-muted); }
