@@ -6,7 +6,7 @@ function normalized(value: string): string {
 }
 
 // Keep location recognition deliberately bounded. Unknown places stay unknown.
-const cities = [
+export const cities = [
   ['上海', 'shanghai'], ['杭州', 'hangzhou'], ['北京', 'beijing'], ['深圳', 'shenzhen'],
   ['广州', 'guangzhou'], ['成都', 'chengdu'], ['南京', 'nanjing'], ['苏州', 'suzhou'],
   ['武汉', 'wuhan'], ['西安', "xi'an", 'xian'], ['长沙', 'changsha'], ['重庆', 'chongqing'],

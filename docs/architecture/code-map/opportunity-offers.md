@@ -8,10 +8,21 @@
 
 | 用户说法 | 实际入口 | 边界 |
 |---|---|---|
+| 与你的匹配情况、岗位匹配图谱、帮我问 HR | [投递概览](../../../web/src/components/ApplicationDetail.tsx)或本次初筛、深入分析 → [PersonalFitEntry](../../../web/src/features/personalFit/PersonalFitEntry.tsx) → [FitDialog](../../../web/src/features/personalFit/FitDialog.tsx) | 用户打开后在本页对照当前 JD、选定简历、有效目标与偏好。图谱不提交分析或保存建议 |
 | 岗位初筛、值不值得继续、深入分析 | [OpportunityFitReviewDrawer](../../../web/src/components/OpportunityFitReviewDrawer.tsx)、[PilotOpportunityFitV2Card](../../../web/src/features/pilot/PilotOpportunityFitV2Card.tsx) → [opportunityFitReviews](../../../web/src/services/opportunityFitReviews.ts) | V2 review session + triage/deep_review stage；不要混用[简历匹配记录](materials.md) |
 | Offer 卡片、薪酬、接受/拒绝 | [OfferCenterView](../../../web/src/components/OfferCenterView.tsx)、[offers service](../../../web/src/services/offers.ts) → [OffersRepository](../../../src/offerpilot/repositories/offers.py) | Offer 状态与 Application 状态分开；工具受限入口核对投递范围 |
 | 比较多个 Offer、增加维度 | [OfferCompareDrawer](../../../web/src/components/OfferCompareDrawer.tsx)、[OfferComparisonDimensionPanel](../../../web/src/components/OfferComparisonDimensionPanel.tsx) → [OfferComparisonRepository](../../../src/offerpilot/repositories/offer_comparison.py) | 自定义维度和值；缺失信息显式列出，不猜测取值 |
 | 谈薪建议、保存沟通提纲、继续聊 | [OfferNegotiationDrawer](../../../web/src/components/OfferNegotiationDrawer.tsx) → offers service → [OfferNegotiationRepository](../../../src/offerpilot/repositories/offer_negotiation.py) | Proposal 与确认后的 Brief 分开；没有向招聘方发送或自动改价的副作用 |
+
+### 1.1 个性化岗位决策
+
+2026-12-12 核对，基线 `49a922a3` 加本次图谱改动。
+
+1. [FitDialog](../../../web/src/features/personalFit/FitDialog.tsx) 优先采用已关联简历。多份未关联时等待选择。当前评估入口只使用当次简历，历史、冲突和未完成的阶段不展示该入口。概览打开时单独读取最新阶段，不改变任务解析器的确认与恢复状态。
+2. [comparePriorities](../../../web/src/features/personalFit/priorities.ts) 只用当前有效的已确认目标和偏好。设置关闭、用户临时跳过或读取失败时只对照岗位与简历。无法确定的条件保留待核对。记忆不进入模型、投递材料或 HR 话术原文。
+3. [compareEvidence](../../../web/src/features/personalFit/evidence.ts) 用岗位原文与简历中的工作或项目片段核对技能。单独的技能列表只提示补充经历。V2 仅标注投递、JD 版本、简历均一致且当前原文可核对的 JD 引用，不把历史判断当成当前事实。
+4. [analyzeFit 与 prepare](../../../web/src/features/personalFit/analysis.ts) 生成建议、简历改写提示、练习计划和沟通草稿。复制由用户触发，任务跳转仍走已有任务入口。回归见[判断规则](../../../web/src/features/personalFit/analysis.test.ts)和[图谱交互](../../../web/src/features/personalFit/FitDialog.test.tsx)。
+5. [投递详情](../../../web/src/components/ApplicationDetail.tsx) 仅在恰有一场可准备的面试，且该场次没有草稿或待恢复请求时，按事件 ID 和选定简历打开面试准备。24 小时窗口只影响推荐排序。多场时可查看本地练习计划，需到面试页选择场次。见[跳转回归](../../../web/src/components/ApplicationDetail.opportunityFit.render.test.tsx)。
 
 ## 2. 岗位匹配 V2 执行与恢复
 

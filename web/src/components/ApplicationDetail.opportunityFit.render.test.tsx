@@ -81,6 +81,10 @@ vi.mock('./MaterialKitDrawer', () => ({
     );
   },
 }));
+vi.mock('@/features/personalFit/PersonalFitEntry', () => ({
+  default: ({ resumes, onInterview }: { resumes: Resume[]; onInterview?: (id: number) => void }) =>
+    onInterview ? <button data-testid="fit-interview" onClick={() => onInterview(resumes[0].id)}>面试准备</button> : null,
+}));
 vi.mock('./InterviewPreparationProposalDrawer', () => ({
   default: (props: { context: { applicationId: number; eventId: number; resumeId: number } }) => {
     state.preparationProps(props);
@@ -251,6 +255,37 @@ describe('ApplicationDetail opportunity fit handoff', () => {
     expect(reverse.preparation.map((choice) => choice.eventId)).toEqual([31, 32]);
     expect(forward.review.map((choice) => choice.eventId)).toEqual([36]);
     expect(forward.preparation.some((choice) => [33, 34, 35, 37].includes(choice.eventId))).toBe(false);
+  });
+
+  it('opens a single executable interview beyond 24h with the chosen resume and leaves existing attempts alone', () => {
+    state.jdCurrent = { current: { id: 41, application_id: 7, jd_text: '已确认岗位资料' } };
+    const event = { id: 31, application_id: 7, event_type: 'interview', subtype: 'technical',
+      scheduled_at: '2026-07-28T10:00:00Z', status: 'scheduled', duration_minutes: 45 };
+    const launch = vi.fn().mockReturnValue({ kind: 'launched', generation: 1 });
+    const show = (recovering = false) => {
+      act(() => root?.render(
+        <ApplicationDetail
+          application={{ ...application, status: 'interview' }}
+          resumes={[resume]}
+          taskNow={Date.parse('2026-07-24T09:00:00Z')}
+          onLaunchTask={launch}
+          interviewPreparationAttempts={recovering ? { '7:31': { key: 'retry', result_unknown: true } } : {}}
+          open onClose={vi.fn()}
+        />,
+      ));
+      return container?.querySelector<HTMLButtonElement>('[data-testid="fit-interview"]');
+    };
+    state.events = [event, { ...event, id: 32, scheduled_at: '2026-07-24T12:00:00Z' }];
+    expect(show()).toBeNull();
+    state.events = [event];
+    expect(show(true)).toBeNull();
+    const prepare = show();
+    expect(prepare).toBeTruthy();
+    act(() => prepare?.click());
+    expect(launch.mock.calls).toEqual([[{
+      ref: { taskId: 'application.interview_prepare', applicationId: 7, eventId: 31 },
+      source: 'application_task_card', focus: 'current', hints: { suggestedResumeId: 11 },
+    }]]);
   });
 
   it('accepts only the generation-fenced resume selected by the readiness owner', () => {

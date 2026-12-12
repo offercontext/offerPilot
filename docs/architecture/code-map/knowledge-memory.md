@@ -37,6 +37,8 @@
 | Memory 确认 / 撤回 / 删除 | `ConfirmedMemoryRepository.mutate`；mutation_id + expected_version | 撤回保留内容，删除清空全部版本正文；重放返回当前可见状态，不复活被删内容 |
 
 记忆画像的图谱/列表投影当前确认记录与显式分类；旧记录保持未分类，不根据关键词写入分类。
+
+投递页使用已确认目标和偏好的入口见[个性化岗位决策](opportunity-offers.md#11-个性化岗位决策)。[ProfileLens](../../../web/src/components/ProfileLens.tsx) 仅共享图谱中心的视觉实现。岗位图谱的本地对照不产生对话引用或使用记录。
 [版本元数据契约](../decisions/0019-version-memory-metadata.md)将个人确认与外部证据地位分开，
 有效期由用户指定，未指定不代表永久有效。到期仅在读取时派生，后续召回不使用，但记录/历史仍可查看。
 来源按版本读取已经绑定的消息。旧记录不推断原对话。写入继续使用原 mutation_id /

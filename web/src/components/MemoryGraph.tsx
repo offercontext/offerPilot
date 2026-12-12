@@ -1,4 +1,5 @@
-import { memo, useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
+import { ProfileLens } from './ProfileLens';
 import {
   AimOutlined, ArrowLeftOutlined, BookOutlined, CalendarOutlined,
   CodeOutlined, FolderOpenOutlined, HeartOutlined, PlusOutlined, RightOutlined,
@@ -22,38 +23,6 @@ type GraphProps = {
   renderItem: (item: ConfirmedMemory, compact?: boolean) => ReactNode;
 };
 
-// Each thread is a closed curve. Generate once, independent of personal data,
-// and animate the SVG as a single layer rather than redrawing on every frame.
-const threads = Array.from({ length: 34 }, (_, line) => {
-  const offset = line / 33;
-  const phase = offset * Math.PI * 2;
-  return Array.from({ length: 145 }, (_, step) => {
-    const angle = step * Math.PI / 72;
-    const wave = 9 * Math.sin(3 * angle + phase) + 5 * Math.sin(2 * angle - phase);
-    const r = 77 + offset * 12 + wave;
-    return (step ? 'L' : 'M') + (110 + r * Math.cos(angle)).toFixed(1) + ' ' + (110 + r * Math.sin(angle)).toFixed(1);
-  }).join('') + 'Z';
-});
-
-const Lens = memo(function Lens() {
-  const id = useId();
-  return <svg className={styles.lens} viewBox="0 0 220 220" aria-hidden="true">
-    <defs>
-      <linearGradient id={id} x1="0" y1="0" x2="1" y2=".7">
-        <stop stopColor="var(--wave-start)" />
-        <stop offset=".3" stopColor="var(--wave-cyan)" />
-        <stop offset=".58" stopColor="var(--wave-blue)" />
-        <stop offset=".84" stopColor="var(--wave-indigo)" />
-        <stop offset="1" stopColor="var(--wave-end)" />
-      </linearGradient>
-    </defs>
-    <g fill="none" stroke={`url(#${id})`}>
-      {threads.map((path, i) => <path key={i} d={path} strokeWidth=".8" opacity={.38 + .25 * Math.cos(i / 4)} />)}
-      <circle cx="110" cy="110" r="63" opacity=".45" strokeWidth=".7" />
-      <circle cx="110" cy="110" r="103" opacity=".6" strokeDasharray="1 5" />
-    </g>
-  </svg>;
-});
 
 // The connectors and their endpoints share the same coordinate system. When a
 // sixth (unclassified) branch is needed, use two banks of three instead.
@@ -111,7 +80,7 @@ export default function MemoryGraph({ groups, busy, filtered, focused, onFocusGr
       <Branches slots={slots} groups={groups} center={center} highlights={highlights} />
       <Hub className={styles.hub} type={onSummary ? 'button' : undefined} onClick={onSummary}
         role={onSummary ? undefined : 'img'} aria-label={countLabel} title={onSummary ? t('查看画像摘要') : undefined}>
-        <Lens />
+        <ProfileLens />
         <strong>{count}</strong>
         <span>{filtered ? t('匹配结果') : t('记忆总数')}</span>
         {onSummary && <small>{t('画像摘要')} <RightOutlined aria-hidden /></small>}
