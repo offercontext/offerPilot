@@ -315,7 +315,7 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
       open={open}
       onClose={() => { if (!writeInFlight) onClose(); }}
       width={980}
-      title={null}
+      title={t("投递事实与结果")}
       destroyOnClose
       closable={!writeInFlight}
       maskClosable={!writeInFlight}
@@ -323,7 +323,7 @@ const labels = Object.fromEntries([...STAGE_OPTIONS, ...RESULT_OPTIONS, ...TAG_O
     >
       <header className={styles.hero}>
         <p className={styles.eyebrow}>{application.position_name}</p>
-        <h2>{application.company_name}{t(" · 投递事实与结果")}</h2>
+        <h2>{application.company_name}</h2>
         <p>{t("冻结面试官实际看到的材料，原样记录外部反馈，让每次准备都有可追溯的事实依据。")}</p>
       </header>
       <nav className={styles.panelTabs} aria-label={t("投递档案任务")} role="tablist">{[['snapshot',t("保存档案")],['communication',t("沟通草稿")],['outcome',t("记录结果")],['history',t("历史记录")]].map(([id,label]) => <button key={id} type="button" role="tab" id={`application-archive-${id}-tab`} aria-selected={activePanel === id} aria-controls={`application-archive-${id}`} onClick={() => setActivePanel(id)}>{label}</button>)}</nav>

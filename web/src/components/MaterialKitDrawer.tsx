@@ -1693,7 +1693,7 @@ export default function MaterialKitDrawer({
         )}
       >
         <ConfirmationPanel
-          title={t("记录这次投递")}
+          title={t("核对实际使用的材料")}
           description={t("请核对当前展示的来源后再保存；保存不会替你执行平台操作。")}
           sources={confirmationPreview?.ready
             ? [{ state: 'pending', detail: t("待确认的本次投递记录预览") }]

@@ -1,4 +1,5 @@
 const messages: Record<string, string> = {
+  "核对实际使用的材料": "Review the materials you used",
   "结论依据": "Sources for the conclusion",
   "这项判断的依据": "Sources for this finding",
   "这项问题的依据": "Sources for this question",
