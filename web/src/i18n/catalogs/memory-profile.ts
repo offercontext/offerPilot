@@ -1,4 +1,11 @@
 export default {
+  '记忆总数': 'Memories',
+  '匹配结果': 'Matches',
+  '共 {count} 条匹配': '{count} matches',
+  '查看{group}分组的全部 {count} 条记忆': 'View all {count} memories in {group}',
+  '返回全部分组': 'Back to all groups',
+  '添加{group}记忆': 'Add a memory to {group}',
+  '查看记忆说明': 'About memories',
   '内容较长，可能超出单次回复的记忆预算。建议按主题拆成几条后保存。': 'This may exceed the memory budget for one reply. Try splitting it into separate topics.',
   '更正记忆': 'Correct memory',
   '原记忆已更新、撤回、删除或到期': 'This memory has been revised, withdrawn, deleted or expired.',

@@ -130,3 +130,32 @@ it('uses the user correction rather than competing keywords after save and refre
  expect(node.closest('section')?.querySelector('h2')?.textContent).toContain('经历');
  await click('编辑'); expect(document.querySelector<HTMLSelectElement>('#memory-category')!.value).toBe('experience');
 });
+
+it('lets the user reach every entry beyond a group preview and return without a write', async () => {
+ const records = ['第一条', '第二条', '第三条'].map((content, index) => ({
+   ...item, id: String(index + 1), content, metadata: { category: 'skill' },
+ }));
+ api.listConfirmedMemory.mockResolvedValue(records);
+ await click('刷新');
+ expect(host.querySelector('[aria-label="共 3 条记忆"]')).toBeTruthy();
+ const branch = host.querySelector<HTMLButtonElement>('[aria-label="查看技能分组的全部 3 条记忆"]')!;
+ expect(host.textContent).not.toContain('第三条');
+ act(() => branch.click());
+ expect(host.textContent).toContain('第三条');
+ const extra = [...host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find(el => el.textContent?.includes('第三条'))!;
+ act(() => extra.click()); await flush();
+ expect(host.querySelector('aside')?.textContent).toContain('第三条');
+ act(() => host.querySelector<HTMLButtonElement>('.ant-drawer-close')!.click());
+ await click('返回全部分组');
+ expect(host.querySelector('[aria-label="共 3 条记忆"]')).toBeTruthy();
+ expect(api.changeConfirmedMemory).not.toHaveBeenCalled();
+});
+
+it('prefills only the category chosen on an empty branch and still requires confirmation', async () => {
+ api.listConfirmedMemory.mockResolvedValue([]); await click('刷新');
+ await click('添加近期准备记忆');
+ expect(document.querySelector<HTMLSelectElement>('#memory-category')?.value).toBe('preparation');
+ expect(button('确认保存').disabled).toBe(true);
+ await click('取消');
+ expect(api.changeConfirmedMemory).not.toHaveBeenCalled();
+});
