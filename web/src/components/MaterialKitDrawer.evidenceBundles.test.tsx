@@ -673,7 +673,7 @@ describe('MaterialKitDrawer evidence confirmation', () => {
     await flush();
 
     setProposalAssertions(view, 'I own the migration.');
-    const summary = view.querySelector<HTMLTextAreaElement>('textarea[rows="3"]');
+    const summary = view.querySelector<HTMLTextAreaElement>('textarea[aria-label="整体摘要"]');
     expect(summary).toBeInstanceOf(HTMLTextAreaElement);
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;

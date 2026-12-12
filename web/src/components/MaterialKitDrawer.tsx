@@ -1540,6 +1540,7 @@ export default function MaterialKitDrawer({
                   <Form layout="vertical">
                     <Form.Item label={t("整体摘要")}>
                       <Input.TextArea
+                        aria-label={t("整体摘要")}
                         value={content.resume_advice.summary}
                         onChange={(event) => updateAdvice('summary', event.target.value)}
                         rows={3}
