@@ -547,7 +547,6 @@ function PracticeTab() {
   });
 
   const sessionTotal = doneToday + due.length;
-  const progress = sessionTotal > 0 ? Math.round((doneToday / sessionTotal) * 100) : 0;
   return (
     <>
       <div className={styles.reviewSummary}>
@@ -591,9 +590,6 @@ function PracticeTab() {
           )}
 
           <div className={styles.flashFooter}>
-            <div className={styles.progressBar} aria-hidden>
-              <div className={styles.progressFill} style={{ width: `${progress}%` }} />
-            </div>
             {revealed && (
               <div className={styles.rateRow}>
                 <button
