@@ -68,6 +68,7 @@ export interface ToolStep {
 export interface UITurn {
   persistedConversationId?: number;
   persistedMessageId?: number;
+  memorySourceToken?: string;
   memoryReceipt?: ChatMessage['memory_receipt'];
   image_attachments?: import('@/services/chatImages').ChatImageReference[];
   /** True only for an authored fallback, never a user-supplied task title. */
@@ -596,6 +597,7 @@ export function buildTurns(stored: ChatMessage[]): UITurn[] {
   for (const m of stored) {
     if (m.role === 'user') {
       turns.push({ id: `message:${m.id}`, persistedConversationId: m.conversation_id, persistedMessageId: m.id,
+        memorySourceToken: m.memory_source_token,
         role: 'user', content: m.content, image_attachments: m.image_attachments });
       latestUserContent = m.content;
       pending = [];
@@ -615,6 +617,7 @@ export function buildTurns(stored: ChatMessage[]): UITurn[] {
           id: `message:${m.id}`,
           persistedConversationId: m.conversation_id, persistedMessageId: m.id,
           memoryReceipt: m.memory_receipt,
+          memorySourceToken: m.memory_source_token,
           role: 'assistant',
           content: presentation?.detailMarkdown ?? m.content,
           steps: hasPendingToolResults ? pending : undefined,

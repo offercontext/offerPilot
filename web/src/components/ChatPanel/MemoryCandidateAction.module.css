@@ -12,6 +12,12 @@
 .source { margin:0; max-height:120px; overflow:auto; padding:10px 12px; border-left:2px solid var(--op-border); background:var(--surface-sunken,var(--op-surface)); border-radius:0 8px 8px 0; color:var(--op-text); font-size:13px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
 .help { margin:0; color:var(--op-muted); font-size:12px; line-height:1.7; }
 .metadata { display:grid; grid-template-columns:1fr 1.5fr; gap:12px; }
+.review { display:grid; gap:12px; padding:14px; border:1px solid color-mix(in srgb,var(--op-primary) 25%,var(--op-border)); border-radius:12px; background:var(--op-tint); }
+.review article { display:grid; gap:7px; min-width:0; }
+.review article > strong { color:var(--op-ink); font-size:13px; }
+.review article > span { color:var(--op-muted); font-size:12px; }
+.review article > button { justify-self:start; }
+.reviewActions { display:flex; flex-wrap:wrap; gap:8px; }
 .dialog :global(.ant-modal-body) { max-height:min(70vh,680px); overflow:auto; }
 .dialog :global(.ant-modal-footer) { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
 @media(max-width:600px) { .metadata { grid-template-columns:1fr; } .dialog :global(.ant-modal-body) { max-height:65vh; } }

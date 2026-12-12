@@ -163,3 +163,91 @@
 .memoryDialog :global(.ant-modal-body) { color:var(--op-text); line-height:1.8; }
 .metadataFields label { margin:0; }
 .memoryDialog select { min-height:40px; border-radius:8px; }
+
+.headerActions, .focusBar, .usage, .reviewButton, .openRow, .summary button:not(:global(.ant-btn)) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.headerActions { justify-content: flex-end; flex-wrap: wrap; }
+.reviewButton, .textLink, .later, .openRow, .summary button:not(:global(.ant-btn)) {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-align: start;
+  color: var(--op-text);
+}
+.reviewButton {
+  min-height: 38px;
+  padding: 0 13px;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, #f3a12b 42%, var(--op-border));
+  border-radius: 10px;
+  font-size: 14px;
+  background: #efa02e0e;
+}
+.reviewButton::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #eda134; }
+.reviewButton:hover { background: #efa02e24; }
+.textLink, .later {
+  color: var(--op-primary);
+  padding-block: 6px;
+  font-size: 13px;
+}
+.later { color: var(--op-muted); margin-top: 8px; }
+.textLink:hover, .later:hover { text-decoration: underline; }
+.textLink:disabled { opacity: .55; cursor: default; }
+.summary, .review { margin: 20px 0; }
+.summary h3, .review h3, .trace h3 { font-weight: 600; font-size: 15px; margin: 0 0 8px; color: var(--op-ink); }
+.summary h3 small { font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.review {
+  padding: 16px 18px 10px;
+  border: 1px solid var(--op-border);
+  border-radius: 14px;
+  background: linear-gradient(130deg, #efa02e0f, transparent 70%);
+}
+.review > div, .usage { border-bottom: 1px solid var(--op-border); padding: 9px 0; }
+.review .textLink + .textLink { margin-inline-start: 16px; color: var(--op-muted); }
+.review small, .summary small, .trace time, .usage, .version > span { font-size: 12px; color: var(--op-muted); }
+.summary button:not(:global(.ant-btn)), .openRow {
+  width: 100%; line-height: 1.65; padding-block: 8px; justify-content: space-between;
+}
+.summary button:not(:global(.ant-btn)) {
+  background: var(--surface-sunken); border-radius: 10px; padding-inline: 12px; margin-bottom: 6px;
+}
+.summary button:not(:global(.ant-btn)):hover, .openRow:hover { color: var(--op-primary); }
+.summary button > span:first-child, .openRow > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.summary button > span small { display: block; color: var(--op-primary); }
+.openRow :global(.anticon), .summary :global(.anticon) { font-size: 11px; color: var(--op-muted); }
+.focusBar, .usage { justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+.focusBar { padding: 7px 18px; color: var(--op-text); background: var(--surface-sunken); font-size: 13px; overflow-wrap: anywhere; }
+.leaf[data-review=true]::before { background: #f5aa3c; border: 0; opacity: 1; }
+.leaf[data-highlight=true], .node[data-highlight=true] {
+  color: var(--op-ink);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  border-color: color-mix(in srgb, var(--tone) 30%, transparent);
+}
+.replyGraph { container-type: inline-size; margin-top: 16px; overflow: hidden; border-radius: 14px; }
+.historyButton { margin-top: 10px; align-self: flex-start; }
+.quote {
+  flex-basis: 100%; margin: 6px 0; max-height: 260px; overflow: auto; overflow-wrap: anywhere;
+  background: var(--surface-sunken); white-space: pre-wrap; color: var(--op-text);
+  padding: 12px 14px; font-size: 14px; border-radius: 10px;
+}
+.trace h3 { margin-top: 18px; }
+.trace time { margin-inline-start: 12px; }
+.version { position: relative; margin-left: 5px; padding: 0 0 18px 18px; border-left: 1px solid var(--op-border); }
+.version::before {
+  content: ''; position: absolute; top: 8px; left: -4px; width: 7px; height: 7px;
+  background: var(--op-primary); border-radius: 50%;
+}
+.version p { margin: 4px 0; }
+.version p:not(.body) { font-size: 12px; color: var(--op-muted); }
+.version mark { background: color-mix(in srgb, var(--op-primary) 18%, transparent); color: var(--op-ink); }
+@container (max-width: 650px) {
+  .header:has(.reviewButton) { flex-wrap: wrap; }
+  .headerActions { gap: 8px; }
+  .headerActions:has(.reviewButton) { width: 100%; justify-content: space-between; }
+  .reviewButton { font-size: 13px; padding-inline: 9px; }
+}

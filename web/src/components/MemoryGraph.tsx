@@ -15,7 +15,10 @@ type GraphProps = {
   filtered: boolean;
   focused?: number;
   onFocusGroup: (index?: number) => void;
-  onAdd: (index: number) => void;
+  onAdd?: (index: number) => void;
+  onSummary?: () => void;
+  highlights?: Set<string>;
+  reviewIds?: Set<string>;
   renderItem: (item: ConfirmedMemory, compact?: boolean) => ReactNode;
 };
 
@@ -37,11 +40,11 @@ const Lens = memo(function Lens() {
   return <svg className={styles.lens} viewBox="0 0 220 220" aria-hidden="true">
     <defs>
       <linearGradient id={id} x1="0" y1="0" x2="1" y2=".7">
-        <stop stopColor="#b0fff5" />
-        <stop offset=".3" stopColor="#3de6eb" />
-        <stop offset=".58" stopColor="#548aff" />
-        <stop offset=".84" stopColor="#79bbff" />
-        <stop offset="1" stopColor="#f1ffff" />
+        <stop stopColor="var(--wave-start)" />
+        <stop offset=".3" stopColor="var(--wave-cyan)" />
+        <stop offset=".58" stopColor="var(--wave-blue)" />
+        <stop offset=".84" stopColor="var(--wave-indigo)" />
+        <stop offset="1" stopColor="var(--wave-end)" />
       </linearGradient>
     </defs>
     <g fill="none" stroke={`url(#${id})`}>
@@ -67,13 +70,13 @@ function layout(size: number): Slot[] {
   ];
 }
 
-function Branches({ slots, groups, center }: { slots: Slot[]; groups: Group[]; center: number }) {
+function Branches({ slots, groups, center, highlights }: { slots: Slot[]; groups: Group[]; center: number; highlights?: Set<string> }) {
   return <svg className={styles.branches} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     {slots.map(({ x, y }, i) => {
       const index = groups[i].index;
       const path = x === 50 ? `M50 ${center} V${y}`
         : `M50 ${center} C${(50 + x) / 2} ${center} ${(50 + x) / 2} ${y} ${x} ${y}`;
-      return <g key={index} data-group={index}>
+      return <g key={index} data-group={index} data-linked={highlights && groups[i].rows.some(row => highlights.has(row.id))}>
         <path d={path} vectorEffect="non-scaling-stroke" />
         <path d={path} className={styles.pulse} pathLength="100" />
       </g>;
@@ -81,12 +84,14 @@ function Branches({ slots, groups, center }: { slots: Slot[]; groups: Group[]; c
   </svg>;
 }
 
-export default function MemoryGraph({ groups, busy, filtered, focused, onFocusGroup, onAdd, renderItem }: GraphProps) {
+export default function MemoryGraph({ groups, busy, filtered, focused, onFocusGroup, onAdd, onSummary, highlights, reviewIds, renderItem }: GraphProps) {
   const graph = useRef<HTMLDivElement>(null);
   const count = groups.reduce((n, group) => n + group.rows.length, 0);
   const expanded = groups.length === 1;
   const slots = layout(groups.length);
   const center = groups.length % 2 ? 34 : 50;
+  const Hub = onSummary ? 'button' : 'div';
+  const countLabel = filtered ? t('共 {count} 条匹配', { count }) : t('共 {count} 条记忆', { count });
 
   function focusGroup(index?: number) {
     onFocusGroup(index);
@@ -103,18 +108,23 @@ export default function MemoryGraph({ groups, busy, filtered, focused, onFocusGr
       <ArrowLeftOutlined aria-hidden /> {t('返回全部分组')}
     </button>}
     {!expanded && <>
-      <Branches slots={slots} groups={groups} center={center} />
-      <div className={styles.hub} role="img" aria-label={filtered ? t('共 {count} 条匹配', { count }) : t('共 {count} 条记忆', { count })}>
+      <Branches slots={slots} groups={groups} center={center} highlights={highlights} />
+      <Hub className={styles.hub} type={onSummary ? 'button' : undefined} onClick={onSummary}
+        role={onSummary ? undefined : 'img'} aria-label={countLabel} title={onSummary ? t('查看画像摘要') : undefined}>
         <Lens />
         <strong>{count}</strong>
         <span>{filtered ? t('匹配结果') : t('记忆总数')}</span>
-      </div>
+        {onSummary && <small>{t('画像摘要')} <RightOutlined aria-hidden /></small>}
+      </Hub>
     </>}
     {groups.map(({ name, index, rows }, i) => {
       const Icon = icons[index];
       const slot = slots[i];
-      const label = <><span className={styles.symbol}><Icon aria-hidden /></span>{name}<small>{rows.length}</small></>;
+      const pending = rows.some(row => reviewIds?.has(row.id));
+      const label = <><span className={styles.symbol}><Icon aria-hidden /></span>{name}<small>{rows.length}</small>
+        {pending && <i className={styles.pending} role="img" aria-label={t('有待整理的记忆')} title={t('有待整理的记忆')} />}</>;
       return <section key={index} data-group={index} className={styles.cluster}
+        data-linked={highlights && rows.some(row => highlights.has(row.id))}
         data-side={slot.x === 50 ? 'middle' : slot.x === 30 ? 'left' : 'right'}
         style={{ '--anchor': slot.y + '%' } as CSSProperties}>
         <h2>{expanded || !rows.length ? label :
@@ -127,9 +137,9 @@ export default function MemoryGraph({ groups, busy, filtered, focused, onFocusGr
         {index === 5 && expanded && <p>{t('旧记录不会自动推断分类，可编辑后明确选择。')}</p>}
         {rows.length ? <div className={styles.rows}>
           {(expanded ? rows : rows.slice(0, 2)).map(item => renderItem(item, !expanded))}
-        </div> : <button type="button" disabled={busy} className={styles.add} onClick={() => onAdd(index)}>
+        </div> : onAdd ? <button type="button" disabled={busy} className={styles.add} onClick={() => onAdd(index)}>
           <PlusOutlined aria-hidden /> {t('添加{group}记忆', { group: name })}
-        </button>}
+        </button> : <p className={styles.absent}>{t('暂无可展示的引用')}</p>}
       </section>;
     })}
   </div>;

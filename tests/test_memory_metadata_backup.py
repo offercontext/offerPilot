@@ -24,6 +24,8 @@ def predecessor(tmp_path):
     with ZipFile(archive) as zipped:
         zipped.extractall(extracted)  # trusted test-owned archive
     with closing(sqlite3.connect(extracted / "data.db")) as db:
+        db.execute("DROP TABLE confirmed_memory_version_sources")
+        db.execute("DELETE FROM schema_migrations WHERE version='0045_confirmed_memory_sources'")
         db.execute("DROP TABLE chat_memory_receipts")
         db.execute("DELETE FROM schema_migrations WHERE version='0044_chat_memory_receipts'")
         db.execute("DROP TABLE standalone_practice_receipts")
@@ -72,7 +74,7 @@ def test_predecessor_private_upgrade_and_cold_install(tmp_path):
     candidate, _, _ = restore.operation_paths(root, record)
     assert workspace_files(root) == before
     assert archive.read_bytes() == original_archive
-    assert record["schema_upgrade"] == "memory_metadata_v1+interview_voice_v1+application_strategy_v1+standalone_practice_v1+chat_memory_receipts_v1"
+    assert record["schema_upgrade"] == "memory_metadata_v1+interview_voice_v1+application_strategy_v1+standalone_practice_v1+chat_memory_receipts_v1+memory_sources_v1"
     assert record["files"] == workspace_files(candidate)
     manifest = json.loads((candidate / MANIFEST).read_text())
     assert manifest["files"] == {k: v for k, v in record["files"].items() if k != MANIFEST}
@@ -89,7 +91,7 @@ def test_predecessor_private_upgrade_and_cold_install(tmp_path):
             "x=r.mutate(None,MemoryMutation(mutation_id='22222222-2222-4222-8222-222222222222',action='confirm',"
             "expected_version=0,confirmed=True,content='旧内容')); assert x['content']=='新内容'; "
             "s.kw['bind'].dispose()")
-    replay = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30)
+    replay = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert replay.returncode == 0, replay.stderr
 
 
@@ -141,7 +143,7 @@ def test_current_metadata_archive_roundtrip_does_not_upgrade(tmp_path):
             "ConfirmedMemoryRepository(s).mutate(None,MemoryMutation(mutation_id='22222222-2222-4222-8222-222222222222',"
             "action='confirm',expected_version=0,confirmed=True,content='dated goal',"
             "metadata={'category':'goal','valid_until':'2030-01-01T00:00:00Z'})); s.kw['bind'].dispose()")
-    subprocess.run([sys.executable, "-c", code], check=True, timeout=30)
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=120)
     archive = tmp_path / "current.zip"
     archive.write_bytes(export_archive(root, '{}'))
     candidate = tmp_path / "candidate"

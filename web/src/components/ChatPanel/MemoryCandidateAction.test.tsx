@@ -13,6 +13,7 @@ import MemoryCandidateAction, { MemoryCandidateEditor, type MemoryCandidateEdito
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const memory: ConfirmedMemory = { id: 'one', current_version: 4, content: '我优先考虑上海', state: 'active', confirmed_at: '2026-12-01T00:00:00Z', metadata: { category: 'preference', valid_until: '2027-01-02T12:34:56.123Z', evidence_status: 'user_confirmed' }, temporal_status: 'current' };
+const sourceToken = 'a'.repeat(64);
 let root: Root;
 let host: HTMLDivElement;
 const flush = async () => act(async () => { await new Promise(resolve => setTimeout(resolve, 60)); });
@@ -32,11 +33,11 @@ function field(label: string, value: string) {
   });
 }
 function mountAction(originalText = '我希望从事 Agent 开发') {
-  act(() => root.render(<MemoryCandidateAction sourceKey="42:7" originalText={originalText} />));
+  act(() => root.render(<MemoryCandidateAction sourceKey="42:7" sourceToken={sourceToken} originalText={originalText} />));
 }
 function mountEditor(extra: Partial<MemoryCandidateEditorProps> = {}, cache?: QueryClient) {
   const onClose = vi.fn(); const onSaved = vi.fn();
-  const element = <MemoryCandidateEditor open sourceKey="42:7" originalText="我希望从事 Agent 开发" onClose={onClose} onSaved={onSaved} {...extra} />;
+  const element = <MemoryCandidateEditor open sourceKey="42:7" sourceToken={sourceToken} originalText="我希望从事 Agent 开发" onClose={onClose} onSaved={onSaved} {...extra} />;
   act(() => root.render(cache ? <QueryClientProvider client={cache}>{element}</QueryClientProvider> : element));
   return { onClose, onSaved };
 }
@@ -101,6 +102,7 @@ it('requires confirmation and sends the edited text and explicit metadata withou
 
 it('requires selecting an existing duplicate and rechecks it without creating another copy', async () => {
   api.listConfirmedMemory.mockResolvedValue([memory]);
+  api.getConfirmedMemory.mockResolvedValueOnce({ ...memory, versions: [{ content: '历史内容' }], recent_usage: [{ message_id: 2 }] });
   const { onSaved } = mountEditor({ originalText: memory.content }); await flush();
   expect(button('确认保存').disabled).toBe(true);
   expect(document.body.textContent).toContain('已存在相同记忆');
@@ -229,4 +231,74 @@ it('derives receipt identity from the source, target version and the complete co
   expect(await candidateMutationId('42:7', 'one', body)).toBe(first);
   expect(await candidateMutationId('42:8', 'one', body)).not.toBe(first);
   expect(await candidateMutationId('42:7', 'one', { ...body, expected_version: 5 })).not.toBe(first);
+  expect(await candidateMutationId('42:7', 'one', { ...body, source: { conversation_id: 42, message_id: 7, token: sourceToken } })).toBe(first);
+  expect(await candidateMutationId('42:7', 'one', { ...body, source: { conversation_id: 42, message_id: 7, token: 'b'.repeat(64) } })).toBe(first);
+});
+
+it('reviews a changed city and only updates the chosen original after final confirmation', async () => {
+  api.listConfirmedMemory.mockResolvedValue([memory]);
+  mountAction('最近打算留在杭州');
+  expect(api.listConfirmedMemory).not.toHaveBeenCalled();
+  await click('记住这条');
+  expect(document.body.textContent).toContain('发现可能变化的记忆');
+  expect(document.body.textContent).toContain(memory.content);
+  expect(button('确认保存').disabled).toBe(true);
+  await click('更新原记忆');
+  expect(api.changeConfirmedMemory).not.toHaveBeenCalled();
+  expect(document.querySelector<HTMLSelectElement>('select[aria-label="保存方式"]')?.value).toBe(memory.id);
+  expect(document.querySelector<HTMLTextAreaElement>('textarea[id$="-content"]')?.value).toBe('最近打算留在杭州');
+  await click('确认保存');
+  expect(api.changeConfirmedMemory).toHaveBeenCalledTimes(1);
+  expect(api.changeConfirmedMemory.mock.calls[0]).toEqual([memory.id, expect.objectContaining({
+    expected_version: 4, content: '最近打算留在杭州', source: { conversation_id: 42, message_id: 7, token: sourceToken },
+    metadata: { category: 'preference', valid_until: memory.metadata!.valid_until },
+  })]);
+});
+
+it('requires choosing keep both before creating a possibly repeated memory', async () => {
+  api.listConfirmedMemory.mockResolvedValue([{ ...memory, content: '我想去上海工作' }]);
+  mountEditor({ originalText: '我希望在上海工作' }); await flush();
+  expect(document.body.textContent).toContain('发现可能重复的记忆');
+  expect(button('确认保存').disabled).toBe(true);
+  await click('两者都保留');
+  expect(api.changeConfirmedMemory).not.toHaveBeenCalled();
+  expect(button('确认保存').disabled).toBe(false);
+  await click('确认保存');
+  expect(api.changeConfirmedMemory.mock.calls[0][0]).toBeUndefined();
+  expect(api.changeConfirmedMemory.mock.calls[0][1]).toMatchObject({ expected_version: 0, content: '我希望在上海工作' });
+});
+
+it('invalidates keep-both consent when the proposed content changes', async () => {
+  api.listConfirmedMemory.mockResolvedValue([memory]);
+  mountEditor({ originalText: '最近打算留在杭州' }); await flush(); await click('两者都保留');
+  expect(button('确认保存').disabled).toBe(false);
+  field('你希望 Pilot 记住的内容', '我只考虑北京'); await flush();
+  expect(button('确认保存').disabled).toBe(true);
+  expect(api.changeConfirmedMemory).not.toHaveBeenCalled();
+});
+
+it('defers review and excludes withdrawn and expired memories without a write', async () => {
+  api.listConfirmedMemory.mockResolvedValue([memory]);
+  const { onClose } = mountEditor({ originalText: '最近打算留在杭州' }); await flush();
+  await click('暂不处理');
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(api.changeConfirmedMemory).not.toHaveBeenCalled();
+  await act(async () => root.unmount()); root = createRoot(host);
+  api.listConfirmedMemory.mockResolvedValue([{ ...memory, state: 'withdrawn' }, { ...memory, id: 'expired', temporal_status: 'expired' }]);
+  mountEditor({ originalText: '最近打算留在杭州' }); await flush();
+  expect(document.body.textContent).not.toContain('发现可能变化的记忆');
+  expect(button('确认保存').disabled).toBe(false);
+});
+
+it('locks an unavailable message source instead of silently saving without provenance', async () => {
+  api.changeConfirmedMemory.mockRejectedValue({ response: { data: { error_code: 'memory_source_unavailable' } } });
+  mountEditor(); await flush(); await click('确认保存');
+  expect(document.body.textContent).toContain('原对话消息已失效');
+  expect(button('确认保存').disabled).toBe(true);
+});
+
+it('keeps legacy messages confirmable without inventing an unbound source', async () => {
+  mountEditor({ sourceToken: undefined }); await flush(); await click('确认保存');
+  expect(api.changeConfirmedMemory).toHaveBeenCalledTimes(1);
+  expect(api.changeConfirmedMemory.mock.calls[0][1]).not.toHaveProperty('source');
 });

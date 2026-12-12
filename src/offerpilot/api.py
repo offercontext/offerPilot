@@ -5329,9 +5329,13 @@ def create_app(
         return None
 
     def _chat_history(conversation_id: int) -> list[dict[str, Any]]:
+        from offerpilot.confirmed_memory.source import message_source_token
+
         result: list[dict[str, Any]] = []
         for message, receipt in chat.list_messages_with_receipts(conversation_id):
             view = ChatMessageOut.model_validate(message)
+            if message.role in {"user", "assistant"}:
+                view.memory_source_token = message_source_token(message)
             if receipt is not None:
                 view.memory_receipt = receipt
             result.append(view.model_dump(mode="json", exclude_unset=True))

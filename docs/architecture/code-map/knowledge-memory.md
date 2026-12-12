@@ -39,9 +39,13 @@
 记忆画像的图谱/列表投影当前确认记录与显式分类；旧记录保持未分类，不根据关键词写入分类。
 [版本元数据契约](../decisions/0019-version-memory-metadata.md)将个人确认与外部证据地位分开，
 有效期由用户指定，未指定不代表永久有效。到期仅在读取时派生，后续召回不使用，但记录/历史仍可查看。
-来源仅显示已记录的用户确认与确认时间，不伪造对话链接或 AI 推断。写入继续使用原 mutation_id /
+来源按版本读取已经绑定的消息。旧记录不推断原对话。写入继续使用原 mutation_id /
 expected_version；省略元数据保留旧指纹并继承已有值，删除同时清理历史元数据和页面历史缓存。
 页面上下文 memory 按 workspace 处理。
+
+2026-12-12 基于 `4df2454b` 增加[整理与来源](../decisions/0022-memory-review-and-origins.md)。
+[MemoryProfile](../../../web/src/components/MemoryProfile.tsx) → [memoryOverview](../../../web/src/lib/memoryOverview.ts) / [memoryInsights](../../../web/src/lib/memoryInsights.ts) 计算待整理项、分组摘要和共同关键词。[MemoryReview](../../../web/src/components/MemoryReview.tsx) 复用已有编辑与撤回确认，跳过只在当前页面生效。
+[MemoryTrace](../../../web/src/components/MemoryTrace.tsx) 从详情读 `versions[].source` 和 `recent_usage`，展开原话时核对消息。来源失效检查 [source.py](../../../src/offerpilot/confirmed_memory/source.py)、[写入校验与回执查询](../../../src/offerpilot/confirmed_memory/repository.py) 及[来源测试](../../../tests/test_memory_sources.py)。[MemoryFeedback](../../../web/src/components/ChatPanel/MemoryFeedback.tsx) 复用 [MemoryGraph](../../../web/src/components/MemoryGraph.tsx) 展示回复带入的有效版本。相关回归见[画像交互](../../../web/src/components/MemoryProfile.test.tsx)与[回复反馈](../../../web/src/components/ChatPanel/MemoryFeedback.test.tsx)。
 
 ## 4. Pilot 消费链
 

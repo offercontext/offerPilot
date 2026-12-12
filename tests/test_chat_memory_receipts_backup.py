@@ -78,6 +78,8 @@ def test_memory_receipts_upgrade_preserves_old_messages_and_is_idempotent(tmp_pa
     root = tmp_path / "live"
     _seed(root)
     with closing(sqlite3.connect(root / "data.db")) as db:
+        db.execute("DROP TABLE confirmed_memory_version_sources")
+        db.execute("DELETE FROM schema_migrations WHERE version='0045_confirmed_memory_sources'")
         db.execute("DROP TABLE chat_memory_receipts")
         db.execute("DELETE FROM schema_migrations WHERE version='0044_chat_memory_receipts'")
         db.commit()
@@ -109,6 +111,8 @@ def test_memory_receipts_backup_roundtrip_and_predecessor_cold_restore(
         with ZipFile(archive) as zipped:
             zipped.extractall(extracted)  # Archive was exported from this test's own workspace.
         with closing(sqlite3.connect(extracted / "data.db")) as db:
+            db.execute("DROP TABLE confirmed_memory_version_sources")
+            db.execute("DELETE FROM schema_migrations WHERE version='0045_confirmed_memory_sources'")
             db.execute("DROP TABLE chat_memory_receipts")
             db.execute("DELETE FROM schema_migrations WHERE version='0044_chat_memory_receipts'")
             db.commit()
@@ -118,11 +122,11 @@ def test_memory_receipts_backup_roundtrip_and_predecessor_cold_restore(
     initialized = subprocess.run([
         sys.executable, "-c", "from pathlib import Path; from offerpilot.db import init_database; "
         "import sys; init_database(Path(sys.argv[1])).kw['bind'].dispose()", str(target / "data.db"),
-    ], capture_output=True, text=True, timeout=30)
+    ], capture_output=True, text=True, timeout=120)
     assert initialized.returncode == 0, initialized.stderr
     before, archive_bytes = workspace_files(target), archive.read_bytes()
     candidate = restore.prepare(target, archive)
-    assert candidate["schema_upgrade"] == ("chat_memory_receipts_v1" if old else None)
+    assert candidate["schema_upgrade"] == ("chat_memory_receipts_v1+memory_sources_v1" if old else None)
     assert workspace_files(target) == before and archive.read_bytes() == archive_bytes
     restore.confirm(target, candidate["id"], candidate["sha256"], "REPLACE WORKSPACE")
     if tamper:

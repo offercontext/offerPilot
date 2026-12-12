@@ -105,6 +105,7 @@ class ChatMessageOut(BaseModel):
     operation_id: str | None = None
     created_at: datetime
     memory_receipt: MemoryReceipt | None = None
+    memory_source_token: str | None = None
 
 
 class ApplicationEventOut(BaseModel):

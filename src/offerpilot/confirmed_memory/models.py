@@ -47,3 +47,16 @@ class ChatMemoryReceipt(Base):
         ForeignKey("chat_messages.id", ondelete="CASCADE"), primary_key=True,
     )
     receipt_json: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class ConfirmedMemoryVersionSource(Base):
+    """A confirmed version's message pointer, without a second copy of chat text."""
+
+    __tablename__ = "confirmed_memory_version_sources"
+    version_id: Mapped[str] = mapped_column(
+        ForeignKey("confirmed_memory_versions.id", ondelete="CASCADE"), primary_key=True,
+    )
+    message_id: Mapped[int] = mapped_column(
+        ForeignKey("chat_messages.id", ondelete="CASCADE"), nullable=False,
+    )
+    token: Mapped[str] = mapped_column(String(64), nullable=False)
