@@ -9282,6 +9282,7 @@ class PilotRuntime:
                 surface_page_kind=message.surface_page_kind,
                 surface_attachment_kinds=message.surface_attachment_kinds,
                 images=message.images,
+                memory_receipt=message.memory_receipt,
             )
             for message in effective_messages
         ]

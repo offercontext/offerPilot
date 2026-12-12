@@ -50,6 +50,8 @@ def test_standalone_practice_backup_and_replay_after_cold_restore(tmp_path: Path
         with ZipFile(archive) as zipped:
             zipped.extractall(extracted)  # This fixture was exported just above.
         with closing(sqlite3.connect(extracted / "data.db")) as db:
+            db.execute("DROP TABLE chat_memory_receipts")
+            db.execute("DELETE FROM schema_migrations WHERE version='0044_chat_memory_receipts'")
             db.execute("DROP TABLE standalone_practice_receipts")
             db.execute("DROP TABLE standalone_practice_attempts")
             db.execute("DELETE FROM schema_migrations WHERE version='0043_standalone_practice'")
@@ -67,7 +69,9 @@ def test_standalone_practice_backup_and_replay_after_cold_restore(tmp_path: Path
     before = workspace_files(target)
     archive_bytes = archive.read_bytes()
     candidate = restore.prepare(target, archive)
-    assert candidate["schema_upgrade"] == ("standalone_practice_v1" if old else None)
+    assert candidate["schema_upgrade"] == (
+        "standalone_practice_v1+chat_memory_receipts_v1" if old else None
+    )
     assert workspace_files(target) == before
     restore.confirm(target, candidate["id"], candidate["sha256"], "REPLACE WORKSPACE")
     installed = cold(target)

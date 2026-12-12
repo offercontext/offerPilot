@@ -37,6 +37,7 @@ from offerpilot.context_projector.history import (
     validate_message_integrity,
 )
 from offerpilot.context_projector.selector import ToolSelectionResult, ToolSelectionSignals
+from offerpilot.confirmed_memory.receipt import MemoryReceipt, MemoryRef
 from offerpilot.context_sources.loader import OptionalSources
 from offerpilot.image_contracts import MAX_CALL_IMAGES, MAX_MESSAGE_IMAGE_BYTES, ImageInputError, require_image_call_limits
 
@@ -52,6 +53,33 @@ class ProjectionRequest:
     sources: tuple[FrozenSource, ...] = ()
     provider_surface_build_identity: object | None = None
     optional_sources: OptionalSources | None = None
+
+
+def _memory_receipt(
+    optional: OptionalSources | None,
+    memory: ContributorResult,
+    selected: tuple[FrozenMessage, ...],
+) -> MemoryReceipt | None:
+    # The per-source envelope can still be dropped by the shared provider budget.
+    # Never recover references from prompt text or from the pre-trimming audit.
+    if optional is None or memory.status == "disabled":
+        return None
+    if memory.status == "unavailable":
+        return MemoryReceipt(unavailable=True)
+    if optional.memory_opted_out:
+        return MemoryReceipt(opted_out=True)
+    omitted = int(memory.diagnostics.get("omitted_count", 0))
+    refs = optional.memory_refs
+    if not memory.messages or not all(any(item is msg for item in selected) for msg in memory.messages):
+        omitted += len(refs)
+        refs = ()
+    if not (refs or omitted or optional.memory_irrelevant_count):
+        return None
+    return MemoryReceipt(
+        refs=tuple(MemoryRef(id=key, version=version) for key, version in refs),
+        budget_omitted=omitted,
+        irrelevant=optional.memory_irrelevant_count,
+    )
 
 
 class ModelSurfaceProjector:
@@ -268,6 +296,9 @@ class ModelSurfaceProjector:
             provider_candidate_count=len(request.provider_budgets),
             audit=audit,
             provider_surface_build_identity=request.provider_surface_build_identity,
+            memory_receipt=_memory_receipt(
+                request.optional_sources, contributors["confirmed_memory"], selected_optional
+            ),
         )
 
     @staticmethod

@@ -37,3 +37,13 @@ class ConfirmedMemoryVersionMetadata(Base):
     version_id: Mapped[str] = mapped_column(ForeignKey("confirmed_memory_versions.id"), primary_key=True)
     category: Mapped[str] = mapped_column(String(24), nullable=False)
     valid_until: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
+class ChatMemoryReceipt(Base):
+    """Message-owned recall metadata containing refs and counts without memory text."""
+
+    __tablename__ = "chat_memory_receipts"
+    message_id: Mapped[int] = mapped_column(
+        ForeignKey("chat_messages.id", ondelete="CASCADE"), primary_key=True,
+    )
+    receipt_json: Mapped[str] = mapped_column(Text, nullable=False)

@@ -40,6 +40,8 @@ from offerpilot.ai.write_operations import (
     require_pending_persistence_route,
 )
 from offerpilot.ai.types import Message
+from offerpilot.confirmed_memory.models import ChatMemoryReceipt
+from offerpilot.confirmed_memory.receipt import MemoryReceipt, read_receipt
 from offerpilot.models import (
     ChatMessage, Conversation, WriteOperation, PilotTurnRecord, PilotTurnMessage, PilotTurnOperation,
 )
@@ -208,12 +210,19 @@ class ChatRepository:
                 raise ValueError("Pilot turn is unavailable for this conversation")
         return turn_id
 
-    def _add_message(self, session: Session, message: ChatMessage) -> None:
+    def _add_message(
+        self, session: Session, message: ChatMessage, *, memory_receipt: str | None = None,
+    ) -> None:
         turn_id = self._message_turn_id(session, message.conversation_id, message.operation_id)
         session.add(message)
-        if turn_id is not None:
+        receipt = read_receipt(memory_receipt) if message.role == "assistant" else None
+        if turn_id is not None or receipt is not None:
             session.flush()
+        if turn_id is not None:
             session.add(PilotTurnMessage(message_id=message.id, turn_id=turn_id))
+        if receipt is not None:
+            # Commit the reference-only receipt under the same turn/delivery fence.
+            session.add(ChatMemoryReceipt(message_id=message.id, receipt_json=receipt.model_dump_json()))
 
     @contextmanager
     def _operation_session(self) -> Any:
@@ -512,6 +521,8 @@ class ChatRepository:
         tool_calls: str = "",
         tool_call_id: str = "",
         provider_blocks: str = "",
+        *,
+        memory_receipt: str | None = None,
     ) -> ChatMessage:
         message = ChatMessage(
             conversation_id=conversation_id,
@@ -523,7 +534,7 @@ class ChatRepository:
         )
         with self._session_factory() as session:
             now = _next_conversation_timestamp(session, conversation_id)
-            self._add_message(session, message)
+            self._add_message(session, message, memory_receipt=memory_receipt)
             session.execute(
                 update(Conversation)
                 .where(Conversation.id == conversation_id)
@@ -541,6 +552,21 @@ class ChatRepository:
         )
         with self._session_factory() as session:
             return list(session.scalars(statement))
+
+    def list_messages_with_receipts(
+        self, conversation_id: int,
+    ) -> list[tuple[ChatMessage, MemoryReceipt | None]]:
+        # UI projection only. The normal list_messages path used for model history
+        # must never add historical receipt data to future calls.
+        statement = (
+            select(ChatMessage, ChatMemoryReceipt.receipt_json)
+            .outerjoin(ChatMemoryReceipt, ChatMemoryReceipt.message_id == ChatMessage.id)
+            .where(ChatMessage.conversation_id == conversation_id)
+            .order_by(ChatMessage.id.asc())
+        )
+        with self._session_factory() as session:
+            return [(message, read_receipt(raw) if message.role == "assistant" else None)
+                    for message, raw in session.execute(statement)]
 
     def has_user_message(self) -> bool:
         statement = select(ChatMessage.id).where(ChatMessage.role == "user").limit(1)
@@ -729,6 +755,7 @@ class ChatRepository:
         *,
         claim_id: str | None = None,
         terminal_assistant_content: str = "",
+        terminal_memory_receipt: str | None = None,
         delivery_ownership: DeliveryOwnership | None = None,
     ) -> datetime | None:
         """Persist a result with tri-state undo: None preserves, empty clears, non-empty replaces."""
@@ -800,7 +827,8 @@ class ChatRepository:
                             "continuation_message" if delivery_ownership is not None else None
                         ),
                         delivery_ordinal=(1 if delivery_ownership is not None else None),
-                    )
+                    ),
+                    memory_receipt=terminal_memory_receipt,
                 )
             if delivery_ownership is not None:
                 if self._write_operations is None:
@@ -1116,7 +1144,8 @@ class ChatRepository:
                             "continuation_message" if delivery_ownership is not None else None
                         ),
                         delivery_ordinal=(index if delivery_ownership is not None else None),
-                    )
+                    ),
+                    memory_receipt=message.get("memory_receipt"),
                 )
             if delivery_ownership is not None:
                 if self._write_operations is None:
@@ -1332,7 +1361,8 @@ class ChatRepository:
                     tool_calls=message.get("tool_calls", ""),
                     tool_call_id=message.get("tool_call_id", ""),
                     provider_blocks=message.get("provider_blocks", ""),
-                )
+                ),
+                memory_receipt=message.get("memory_receipt"),
             )
 
     def _persist_routed_pending(

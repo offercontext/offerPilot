@@ -284,6 +284,8 @@ def _persistable_ai_messages(messages: list[Message]) -> list[dict[str, str]]:
                 "tool_calls": _dump_tool_calls(message.tool_calls),
                 "tool_call_id": message.tool_call_id,
                 "provider_blocks": _dump_provider_blocks(message.provider_blocks),
+                **({"memory_receipt": message.memory_receipt.model_dump_json()}
+                   if message.role == "assistant" and message.memory_receipt is not None else {}),
             }
         )
     return persisted
@@ -687,6 +689,7 @@ class ChatPersistenceCoordinator:
                 tool_calls=value["tool_calls"],
                 tool_call_id=value["tool_call_id"],
                 provider_blocks=value["provider_blocks"],
+                memory_receipt=value.get("memory_receipt"),
             )
             created_id = _message_id(created)
             if created_id is not None:
@@ -1025,6 +1028,7 @@ class ChatPersistenceCoordinator:
                 undo,
                 claim_id=claim_id,
                 terminal_assistant_content=terminal,
+                terminal_memory_receipt=values[0].get("memory_receipt") if values else None,
             )
         else:
             # This is the post-resolve continuation path: the origin result is

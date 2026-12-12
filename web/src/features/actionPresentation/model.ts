@@ -17,6 +17,9 @@ export function mergePresentationTurns(turns: UITurn[], snapshot: PilotPresentat
   if (!snapshot || snapshot.schema_version !== 1) return turns;
   // Rebuild from the authorized message projection. Old in-memory tool results
   // and evidence are not authority to reveal a source the server has hidden.
+  // Only bind receipt references to an authorized, persisted message in this conversation.
+  const persisted = new Map(turns.filter(turn => turn.persistedConversationId === snapshot.conversation_id)
+    .map(turn => [turn.id, turn]));
   const seen = new Set<string>();
   const seenOperations = new Set<string>();
   const result: UITurn[] = [];
@@ -33,7 +36,13 @@ export function mergePresentationTurns(turns: UITurn[], snapshot: PilotPresentat
       if (!Number.isSafeInteger(item.message_id) || item.message_id === null || item.message_id <= 0
         || item.item_id !== `message:${item.message_id}`) continue;
       const presentation = item.kind === 'assistant_message' ? parseTurnPresentation(item.content) : undefined;
-      result.push({ id: displayId, role: item.kind === 'user_message' ? 'user' : 'assistant',
+      const saved = persisted.get(item.item_id);
+      const role = item.kind === 'user_message' ? 'user' : 'assistant';
+      result.push({ id: displayId, role,
+        ...(saved?.role === role && {
+          persistedConversationId: saved.persistedConversationId, persistedMessageId: saved.persistedMessageId,
+          memoryReceipt: role === 'assistant' ? saved.memoryReceipt : undefined,
+        }),
         content: presentation?.detailMarkdown ?? item.content, presentation,
         image_attachments: item.kind === 'user_message' ? item.image_attachments : undefined });
     } else if (item.kind === 'error_info' || item.kind === 'run_boundary') {

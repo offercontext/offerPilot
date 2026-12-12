@@ -1,7 +1,8 @@
 import { t, useLocale } from '@/i18n';
+import { skipMemoryPrefix as skipPrefix } from '@/lib/memoryCandidate';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Input, Button } from 'antd';
-import { SendOutlined, PictureOutlined } from '@ant-design/icons';
+import { SendOutlined, PictureOutlined, DisconnectOutlined } from '@ant-design/icons';
 import type { Capability } from './capabilities';
 import SlashMenu from './SlashMenu';
 import styles from './ChatPanel.module.css';
@@ -89,6 +90,9 @@ export default function Composer({
     };
   }, [onboardingFocusToken]);
 
+  // The opt-out travels in the visible request, keeping retries and resume identical.
+  const skippingMemory = skipPrefix.test(value);
+  const hasQuestion = Boolean(value.replace(skipPrefix, '').trim() || imageDrafts.length);
   const slashQuery = value.startsWith('/') ? value.slice(1).trim().toLowerCase() : null;
   const menuOpen = slashQuery !== null && !disabled;
   const quickQuestions = !disabled && !value ? (suggestions ?? []).slice(0, 3) : [];
@@ -118,7 +122,7 @@ export default function Composer({
 
   async function submit() {
     const text = value.trim();
-    if ((!text && !imageDrafts.length) || disabled || imageBlocked) return;
+    if (!hasQuestion || disabled || imageBlocked) return;
     const sent = await onSend(text);
     if (shouldClearAfterSend(sent)) {
       setValue('');
@@ -182,6 +186,14 @@ export default function Composer({
             title={imageDisabledReason || t("选择、粘贴或拖入图片（最多 4 张）")}
             disabled={disabled || Boolean(imageDisabledReason)} onClick={() => fileInputRef.current?.click()} />
         </> : null}
+        <Button type="text" icon={<DisconnectOutlined />} disabled={disabled}
+          aria-pressed={skippingMemory}
+          aria-label={t(skippingMemory ? '取消跳过记忆' : '本轮跳过已保存的记忆')}
+          title={t(skippingMemory ? '取消跳过记忆' : '本轮跳过已保存的记忆')}
+          onClick={() => {
+            setValue(skippingMemory ? value.replace(skipPrefix, '') : t('本轮不使用记忆。') + ' ' + value);
+            composerRef.current?.querySelector('textarea')?.focus();
+          }} />
         <Input.TextArea
           value={value}
           onChange={(e) => {
@@ -232,7 +244,7 @@ export default function Composer({
           type="primary"
           className="op-ai-btn"
           icon={<SendOutlined />}
-          disabled={disabled || imageBlocked || (!value.trim() && !imageDrafts.length)}
+          disabled={disabled || imageBlocked || !hasQuestion}
           onClick={() => void submit()}
           aria-label={t("发送")}
         />

@@ -82,6 +82,8 @@ def _predecessor(archive: Path, tmp_path: Path, *, before_voice: bool = False) -
     with ZipFile(archive) as zip_file:
         zip_file.extractall(extracted)  # fixture exported by this test
     with closing(sqlite3.connect(extracted / "data.db")) as db:
+        db.execute("DROP TABLE chat_memory_receipts")
+        db.execute("DELETE FROM schema_migrations WHERE version='0044_chat_memory_receipts'")
         db.execute("DROP TABLE standalone_practice_receipts")
         db.execute("DROP TABLE standalone_practice_attempts")
         db.execute("DELETE FROM schema_migrations WHERE version='0043_standalone_practice'")
@@ -124,8 +126,8 @@ def test_strategy_backup_preserves_archives_attachments_and_available_decisions(
     prepared = restore.prepare(target, archive)
     assert prepared["schema_upgrade"] == {
         "current": None,
-        "pre_strategy": "application_strategy_v1+standalone_practice_v1",
-        "pre_voice": "interview_voice_v1+application_strategy_v1+standalone_practice_v1",
+        "pre_strategy": "application_strategy_v1+standalone_practice_v1+chat_memory_receipts_v1",
+        "pre_voice": "interview_voice_v1+application_strategy_v1+standalone_practice_v1+chat_memory_receipts_v1",
     }[era]
     assert workspace_files(target) == live_before
     restore.confirm(target, prepared["id"], prepared["sha256"], "REPLACE WORKSPACE")

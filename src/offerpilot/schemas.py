@@ -6,6 +6,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from offerpilot.confirmed_memory.receipt import MemoryReceipt
+
 
 class ApplicationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -102,6 +104,7 @@ class ChatMessageOut(BaseModel):
     tool_call_id: str = ""
     operation_id: str | None = None
     created_at: datetime
+    memory_receipt: MemoryReceipt | None = None
 
 
 class ApplicationEventOut(BaseModel):

@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import json
 import sqlite3
 from typing import Any, cast
 
@@ -14,6 +15,7 @@ from offerpilot.context_projector.loader import ContextSourceLoader, SourceTempo
 from offerpilot.confirmed_memory.metadata import MemoryMetadata, temporal_status
 from .contracts import ContextPolicies, ContributorPolicy
 from .knowledge import recall_knowledge
+from .memory_recall import MemoryCandidate, memory_opt_out, rank_memories
 from .readiness import ReadinessContextBinding, load_readiness_source
 from .summary import load_summary
 
@@ -25,6 +27,9 @@ class OptionalSources:
     contributors: tuple[ContributorResult, ...]
     sources: tuple[FrozenSource, ...] = ()
     covered_history: tuple[tuple[str, str], ...] = ()
+    memory_irrelevant_count: int = 0
+    memory_refs: tuple[tuple[str, int], ...] = ()
+    memory_opted_out: bool = False
 
 
 def unavailable_optional_sources() -> OptionalSources:
@@ -131,21 +136,29 @@ def load_optional_sources(
         contributors: list[ContributorResult] = []
         sources: list[FrozenSource] = []
         covered_history: tuple[tuple[str, str], ...] = ()
+        memory_irrelevant_count = 0
+        memory_refs: tuple[tuple[str, int], ...] = ()
+        memory_opted_out = policies.confirmed_memory.enabled and memory_opt_out(query)
         for name in OPTIONAL_NAMES:
             policy = getattr(policies, name)
             items: list[dict[str, object]] = []
-            if policy.enabled and name == "confirmed_memory":
-                rows = fetch_rows(connection.execute("""SELECT m.id, m.current_version, v.content, md.category, md.valid_until, md.version_id
+            if policy.enabled and name == "confirmed_memory" and not memory_opted_out:
+                rows = fetch_rows(connection.execute("""SELECT m.id, m.current_version, v.content, md.category, md.valid_until, md.version_id, v.confirmed_at
                     FROM confirmed_memories m JOIN confirmed_memory_versions v
                     ON v.memory_id=m.id AND v.version=m.current_version
                     LEFT JOIN confirmed_memory_version_metadata md ON md.version_id=v.id
                     WHERE m.state='active' ORDER BY m.id LIMIT 101"""), max_rows=100)
                 now = datetime.now(timezone.utc)
+                candidates: list[MemoryCandidate] = []
                 for item in rows:
                     metadata = MemoryMetadata.model_validate({"category": item[3] if item[5] is not None else "unclassified", "valid_until": item[4]})
                     if temporal_status(metadata.valid_until, now) != "expired":
-                        items.append({"id": str(item[0]), "version": int(str(item[1])), "content": str(item[2]),
-                                      **metadata.model_dump(), "evidence_status": "user_confirmed"})
+                        candidates.append(MemoryCandidate(
+                            {"id": str(item[0]), "version": int(str(item[1])), "content": str(item[2]),
+                             **metadata.model_dump(), "evidence_status": "user_confirmed"},
+                            confirmed_at=str(item[6]),
+                        ))
+                items, memory_irrelevant_count = rank_memories(candidates, query)
             elif policy.enabled and name == "knowledge_context":
                 items = recall_knowledge(connection, query)
             elif policy.enabled and name == "confirmed_readiness" and readiness_binding is not None:
@@ -166,7 +179,14 @@ def load_optional_sources(
             contributors.append(contributor)
             if source is not None:
                 sources.append(source)
-        return OptionalSources(tuple(contributors), tuple(sources), covered_history)
+                if name == "confirmed_memory":
+                    # The frozen source contains the intact budget-selected DTOs,
+                    # independent of presentation text or provider formatting.
+                    memory_refs = tuple((str(item["id"]), int(str(item["version"])))
+                                        for item in cast(list[dict[str, object]], json.loads(source.canonical_content)))
+        return OptionalSources(tuple(contributors), tuple(sources), covered_history,
+                               memory_irrelevant_count=memory_irrelevant_count,
+                               memory_refs=memory_refs, memory_opted_out=memory_opted_out)
     try:
         return cast(OptionalSources, loader.load(read, lambda value: value))
     except SourceTemporarilyUnavailable:

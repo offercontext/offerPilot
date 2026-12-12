@@ -5328,6 +5328,15 @@ def create_app(
             return payload
         return None
 
+    def _chat_history(conversation_id: int) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = []
+        for message, receipt in chat.list_messages_with_receipts(conversation_id):
+            view = ChatMessageOut.model_validate(message)
+            if receipt is not None:
+                view.memory_receipt = receipt
+            result.append(view.model_dump(mode="json", exclude_unset=True))
+        return result
+
     def _runtime_durable_snapshot(
         conversation_id: int,
         turn_id: str,
@@ -5347,10 +5356,7 @@ def create_app(
         durable = dict(page)
         durable["turn_id"] = turn_id
         durable["execution_generation"] = generation
-        durable["messages"] = [
-            ChatMessageOut.model_validate(item).model_dump(mode="json")
-            for item in chat.list_messages(conversation_id)
-        ]
+        durable["messages"] = _chat_history(conversation_id)
         pending = chat.get_pending_action(conversation_id)
         if pending is not None:
             pending_response = _runtime_durable_terminal_response(
@@ -6687,10 +6693,7 @@ def create_app(
 
     @app.get("/api/chat/conversations/{conversation_id}")
     def get_conversation(conversation_id: int) -> list[dict[str, Any]]:
-        return [
-            ChatMessageOut.model_validate(item).model_dump(mode="json")
-            for item in chat.list_messages(conversation_id)
-        ]
+        return _chat_history(conversation_id)
 
     def _agent_presentation_builder() -> AgentActionPresentationBuilder:
         from offerpilot.presentation_sources import agent_undo_state, pending_agent_source_is_current

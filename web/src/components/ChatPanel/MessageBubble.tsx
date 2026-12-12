@@ -7,6 +7,8 @@ import ProcessTimeline from './ProcessTimeline';
 import PilotTaskCard from './PilotTaskCard';
 import styles from './ChatPanel.module.css';
 import ChatImagePreview from './ChatImagePreview';
+import MemoryCandidateAction from './MemoryCandidateAction';
+import MemoryFeedback from './MemoryFeedback';
 import type { ChatImageReference } from '@/services/chatImages';
 
 /** Code block with a hover copy button. */
@@ -64,6 +66,8 @@ export default function MessageBubble({
 }: Props) {
   useLocale();
   const isUser = turn.role === 'user';
+  const messageKey = turn.persistedConversationId && turn.persistedMessageId
+    ? `${turn.persistedConversationId}:${turn.persistedMessageId}` : undefined;
   const hasTaskCard = taskCardsEnabled && !isUser && Boolean(turn.steps?.length || turn.presentation);
   return (
     <div
@@ -106,6 +110,10 @@ export default function MessageBubble({
             )}
           </div>
         ) : null}
+        {messageKey && isUser && turn.content.trim() && !turn.image_attachments?.length ?
+          <MemoryCandidateAction sourceKey={messageKey} originalText={turn.content} disabled={actionsDisabled} /> : null}
+        {messageKey && !isUser && turn.memoryReceipt ?
+          <MemoryFeedback sourceKey={messageKey} receipt={turn.memoryReceipt} disabled={actionsDisabled} /> : null}
         {!isUser && turn.steps?.length && !hasTaskCard ? (
           <ProcessTimeline steps={turn.steps} onOpenEvidence={onOpenEvidence} />
         ) : null}

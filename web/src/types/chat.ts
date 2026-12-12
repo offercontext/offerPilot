@@ -78,7 +78,16 @@ export interface ChatStartRequest {
 
 export type WriteStatus = 'success' | 'failed' | 'cancelled' | 'none';
 
+export interface MemoryReceipt {
+  refs: Array<{ id: string; version: number }>;
+  irrelevant: number;
+  budget_omitted: number;
+  opted_out: boolean;
+  unavailable: boolean;
+}
+
 export interface ChatMessage {
+  memory_receipt?: MemoryReceipt;
   image_attachments?: import('@/services/chatImages').ChatImageReference[];
   id: number;
   operation_id?: string | null;

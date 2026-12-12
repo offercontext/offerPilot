@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from offerpilot.confirmed_memory.receipt import MemoryReceipt
 from offerpilot.image_contracts import ImageReference
 
 
@@ -27,6 +28,8 @@ class Message:
     surface_revision: str = ""
     surface_page_kind: str = ""
     surface_attachment_kinds: str = ""
+    # Output-only. Never projected into history, provider blocks or tool arguments.
+    memory_receipt: MemoryReceipt | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass

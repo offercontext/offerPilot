@@ -60,6 +60,7 @@ Knowledge 长期领域模型与数据流见 [Knowledge 系统主文档](../knowl
 - [ADR-0020: 持久化受当前模型能力约束的原生图片消息](./0013-persist-native-image-messages.md) — Accepted
 
 - [ADR-0019: 版本化个人记忆分类与显式有效期](./0019-version-memory-metadata.md) — Proposed（实现验证中）
+- [ADR-0021: 按当前问题召回个人记忆并为回复保存引用](./0021-recall-confirmed-memory.md) — Accepted
 
 ### 决策链
 

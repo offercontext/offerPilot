@@ -1820,6 +1820,37 @@ def test_optional_sources_share_provider_budget_and_preserve_current_request(sou
     assert without.tools == surface.tools
 
 
+def test_memory_receipt_observes_shared_budget_after_source_selection() -> None:
+    from offerpilot.context_sources.contracts import ContributorPolicy
+    from offerpilot.context_sources.loader import OptionalSources, _contributor
+
+    memory_id = "8ece78e3-b421-48d7-9563-4e80903c22bf"
+    memory, source = _contributor("confirmed_memory", ContributorPolicy(enabled=True), [
+        {"id": memory_id, "version": 3, "content": "固定月薪" * 100},
+    ])
+    assert source is not None
+    values = list(contributors())
+    values[CONTRIBUTOR_ORDER.index("confirmed_memory")] = memory
+    signals = ToolSelectionSignals(current_request="比较 offer")
+    request = ProjectionRequest(
+        model_call_id="shared-budget", contributors=tuple(values), history=(),
+        tool_signals=signals, selection=_selection_for(signals), provider_budgets=(ProviderBudget(),),
+        sources=(source,), optional_sources=OptionalSources(
+            (memory,), (source,), memory_refs=((memory_id, 3),), memory_irrelevant_count=2,
+        ),
+    )
+    full = ModelSurfaceProjector().project(request)
+    assert any(memory_id in message.content for message in full.messages)
+    assert full.memory_receipt and full.memory_receipt.refs[0].version == 3
+    tight = ModelSurfaceProjector().project(replace(request, provider_budgets=(
+        ProviderBudget(context_window=full.audit.estimated_input_units, output_reserve=0, framing_reserve=0),
+    )))
+    assert all(memory_id not in message.content for message in tight.messages)
+    assert tight.memory_receipt and not tight.memory_receipt.refs
+    assert tight.memory_receipt.budget_omitted == 1 and tight.memory_receipt.irrelevant == 2
+    assert all(message.memory_receipt is None for message in full.thaw_messages())
+
+
 def test_summary_replaces_only_matching_plain_prefix_and_falls_back_on_mismatch() -> None:
     from offerpilot.context_sources.contracts import ContributorPolicy
     from offerpilot.context_sources.loader import OptionalSources, _contributor

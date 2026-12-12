@@ -25,6 +25,8 @@
 4. [Agent Loop](../../../src/offerpilot/ai/agent_loop.py) 执行模型/工具；[tool_runtime](../../../src/offerpilot/ai/tool_runtime/) 管工具管线，[tool_authority](../../../src/offerpilot/ai/tool_authority/) 管授权范围。工具参数里的业务 ID 不能扩大已授范围。
 5. [persistence](../../../src/offerpilot/pilot_runtime/persistence.py)、[ChatRepository](../../../src/offerpilot/repositories/chat.py)、[agent_runs](../../../src/offerpilot/repositories/agent_runs.py) 保存结果、Pending、运行记录；事件通知之后才能依赖这些事实恢复。
 
+2026-12-12 记忆反馈链见[记忆地图](knowledge-memory.md#4-pilot-消费链)。回复只携带该次投影的引用，历史与快照通过 `_chat_history` 读取。对话候选由用户在表单确认，与 Agent pending 和工具确认分开。
+
 ## 3. 确认、恢复和停止边界
 
 - 写操作默认经 HITL；开发时被授权改代码不等于产品 `chat_auto_approve_writes` 已开启。确认绑定原 Pending、token、参数指纹和操作身份；失败后不要重建一个“等价”新写入。

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { getContextPolicies, updateContextPolicies, type ContextSourceName } from '@/services/contextPolicies';
 
 const sources: Array<[ContextSourceName, string, string]> = [
-  ['confirmed_memory', '已确认的个人偏好', '使用你明确保存的偏好，当前请求始终优先。'],
+  ['confirmed_memory', '已确认的个人记忆', '按当前问题选择相关的个人记忆。可在输入框选择本轮跳过，聊天历史仍会保留。'],
   ['confirmed_readiness', '本次面试的准备重点', '仅在明确选择目标面试与确认版本后使用。'],
   ['knowledge_context', '知识笔记与来源证据', '按当前问题查找有效笔记与独立来源片段。'],
   ['older_conversation_summary', '较早对话的摘要', '使用你主动生成且来源仍有效的摘要。'],

@@ -47,7 +47,8 @@ expected_version；省略元数据保留旧指纹并继承已有值，删除同�
 
 [load_optional_sources](../../../src/offerpilot/context_sources/loader.py) → [ContextSourceLoader](../../../src/offerpilot/context_projector/loader.py) 的有界只读快照 → Contributor → [context_projector](../../../src/offerpilot/context_projector/) 总预算与投影 → Pilot 模型输入。
 
-- Memory：版本与元数据关联后校验分类/UTC 期限，排除已到期项；投影为 content/category/valid_until/evidence_status，不把所有内容标为偏好。
+- Memory：版本与元数据关联后校验分类/UTC 期限，排除到期项。[rank_memories](../../../src/offerpilot/context_sources/memory_recall.py) 按问题选择并排序。单轮跳过只影响本次个人记忆。未选中、超预算和读取不可用分别处理。
+- 2026-12-12 新增[回复引用与对话候选](../decisions/0021-recall-confirmed-memory.md)。[Projector](../../../src/offerpilot/context_projector/projector.py) 在共享预算后生成回执，随助手消息在 [ChatRepository](../../../src/offerpilot/repositories/chat.py) 同事务保存。历史与快照只读编号、版本和计数等无正文信息。[MemoryFeedback](../../../web/src/components/ChatPanel/MemoryFeedback.tsx) 展开时核对有效版本。[MemoryCandidateAction](../../../web/src/components/ChatPanel/MemoryCandidateAction.tsx) 从用户原句或有效引用打开编辑确认，复用原记忆命令。
 - Knowledge：`recall_knowledge`（[context_sources/knowledge.py](../../../src/offerpilot/context_sources/knowledge.py)）同时召回当前 Note 与 Evidence，回读来源快照和有效性；[knowledge/search.py](../../../src/offerpilot/knowledge/search.py) `parse_query` 是检索解析入口。
 - Readiness：[readiness.py](../../../src/offerpilot/context_sources/readiness.py) 保存用户对目标面试/简历/确认版本的绑定；路由由 [readiness_api.py](../../../src/offerpilot/context_sources/readiness_api.py) 动态注册，不能从最近一次记录自动推断绑定。
 - 早期对话：[ConversationSummaryRepository.generate](../../../src/offerpilot/context_sources/summary.py) 显式生成确定性摘录，不调用模型；按精确来源替换可替换历史前缀。工具链、最近消息和 provider_blocks 不能被当成普通文本删去。
@@ -62,3 +63,4 @@ expected_version；省略元数据保留旧指纹并继承已有值，删除同�
 测试入口：[来源 API](../../../tests/test_knowledge_sources_api.py)、[导入完整性](../../../tests/test_knowledge_ingest_integrity.py)、[Worker](../../../tests/test_knowledge_worker_runtime.py)、[删除持久化](../../../tests/test_knowledge_delete_persistence.py)、[知识捕获](../../../tests/test_interview_knowledge_capture_repository.py)、[Memory](../../../tests/test_confirmed_memory.py)、[可选来源](../../../tests/test_context_sources.py)、[双通道知识](../../../tests/test_context_knowledge.py)、[Readiness 绑定](../../../tests/test_conversation_readiness_context.py)、[摘要](../../../tests/test_conversation_summary.py)、[暂时不可读](../../../tests/test_runtime_source_unavailable.py)。
 
 分类/期限及升级回归：[元数据](../../../tests/test_memory_metadata.py)、[受限备份迁移](../../../tests/test_memory_metadata_backup.py)。
+场景与回复回归：[检索](../../../tests/test_memory_recall.py)、[模型输入与回执](../../../tests/test_memory_feedback.py)、[备份](../../../tests/test_chat_memory_receipts_backup.py)、[候选确认](../../../web/src/components/ChatPanel/MemoryCandidateAction.test.tsx)、[回复反馈](../../../web/src/components/ChatPanel/MemoryFeedback.test.tsx)。

@@ -9,6 +9,7 @@ from typing import Any, Literal, Mapping
 
 from offerpilot.ai.tool_runtime.contracts import ProviderToolContract
 from offerpilot.ai.types import Message, ToolCall
+from offerpilot.confirmed_memory.receipt import MemoryReceipt
 from offerpilot.image_contracts import ImageReference, image_references
 
 ContributorStatus = Literal["ready", "not_applicable", "disabled", "unavailable"]
@@ -270,6 +271,7 @@ class FrozenModelSurface:
     provider_candidate_count: int
     audit: RuntimeSurfaceAudit = field(repr=False)
     provider_surface_build_identity: object | None = field(default=None, repr=False, compare=False)
+    memory_receipt: MemoryReceipt | None = field(default=None, repr=False, compare=False)
 
     def thaw_messages(self) -> list[Message]:
         return [message.thaw() for message in self.messages]

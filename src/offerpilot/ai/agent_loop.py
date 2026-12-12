@@ -100,6 +100,7 @@ from offerpilot.context_projector.gateway import (
     SingleCandidateAgentTransport,
 )
 from offerpilot.context_projector.projector import ModelSurfaceProjector, ProjectionRequest
+from offerpilot.confirmed_memory.receipt import MemoryReceipt
 from offerpilot.context_sources.loader import current_optional_sources
 from offerpilot.context_projector.selector import (
     ToolSelectionResult,
@@ -844,6 +845,7 @@ class _LoopServices:
         self.failures = [] if failures is None else failures
         self.runner_invocation = invocation
         self.before_provider_attempt = before_provider_attempt
+        self.last_memory_receipt: MemoryReceipt | None = None
         self._prepare_identities: dict[int, NewTurnPrepareCallIdentity] = {}
         self._provider_invocations: dict[int, ProviderInvocationIdentity] = {}
         self._pending_claims: dict[int, PendingAuthorityClaim] = {}
@@ -1081,6 +1083,7 @@ class _LoopServices:
             assistant.content.strip() or assistant.tool_calls
         ):
             self.runtime_signal_sink.try_emit("first_complete_agent_response")
+        self.last_memory_receipt = surface.memory_receipt
         return assistant
 
     def _before_provider_attempt(self) -> None:
@@ -1718,6 +1721,7 @@ class AgentLoopRunner:
                 content=assistant.content,
                 tool_calls=selected,
                 provider_blocks=assistant.provider_blocks,
+                memory_receipt=services.last_memory_receipt if assistant.content.strip() else None,
             )
             working_messages.append(assistant_message)
             added_messages.append(assistant_message)
