@@ -75,6 +75,8 @@
   .insights strong { font-size: 17px; line-height: 1.6; }
   .insights small { line-height: 1.6; }
   .summaries { grid-template-columns: repeat(var(--offer-count),minmax(0,1fr)); gap: 10px; }
+  .summaries:has(.summary:nth-child(3)) { display: flex; overflow-x: auto; padding-bottom: 4px; }
+  .summaries:has(.summary:nth-child(3)) > .summary { flex: 0 0 min(75vw,260px); }
   .summary { padding: 14px; }
   .company { flex-wrap: wrap; gap: 8px; }
   .company h3 { font-size: 16px; }

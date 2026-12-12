@@ -1075,7 +1075,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
                 <article key={turn.turn_no} className={`${styles.turn} ${turn.turn_no === state?.turnNo ? styles.activeTurn : ''}`}>
                   <div className={styles.turnMarker}>{String(turn.turn_no).padStart(2, '0')}</div>
                   <div className={styles.turnBody}>
-                    <div className={styles.turnMeta}><span>{t('面试官')}</span>{turn.turn_no > 1 ? <Tag>{questionLabel(turn)}</Tag> : null}<span className={styles.turnState}>{turn.confirmed ? (turn.acceptance_method === 'session_auto' ? t('语音自动记录 · 未人工校对') : turn.acceptance_method === 'manual' ? t('人工提交 · 已保存') : t('回答已保存 · 来源未知')) : turn.turn_no === state?.turnNo ? t('等待回答') : ''}</span></div>
+                    <div className={styles.turnMeta}><span>{t('面试官')}</span>{turn.turn_no > 1 ? <Tag>{questionLabel(turn)}</Tag> : null}<span className={styles.turnState}>{turn.confirmed ? (turn.acceptance_method === 'session_auto' ? t('语音自动记录 · 未人工校对') : turn.acceptance_method === 'manual' ? t('人工提交 · 已保存') : t('回答已保存 · 来源未知')) : turn.turn_no === state?.turnNo && !proposal ? t('等待回答') : ''}</span></div>
                     <h3 ref={turn.turn_no === state?.turnNo ? questionHeadingRef : undefined} tabIndex={turn.turn_no === state?.turnNo ? -1 : undefined} data-interview-studio-question>{turn.question}</h3>
                     {buildEvidenceEntries(turn.basis_refs).length ? (
                       <div className={styles.turnEvidence} aria-label={t("提问依据")} data-interview-studio-evidence-trigger>
@@ -1091,7 +1091,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
                         if (entry) focusEvidence(entry);
                       }}>{t("上一轮回答 → 当前追问")}</button>
                     ) : null}
-                    {turn.turn_no === state?.turnNo && !turn.confirmed ? <span className={styles.questionHint}>{realtimeState.locked ? t('当前问题 · 本场已授权自动记录') : t('当前问题 · 先回答，再由你确认提交')}</span> : null}
+                    {turn.turn_no === state?.turnNo && !turn.confirmed && !proposal ? <span className={styles.questionHint}>{realtimeState.locked ? t('当前问题 · 本场已授权自动记录') : t('当前问题 · 先回答，再由你确认提交')}</span> : null}
                     {turn.answer && turn.confirmed ? (
                       <div className={styles.candidateMessage} data-interview-speaker="candidate">
                         <span>{t("你")}</span>
