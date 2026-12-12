@@ -57,7 +57,9 @@ export default function ContinuousVoiceModePanel({
   useLocale();
   return (
     <section className={styles.panel} aria-label={t("连续语音模式")} data-testid="continuous-voice-panel">
-      <details open={isActive(status) || undefined}>
+      <details open={isActive(status) || undefined} onToggle={(event) => {
+        if (isActive(status) && !event.currentTarget.open) event.currentTarget.open = true;
+      }}>
       <summary>{t("连续语音模式")}</summary>
       <div className={styles.heading}>
         <div>
