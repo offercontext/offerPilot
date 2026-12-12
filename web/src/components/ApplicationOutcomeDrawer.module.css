@@ -281,3 +281,8 @@
 .panelTabs button[aria-selected=true] { color:var(--op-primary); border-bottom-color:var(--op-primary); font-weight:600; }
 .body section[hidden] { display:none; }
 @media(max-width:760px) { .summaryGrid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }.panelTabs { padding-inline:18px; gap:20px; font-size:13px; }.panelTabs button { padding-block:14px 11px; }.metric { min-height:65px; padding:12px; }.hero { padding:20px; }.hero h2 { font-size:21px; }.patternBar { font-size:12px; }.panel { padding:18px; } }
+
+.body { grid-template-columns:minmax(0,1fr); }
+.body,.panel,.formGrid,.formGrid>* { min-width:0; max-width:100%; }
+.panel :global(.ant-select),.panel :global(.ant-picker) { max-width:100%; width:100%; }
+@media(max-width:760px){.formGrid { grid-template-columns:minmax(0,1fr); }}
