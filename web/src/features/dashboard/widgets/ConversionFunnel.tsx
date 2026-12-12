@@ -2,7 +2,7 @@ import { t, useLocale } from '@/i18n';
 import type { FunnelStage } from '@/lib/insights';
 import styles from '../dashboard.module.css';
 
-const COLORS = ['#6366f1', '#7c6ff2', '#a855f7', '#059669'];
+const COLORS = ['var(--op-primary)', 'var(--op-info)', 'var(--op-accent)', 'var(--op-success)'];
 
 export default function ConversionFunnel({ stages }: { stages: FunnelStage[] }) {
   useLocale();

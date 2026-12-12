@@ -137,12 +137,12 @@ describe('SettingsView runtime diagnostics pagination', () => {
     expect(mocks.getLogs).toHaveBeenCalledWith(20, 20, '');
   });
 
-  it('uses a 360px accessible diagnostics viewport on the first page', async () => {
+  it('caps the accessible diagnostics viewport at 360px, allowing short lists to shrink', async () => {
     await renderSettings();
 
     const viewport = container.querySelector('[aria-label="运行日志列表"]') as HTMLElement | null;
     expect(viewport).not.toBeNull();
-    expect(viewport?.style.height).toBe('360px');
+    expect(viewport?.style.maxHeight).toBe('360px');
     expect(viewport?.style.overflowY).toBe('auto');
     expect(viewport?.style.overscrollBehavior).toBe('contain');
   });

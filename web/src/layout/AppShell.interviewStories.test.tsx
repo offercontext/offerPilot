@@ -29,7 +29,7 @@ vi.mock('./Sidebar', () => ({
     <button type="button" data-testid="nav-pilot" onClick={() => props.onChange('pilot')}>Pilot</button>
   </nav>,
 }));
-vi.mock('./TopBar', () => ({ default: () => <div /> }));
+vi.mock('./TopBar', () => ({ PageAction: () => null, default: () => <div /> }));
 vi.mock('./CommandPalette', () => ({ default: () => <div /> }));
 vi.mock('@/components/AddApplicationForm', () => ({ default: () => <div /> }));
 vi.mock('@/components/ResumeUploadModal', () => ({ default: () => <div /> }));

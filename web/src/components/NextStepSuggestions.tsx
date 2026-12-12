@@ -45,7 +45,7 @@ export default function NextStepSuggestions({
     : false;
 
   return (
-    <section className={styles.root} aria-label={t("下一步建议")}>
+    <section className={styles.root} aria-label={t("下一步建议")} data-snoozed={isSnoozed}>
       {candidate && !isIgnored && !isSnoozed ? (
         <article className={styles.actionCard}>
           <div className={styles.eyebrow}>{t("下一步建议")}</div>
@@ -64,10 +64,14 @@ export default function NextStepSuggestions({
             >{t("前往")}</button>
             <button
               type="button"
-              onClick={() => onSetDisposition(applicationId, candidate.id, {
-                stateKey: candidate.stateKey,
-                disposition: 'snoozed',
-              })}
+              onClick={(event) => {
+                const panel = event.currentTarget.closest('[role="tabpanel"]');
+                onSetDisposition(applicationId, candidate.id, {
+                  stateKey: candidate.stateKey,
+                  disposition: 'snoozed',
+                });
+                panel?.scrollIntoView?.({ block: 'start' });
+              }}
             >
               {t("稍后处理")}</button>
             <button
@@ -82,7 +86,7 @@ export default function NextStepSuggestions({
         </article>
       ) : null}
       {candidate && isSnoozed ? (
-        <div className={styles.collapsed}>
+        <div className={styles.collapsed} role="status">
           <span>{t("建议已暂时收起")}</span>
           <button type="button" onClick={() => onSetDisposition(applicationId, candidate.id, null)}>{t("恢复建议")}</button>
         </div>

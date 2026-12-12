@@ -18,14 +18,14 @@
 .dateButton::after { content: ''; position: absolute; inset: 0; }
 .dateButton > span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; }
 .dateButton:focus-visible::after { outline: 2px solid var(--op-primary-strong); outline-offset: -2px; }
-.today { background: var(--op-primary); color: white; }
+.today { background: var(--op-primary); color: var(--op-on-primary); }
 .entries { display: flex; flex-direction: column; gap: 2px; min-width: 0; position: relative; pointer-events: none; }
 .entries button { pointer-events: auto; }
 .entryChip, .kindBadge { border: 1px solid color-mix(in srgb, var(--event-color) 24%, var(--op-border)); background: color-mix(in srgb, var(--event-color) 9%, var(--op-surface)); color: var(--event-color); border-radius: 4px; }
 .entryChip[data-kind='application'], .kindBadge[data-kind='application'] { --event-color: var(--op-info, #2563eb); }
 .entryChip[data-kind='interview'], .kindBadge[data-kind='interview'] { --event-color: var(--op-primary-strong); }
 .entryChip[data-kind='written_test'], .kindBadge[data-kind='written_test'] { --event-color: var(--op-warning-strong); }
-.entryChip[data-kind='deadline'], .kindBadge[data-kind='deadline'] { --event-color: var(--op-danger, #d9363e); }
+.entryChip[data-kind='deadline'], .kindBadge[data-kind='deadline'] { --event-color: var(--op-error); }
 .entryChip[data-kind='offer'], .kindBadge[data-kind='offer'] { --event-color: var(--op-success, #18864b); }
 .entryChip[data-kind='other'], .kindBadge[data-kind='other'] { --event-color: var(--op-muted-strong); }
 .entryChip { display: flex; width: 100%; min-width: 0; height: 21px; padding: 0 5px; font: inherit; font-size: 11px; line-height: 19px; white-space: nowrap; text-align: left; cursor: pointer; }
@@ -63,7 +63,7 @@
 .mobileDots,.mobileDay { display:none; }
 .detailActions { gap:9px; }
 .deleteAction { margin-top:12px; }
-.detailActions .deleteAction { flex-basis:100%; width:100%; background:transparent; justify-content:flex-start; border-color:transparent; border-top:1px solid var(--op-border); border-radius:0; padding-top:10px; height:auto; }
+.detailActions .deleteAction { color: var(--op-error); flex-basis:100%; width:100%; background:transparent; justify-content:flex-start; border-color:transparent; border-top:1px solid var(--op-border); border-radius:0; padding-top:10px; height:auto; }
 @media(max-width:700px){
  .workspace { display:flex; flex-direction:column; height:auto; overflow:auto; gap:16px; flex:none; }
  .panel { display:grid; grid-template-rows:auto 34px 318px; flex:none; }

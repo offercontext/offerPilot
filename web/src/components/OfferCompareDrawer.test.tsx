@@ -52,6 +52,7 @@ it('hides only equal known facts and retains missing and uncertain rows', async 
   expect(host?.querySelector('[data-field="signing"]')).toBeNull();
   expect(host?.querySelector('[data-field="equity"]')).not.toBeNull();
   expect(host?.querySelector('[data-field="perks"]')).not.toBeNull();
+  expect(host?.querySelector('[data-field="perks"] td')?.textContent).toBe('待确认');
   expect(host?.textContent).toContain('已隐藏 4 项');
 });
 

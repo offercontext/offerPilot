@@ -131,7 +131,12 @@ describe('Offer negotiation presentation components', () => {
     expect(evidenceToggle?.getAttribute('aria-expanded')).toBe('true');
     expect(rendered.textContent).toContain('当前固定月薪');
     expect(rendered.textContent).toContain('¥28,000/月');
-    expect(rendered.textContent).toContain('来源路径 /offer_snapshot/base_monthly');
+    const details = rendered.querySelector('details');
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector('summary')?.textContent).toBe('技术详情');
+    act(() => details?.querySelector('summary')?.click());
+    expect(details?.open).toBe(true);
+    expect(details?.querySelector('code')?.textContent).toBe('/offer_snapshot/base_monthly');
     expect(onToggle).not.toHaveBeenCalled();
   });
 

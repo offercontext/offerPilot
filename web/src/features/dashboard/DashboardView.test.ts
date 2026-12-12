@@ -7,13 +7,13 @@ describe('DashboardView onboarding actions', () => {
     expect(source).toContain('onAction={onOnboardingAction}');
   });
 
-  it('renders one task-first desktop hierarchy and collapses analytics by default', () => {
+  it('renders one task-first desktop hierarchy and opens analytics on demand', () => {
     expect(source).toContain('当前最重要的行动');
     expect(source).toContain('今日其他待办');
     expect(source).toContain('未来 7 天日程');
     expect(source).toContain('本周进度');
     expect(source).toContain('数据分析');
-    expect(source).toContain('defaultActiveKey={[]}');
+    expect(source).toContain('setAnalytics] = useState(false)');
     expect(source).toContain('todayWorkspace.otherActions');
     expect(source).toContain("onNavigate('calendar')");
     expect(source).toContain('deriveWeeklyCompletedHighlight');

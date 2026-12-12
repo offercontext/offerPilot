@@ -5,7 +5,7 @@ import { Alert, Button, Pagination } from 'antd';
 import { JOB_MAIL_SUGGESTIONS_KEY, listJobMailSuggestions } from '@/services/jobMail';
 import type { OpenMailInterviewPreparation } from '@/types/jobMail';
 import type { ViewMode } from '@/layout/navigation';
-import { mailActionLabel, mailStatusLabel } from './jobMailModel';
+import { displayMailTime, mailActionLabel, mailStatusLabel } from './jobMailModel';
 import JobMailImport from './JobMailImport';
 import JobMailReview from './JobMailReview';
 import styles from './jobMail.module.css';
@@ -31,7 +31,7 @@ export default function JobMailInbox({ onNavigate, onOpenDetailById, onOpenInter
         <div className={styles.heading}><span className={styles.subject}>{item.evidence?.subject || t("无主题邮件")}</span><span className={styles.status}>{mailStatusLabel(item.status)}</span></div>
         <span className={styles.metadata}><span>{mailActionLabel(item.action)}</span><span>{item.application_candidates.length === 1 ? t("{company_name} · {position_name}（候选）", { company_name: item.application_candidates[0].company_name, position_name: item.application_candidates[0].position_name }) : item.application_candidates.length > 1 ? t("{length} 个候选，需明确选择", { length: item.application_candidates.length }) : t("待关联投递")}</span></span>
         <span className={styles.muted}>{item.reason}</span>
-        <span className={styles.metadata}><span>{t("接收：")}{item.evidence?.received_at ?? t("原文不可用")}</span><span>{t("时间：")}{item.proposed_fields.scheduled_at || t("需核对原文／待补充")}</span><span>{item.proposed_fields.duration_minutes ? t("时长：{duration_minutes} 分钟", { duration_minutes: item.proposed_fields.duration_minutes }) : t("时长未确定")}</span></span>
+        <span className={styles.metadata}><span>{t("接收：")}{item.evidence?.received_at ? displayMailTime(item.evidence.received_at) : t("原文不可用")}</span><span>{t("时间：")}{item.proposed_fields.scheduled_at ? displayMailTime(item.proposed_fields.scheduled_at) : t("需核对原文／待补充")}</span><span>{item.proposed_fields.duration_minutes ? t("时长：{duration_minutes} 分钟", { duration_minutes: item.proposed_fields.duration_minutes }) : t("时长未确定")}</span></span>
       </button>)}
     </div>}
     {!!query.data?.total && query.data.total > 20 && <Pagination current={page} pageSize={20} total={query.data.total} showSizeChanger={false} onChange={setPage} />}

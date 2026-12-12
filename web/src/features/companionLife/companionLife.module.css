@@ -16,3 +16,9 @@
 .settings { display: grid; gap: 12px; border: 1px solid var(--op-border); border-radius: 16px; padding: 20px; background: var(--op-surface); }
 .settings h4, .settings p { margin: 0; }
 .row :global(.ant-select) { min-width: 160px; }
+.preferences:not([hidden]) { display: grid; gap: 12px; }
+.settings p { font-size: 14px; line-height: 1.75; }
+.settings .row { gap: 8px; flex-wrap: wrap; min-height: 48px; border-top: 1px solid var(--op-border); padding-top: 12px; }
+.settings .content { padding: 16px; width: 100%; max-height: none; background: var(--surface-sunken); border-radius: 12px; }
+.settings .content header { position: static; background: transparent; }
+.settings > :last-child { padding-top: 15px; border-top: 1px solid var(--op-border); }

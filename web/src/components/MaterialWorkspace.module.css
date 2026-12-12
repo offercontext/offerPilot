@@ -98,3 +98,9 @@
 
 .knowledge :global(button.knowledge-source-item) { width:100%; font:inherit; text-align:left; cursor:pointer; color:var(--op-text); }
 .knowledge :global(button.knowledge-source-item:focus-visible) { outline:2px solid var(--op-primary); outline-offset:3px; }
+
+@media (max-width: 760px) {
+  .knowledge :global(.knowledge-source-tabs .ant-tabs-tab) { font-size: 13px; }
+  .knowledge :global(.knowledge-source-tabs .ant-tabs-tab + .ant-tabs-tab) { margin-left: 12px; }
+  .knowledge :global(.knowledge-sources-layout.has-selection > :last-child) { scroll-margin-top: 14px; }
+}

@@ -15,6 +15,7 @@ import type { InterviewPracticeMode } from './InterviewPracticeHome';
 export interface InterviewPracticeViewProps {
   initialMode?: InterviewPracticeMode;
   adaptiveFocus?: AdaptivePracticeFocus;
+  targetLabel?: string;
   adaptiveOwnerGeneration?: number;
   recoveryOwnerGeneration?: number | null;
   adaptivePracticeDrafts?: Readonly<Record<string, AdaptivePracticeOwnerDraft>>;
@@ -31,6 +32,7 @@ export interface InterviewPracticeViewProps {
 export default function InterviewPracticeView({
   initialMode = 'quick',
   adaptiveFocus,
+  targetLabel,
   adaptiveOwnerGeneration,
   recoveryOwnerGeneration,
   adaptivePracticeDrafts,
@@ -84,6 +86,7 @@ export default function InterviewPracticeView({
       <div data-testid="review-focus-practice" hidden={mode !== 'review'}>
         <AdaptiveInterviewPracticeWorkspace
           focus={adaptiveFocus}
+          targetLabel={targetLabel}
           ownerGeneration={adaptiveOwnerGeneration}
           recoveryOwnerGeneration={recoveryOwnerGeneration}
           drafts={adaptivePracticeDrafts}

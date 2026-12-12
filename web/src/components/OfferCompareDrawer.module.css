@@ -67,12 +67,15 @@
 .actions :global(.ant-btn-primary) { background: var(--op-primary); border-color: var(--op-primary); color: var(--op-on-primary); }
 .actions :global(.ant-btn-primary:hover) { background: var(--op-primary-strong); border-color: var(--op-primary-strong); color: var(--op-on-primary); }
 @media (max-width:760px) {
-  .workspace { padding: 0; }
+  .workspace { padding: 0; display: flex; flex-direction: column; }
+  .workspace .back { align-self: flex-start; }
+  .workspace > div { min-width: 0; }
+  .workspace .summaries { order: 1; margin-block: 16px; }
   .insights { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .insights > div { padding: 12px; align-items: start; }
   .insights > div + div { border-left: 1px solid var(--op-border); border-top: 0; }
   .insights > div > :global(.anticon), .insights p { display: none; }
-  .insights strong { font-size: 17px; line-height: 1.6; }
+  .insights strong { font-size: 15px; line-height: 1.6; text-wrap: balance; }
   .insights small { line-height: 1.6; }
   .summaries { grid-template-columns: repeat(var(--offer-count),minmax(0,1fr)); gap: 10px; }
   .summaries:has(.summary:nth-child(3)) { display: flex; overflow-x: auto; padding-bottom: 4px; }

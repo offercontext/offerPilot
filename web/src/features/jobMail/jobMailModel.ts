@@ -1,11 +1,22 @@
 import { t } from '@/i18n';
 import type { JobMailFields, JobMailSuggestion } from '@/types/jobMail';
+import { STATUS_LABELS } from '@/types/application';
 import { EVENT_TYPE_LABELS } from '@/types/event';
 
 export const MAIL_FIELD_LABELS: Record<string, string> = {
   get id() { return t("事件 ID"); }, get application_id() { return t("投递 ID"); }, get event_type() { return t("事件类型"); }, get subtype() { return t("子类型"); },
   get scheduled_at() { return t("开始时间（含时区）"); }, get duration_minutes() { return t("时长（分钟）"); }, get location() { return t("地点／会议链接"); },
   get notes() { return t("备注"); }, get round() { return t("轮次"); }, get tags() { return t("标签"); }, get remind_at() { return t("提醒时间"); }, get status() { return t("状态"); },
+  get source() { return t("来源"); },
+  get job_url() { return t("岗位链接"); },
+  get applied_at() { return t("投递时间"); },
+  get first_pending_at() { return t("首次待投递时间"); },
+  get first_applied_at() { return t("首次投递时间"); },
+  get first_interview_at() { return t("首次面试时间"); },
+  get first_written_test_at() { return t("首次笔试时间"); },
+  get first_offer_at() { return t("首次收到 Offer 时间"); },
+  get closed_reason() { return t("结束原因"); },
+  get closed_at() { return t('结束时间'); }, get deleted_at() { return t('删除时间'); },
   get created_at() { return t("创建时间"); }, get updated_at() { return t("更新时间"); }, get company_name() { return t("公司"); }, get position_name() { return t("岗位"); },
 };
 export function fieldLabel(field: string) { return MAIL_FIELD_LABELS[field] ?? field; }
@@ -22,7 +33,10 @@ export function displayMailTime(value: unknown): string {
   return match ? `${match[1]} ${match[2]} (${match[3] === 'Z' ? 'UTC' : `UTC${match[3]}`})` : displayMailValue(value);
 }
 export function displayMailField(field: string, value: unknown): string {
-  if (['scheduled_at', 'remind_at', 'created_at', 'updated_at', 'received_at'].includes(field)) return displayMailTime(value);
+  if (field.endsWith('_at')) return displayMailTime(value);
+  if (field === 'status' && value === 'todo') return t('待处理');
+  if (field === 'status' && value === 'done') return t('已完成');
+  if (field === 'status' && typeof value === 'string' && Object.prototype.hasOwnProperty.call(STATUS_LABELS, value)) return STATUS_LABELS[value as keyof typeof STATUS_LABELS];
   if (field === 'event_type' && typeof value === 'string') return EVENT_TYPE_LABELS[value as keyof typeof EVENT_TYPE_LABELS] ?? value;
   if (field === 'subtype' && value === 'assessment') return t("测评");
   if (field === 'duration_minutes' && typeof value === 'number') return t("{value} 分钟", { value: value });

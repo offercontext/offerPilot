@@ -169,7 +169,11 @@
   margin-bottom: 10px;
 }
 
+.historyTop > :global(.ant-tag) { flex-shrink: 0; white-space: nowrap; margin-inline-end: 0; }
+
 .historyTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--op-ink);
   font-weight: 700;
 }

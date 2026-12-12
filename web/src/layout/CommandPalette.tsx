@@ -1,9 +1,13 @@
 import { t, useLocale, getLocale } from '@/i18n';
-import { useEffect, useMemo, useState } from 'react';
-import { Modal, Input, List } from 'antd';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, Input, Button, type InputRef } from 'antd';
 import type { Application } from '@/types/application';
 import type { PipelineInsight } from '@/lib/pipelineInsights';
-import workflowStyles from '@/components/ui/WorkflowSurface.module.css';
+import { SearchOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
+import type { Resume } from '@/types/resume';
+import { EVENT_TYPE_LABELS, type ScheduleEvent } from '@/types/event';
+import styles from './CommandPalette.module.css';
 import { MODULE_NAV, type ViewMode } from './navigation';
 
 export interface Command {
@@ -101,6 +105,9 @@ export function buildPipelineNavigationCommands(
 }
 
 interface Props {
+  events?: ScheduleEvent[];
+  resumes?: Resume[];
+  onOpenEvidence?: (target: { kind: 'event'; id: number; scheduledAt: string } | { kind: 'resume'; id: number }) => void;
   open: boolean;
   onClose: () => void;
   applications: Application[];
@@ -117,6 +124,7 @@ interface Props {
 }
 
 export default function CommandPalette({
+  events = [], resumes = [], onOpenEvidence,
   open,
   onClose,
   applications,
@@ -132,6 +140,7 @@ export default function CommandPalette({
   onRunPipelineAction,
 }: Props) {
   useLocale();
+  const searchRef = useRef<InputRef>(null);
   const [q, setQ] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -175,7 +184,7 @@ export default function CommandPalette({
         .map((item) => ({
           key: `pipeline-${item.id}`,
           label: item.title,
-          hint: t("流程提醒 - {value0}", { value0: item.priority.toUpperCase() }),
+          hint: item.candidate?.due_at ? dayjs.unix(item.candidate.due_at).format('M/D HH:mm') : item.primaryAction.label,
           run: () => {
             onRunPipelineAction(item);
             onClose();
@@ -189,7 +198,32 @@ export default function CommandPalette({
     ? actions.filter((c) => matchesCommand(c, kw))
     : actions;
 
-  const items = [...appMatches, ...pipelineCommands, ...actionMatches];
+  const companies = new Map(applications.filter(a => !a.deleted_at).map(a => [a.id, a]));
+  const eventMatches: Command[] = !kw || !onOpenEvidence ? [] : events.flatMap(event => {
+    const app = companies.get(event.application_id);
+    if (!app || ['deleted', 'soft_deleted', 'cancelled'].includes(event.status)) return [];
+    const label = [app.company_name, EVENT_TYPE_LABELS[event.event_type], event.subtype].filter(Boolean).join(' · ');
+    if (![label, app.position_name, event.location].some(text => text?.toLowerCase().includes(kw))) return [];
+    return [{
+      key: 'event-' + event.id, label, hint: dayjs(event.scheduled_at).format('M/D HH:mm'),
+      run: () => { onOpenEvidence({ kind: 'event', id: event.id, scheduledAt: event.scheduled_at }); onClose(); },
+    }];
+  }).slice(0, 6);
+  const resumeMatches: Command[] = !kw || !onOpenEvidence ? [] : resumes
+    .filter(r => !r.deleted_at && [r.name, r.title].some(text => text?.toLowerCase().includes(kw)))
+    .slice(0, 6)
+    .map(r => ({ key: 'resume-' + r.id, label: r.title || r.name,
+      hint: r.is_master ? t('主简历') : dayjs(r.created_at).format('YYYY/MM/DD'),
+      run: () => { onOpenEvidence({ kind: 'resume', id: r.id }); onClose(); },
+    }));
+  const groups = [
+    { title: t('投递'), results: appMatches },
+    { title: t('日程'), results: eventMatches },
+    { title: t('简历'), results: resumeMatches },
+    { title: t('今日待办'), results: pipelineCommands },
+    { title: t('常用操作'), results: actionMatches },
+  ].filter(group => group.results.length);
+  const items = groups.flatMap(group => group.results);
   const activeItem = items[activeIndex];
 
   useEffect(() => {
@@ -198,6 +232,7 @@ export default function CommandPalette({
   }, [open, activeItem?.key]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing || !items.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setActiveIndex((i) => Math.min(i + 1, items.length - 1));
@@ -211,54 +246,55 @@ export default function CommandPalette({
   };
 
   return (
-    <Modal open={open} onCancel={onClose} footer={null} closable={false} width={520} styles={{ body: { padding: 0 } }}>
-      <Input
-        autoFocus
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={open}
-        aria-controls="command-palette-listbox"
-        aria-activedescendant={activeItem ? commandOptionId(activeItem.key) : undefined}
-        size="large"
-        variant="borderless"
-        placeholder={t("快速打开页面、投递或助手…")}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onKeyDown={onKeyDown}
-        style={{ padding: '14px 16px' }}
-      />
+    <Modal
+      open={open}
+      onCancel={onClose}
+      afterOpenChange={visible => { if (visible) searchRef.current?.focus({ preventScroll: true }); }}
+      footer={null}
+      closable={false}
+      width={590}
+      className={styles.palette}
+      styles={{ body: { padding: 0 } }}
+    >
+      <div className={styles.search}>
+        <Input
+          ref={searchRef}
+          prefix={<SearchOutlined />}
+          aria-label={t('快速打开')}
+          autoFocus
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={open}
+          aria-controls="command-palette-listbox"
+          aria-activedescendant={activeItem ? commandOptionId(activeItem.key) : undefined}
+          size="large"
+          variant="borderless"
+          placeholder={t("快速打开页面、投递或助手…")}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={onKeyDown}
+          style={{ padding: '14px 16px' }}
+        />
+        <Button type="text" onClick={onClose}>{t('关闭')}</Button>
+      </div>
       <div
         id="command-palette-listbox"
         role="listbox"
         aria-label={t("命令结果")}
         data-testid="command-palette-results"
-        className={workflowStyles.scrollRegion}
-        style={{ maxHeight: 360, borderTop: '1px solid var(--op-border)' }}
+        className={styles.results}
       >
-        <List
-          dataSource={items}
-          locale={{ emptyText: t("无匹配结果") }}
-          renderItem={(c, index) => (
-            <List.Item
-              id={commandOptionId(c.key)}
-              role="option"
-              aria-selected={index === activeIndex}
-              tabIndex={-1}
-              className={workflowStyles.listRow}
-              onClick={c.run}
-              onMouseEnter={() => setActiveIndex(index)}
-              style={{
-                minHeight: 40,
-                padding: '10px 16px',
-                cursor: 'pointer',
-                background: index === activeIndex ? 'var(--op-layout-bg)' : undefined,
-              }}
-            >
-              <span className="op-long-text" style={{ color: 'var(--op-ink)' }}>{c.label}</span>
-              {c.hint && <span style={{ fontSize: 11, color: 'var(--op-muted)' }}>{c.hint}</span>}
-            </List.Item>
-          )}
-        />
+        {!items.length && <p role="status">{t("无匹配结果")}</p>}
+        {groups.map(group => <div key={group.title} role="group" aria-label={group.title}>
+          <h3>{group.title}</h3>
+          {group.results.map(c => (
+            <div key={c.key} id={commandOptionId(c.key)} role="option"
+              aria-selected={activeItem === c} tabIndex={-1}
+              onClick={c.run} onMouseMove={() => setActiveIndex(items.indexOf(c))}>
+              <span>{c.label}</span><small>{c.hint}</small>
+            </div>
+          ))}
+        </div>)}
       </div>
     </Modal>
   );

@@ -210,14 +210,14 @@ textarea.nativeControl {
 }
 
 .nativeButtonPrimary {
-  color: #fff;
+  color: var(--op-on-primary);
   background: var(--op-primary);
   border-color: var(--op-primary);
   box-shadow: 0 5px 12px color-mix(in srgb, var(--op-primary) 22%, transparent);
 }
 
 .nativeButtonPrimary:hover:not(:disabled) {
-  color: #fff;
+  color: var(--op-on-primary);
   background: var(--op-primary-strong);
   border-color: var(--op-primary-strong);
 }

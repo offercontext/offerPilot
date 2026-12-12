@@ -383,4 +383,4 @@
 .library .pageDescription { color:var(--op-muted); font-size:12px; }
 .storyItem { border-radius:10px; box-shadow:none; background:var(--op-surface); }
 .history { border-radius:14px; }
-@media(max-width:700px){ .library { padding:0; } .storyItem { flex-wrap:wrap; gap:12px; } .storyActions { width:100%; justify-content:flex-start; } }
+@media(max-width:700px){ .library { padding:0; } .storyItem { flex-wrap:wrap; gap:12px; } .storyActions { width:100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; } }

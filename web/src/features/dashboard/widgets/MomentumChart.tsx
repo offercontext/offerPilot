@@ -11,7 +11,7 @@ export default function MomentumChart({ buckets }: { buckets: MomentumBucket[] }
       <div className={styles.bars}>
         {buckets.map((b) => (
           <div key={b.label} style={{ flex: 1 }}>
-            <div className={styles.bar} style={{ height: `${(b.count / max) * 100}%` }} title={t("{value0} 个", { value0: b.count })} />
+            <div className={styles.bar} style={{ height: `${(b.count / max) * 100}%` }} title={t("{value0} 个", { value0: b.count })}><span>{b.count}</span></div>
           </div>
         ))}
       </div>

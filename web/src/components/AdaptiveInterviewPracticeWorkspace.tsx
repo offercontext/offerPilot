@@ -40,6 +40,7 @@ const ASSESSMENTS: Array<{ value: AdaptivePracticeAssessment; label: string; det
 
 export interface AdaptiveInterviewPracticeWorkspaceProps {
   focus?: AdaptivePracticeFocus;
+  targetLabel?: string;
   ownerGeneration?: number;
   recoveryOwnerGeneration?: number | null;
   drafts?: Readonly<Record<string, AdaptivePracticeOwnerDraft>>;
@@ -171,7 +172,7 @@ export function recoverAdaptivePracticeDrafts(
   return recovered.length ? { snapshot, recovered, migrations } : { snapshot: drafts, recovered, migrations };
 }
 
-export default function AdaptiveInterviewPracticeWorkspace({ focus, ownerGeneration, recoveryOwnerGeneration, drafts, onDraftChange, onGuardChange }: AdaptiveInterviewPracticeWorkspaceProps) {
+export default function AdaptiveInterviewPracticeWorkspace({ focus, targetLabel, ownerGeneration, recoveryOwnerGeneration, drafts, onDraftChange, onGuardChange }: AdaptiveInterviewPracticeWorkspaceProps) {
   useLocale();
   const generation = ownerGeneration ?? focus?.ownerGeneration ?? 0;
   const scopeKey = focus ? `${generation}:${focus.signalVersionId}:${focus.targetEventId}` : `${generation}:legacy`;
@@ -492,7 +493,7 @@ export default function AdaptiveInterviewPracticeWorkspace({ focus, ownerGenerat
       <section className={styles.section}><div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{t("完成记录")}</span><h3>{t("历史练习")}</h3></div></div><div className={styles.historyList}>{completedPlans.map((item) => <PracticeHistoryDetails key={`${scopeKey}:${item.id}`} restoreOpen={Boolean(draftSnapshot[planOwnerKey(generation, item)]?.trainingEvidenceDraft)}><summary><span className={styles.historyIcon}><CheckCircleOutlined /></span><span><strong>{item.title}</strong><small>{item.company_name} · {item.position_name}</small></span><Tag color="success">{t("已完成")}</Tag></summary><div className={styles.historyBody}><div><span>{t("你的回答")}</span><p>{item.response_text}</p></div>{item.reflection_text ? <div><span>{t("练后复盘")}</span><p>{item.reflection_text}</p></div> : null}{item.origin_contract === 'confirmed_readiness_signal_v1' ? <TrainingEvidencePanel key={`${scopeKey}:${item.id}`} planId={item.id} originalAnswer={item.response_text} draft={draftSnapshot[planOwnerKey(generation, item)]?.trainingEvidenceDraft} onDraftChange={(trainingDraft) => { const key = planOwnerKey(generation, item); const base = draftsRef.current[key] ?? emptyDraft(key, generation, item); return persistDraft(key, replaceTrainingEvidenceDraft(base, trainingDraft, { signalVersionId: focus?.signalVersionId ?? null, targetEventId: focus?.targetEventId ?? null })); }} /> : null}</div></PracticeHistoryDetails>)}</div></section>
 
       <div className={styles.liveStatus} role="status" aria-live="polite" aria-atomic="true">{busy ? t("正在处理练习。") : resultUnknown ? t("练习操作结果待确认。") : ''}</div>
-      <Modal title={t("开始前确认")} open={confirming} confirmLoading={busy} okText={t("确认开始")} cancelText={t("暂不开始")} onOk={() => void confirmStart()} onCancel={() => { if (!busy) setConfirming(false); }}><p>{t("将使用")}{" "}<strong>{readiness?.title}</strong>{t("，并绑定目标面试 #")}{focus?.targetEventId}。</p><Alert type="info" showIcon message={t("只有确认后才会创建练习记录；不会调用 AI。")} /></Modal>
+      <Modal title={t("开始前确认")} open={confirming} confirmLoading={busy} okText={t("确认开始")} cancelText={t("暂不开始")} onOk={() => void confirmStart()} onCancel={() => { if (!busy) setConfirming(false); }}><p>{t("将使用")}{" "}<strong>{readiness?.title}</strong>{t("，并绑定目标面试 #")}{focus?.targetEventId}。</p>{targetLabel && <p><strong>{targetLabel}</strong></p>}<Alert type="info" showIcon message={t("只有确认后才会创建练习记录；不会调用 AI。")} /></Modal>
     </div>
   );
 }

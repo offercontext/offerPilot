@@ -6,6 +6,11 @@
 
 ## 1. 设置与认证
 
+设置入口于 2026-12-12 按 `6f8b47cf` 基线及本轮界面改动核对。
+
+- [侧栏](../../../web/src/layout/Sidebar.tsx)和[设置页](../../../web/src/components/SettingsView.tsx)的「通用与外观」共用 [ThemeProvider](../../../web/src/theme/ThemeContext.tsx)。主题存于本机 `op-theme`。[ThemedApp](../../../web/src/main.tsx) 为静态确认框和通知同步主题与语言。
+- 从[今日待办](../../../web/src/features/reminders/RemindersView.tsx)管理邮箱时，[AppShell](../../../web/src/layout/AppShell.tsx) 传入 `initialMail` 打开求职邮箱分组。`onOpenInbox` 返回今日待办，建议的预览和确认仍见[邮件地图](job-mail.md)。
+
 | 用户说法 | 前端 / API / 实现 | 排查边界与测试 |
 |---|---|---|
 | 模型配置、连接测试、fallback | [AISettingsDrawer](../../../web/src/components/AISettingsDrawer.tsx)、[chat service](../../../web/src/services/chat.ts) → [api.py](../../../src/offerpilot/api.py) `get_settings` / `update_settings` / `test_settings_provider` → [config](../../../src/offerpilot/config.py)、[ConfiguredAIClient](../../../src/offerpilot/ai/client.py) | 保存配置、测试连接、实际功能调用分别验证；某一链路不一定启用 fallback；[设置 API](../../../tests/test_settings_api.py) |

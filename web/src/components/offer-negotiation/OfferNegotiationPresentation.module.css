@@ -6,7 +6,6 @@
 .snapshotFacts, .briefSummary { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; font-size: 13px; line-height: 1.7; }
 .briefForm { gap: 9px; margin-bottom: 18px; }
 .briefForm label { font-size: 14px; font-weight: 550; margin-top: 10px; }
-.fieldError { color: var(--op-error); }
 .proposalCard { padding: 20px; border-color: var(--op-border); border-radius: 13px; box-shadow: var(--op-shadow-sm); }
 .proposalCardSelected { border-color: var(--op-primary); }
 .briefSummary, .customDimensionSummary { border-top-color: var(--op-border); }
@@ -90,7 +89,7 @@
 }
 
 .fieldError {
-  color: var(--op-danger, #dc2626);
+  color: var(--op-error);
   font-size: 12px;
 }
 
@@ -197,7 +196,7 @@
 
 .copyStatus {
   min-height: 0;
-  color: var(--op-danger, #dc2626);
+  color: var(--op-error);
   font-size: 12px;
 }
 

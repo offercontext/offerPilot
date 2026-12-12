@@ -1,3 +1,4 @@
+import { InboxOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button } from 'antd';
 import { t, useLocale } from '@/i18n';
@@ -22,12 +23,12 @@ export default function TodayInboxSummary({ onOpen }: { onOpen: () => void }) {
   const summary = summarizeTodayJobs(query.isError ? [] : query.data ?? []);
   return <section className={styles.card} aria-label={t('今日待办')}>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-      <div><h2>{t('今日待办')}</h2><p>{t('提醒、邮件待审和主动任务结果，在同一个地方处理。')}</p></div>
-      <Button onClick={onOpen}>{t('打开今日待办')}</Button>
+      <h2 className={styles.sectionHeading}><InboxOutlined /> {t('今日待办')}</h2>
+      <Button type="link" onClick={onOpen}>{t('打开今日待办')}</Button>
     </div>
     {query.isError ? <Alert type="warning" showIcon message={t('主动任务状态暂时无法读取，请到今日待办重试。')} />
       : query.isPending ? <p role="status">{t('正在读取任务状态')}</p>
-        : <p>{t('进行中 {active} · 需要检查 {attention} · 准备草稿 {drafts}', summary)}</p>}
+        : <p className={styles.inboxCounts}>{t('进行中 {active} · 需要检查 {attention} · 准备草稿 {drafts}', summary)}</p>}
     <JobMailPendingSummary onOpen={onOpen} />
   </section>;
 }

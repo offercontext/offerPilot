@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, lazy } from 'react';
+import { StrictMode, Suspense, lazy, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ConfigProvider, App as AntApp } from 'antd';
@@ -11,6 +11,7 @@ import { useLocale, initializeLocale, t } from './i18n';
 import { ThemeProvider, useThemeMode } from './theme/ThemeContext';
 import { lightTheme, darkTheme } from './theme/antdTheme';
 import './theme/tokens.css';
+import './theme/workspace.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,8 +22,20 @@ const queryClient = new QueryClient({
 function ThemedApp() {
   const { mode } = useThemeMode();
   const locale = useLocale();
+  const theme = mode === 'dark' ? darkTheme : lightTheme;
+  const language = locale === 'zh-CN' ? zhCN : enUS;
+  // Static confirmations and notifications mount outside the main React tree.
+  useLayoutEffect(() => {
+    ConfigProvider.config({
+      holderRender: children => (
+        <ConfigProvider button={{ autoInsertSpace: false }} theme={theme} locale={language}>
+          {children}
+        </ConfigProvider>
+      ),
+    });
+  }, [theme, language]);
   return (
-    <ConfigProvider locale={locale === 'zh-CN' ? zhCN : enUS} theme={mode === 'dark' ? darkTheme : lightTheme}>
+    <ConfigProvider button={{ autoInsertSpace: false }} locale={language} theme={theme}>
       <AntApp>
         <Suspense fallback={null}>{isDesktopHaru() ? <DesktopHaruWindow /> : <App />}</Suspense>
       </AntApp>

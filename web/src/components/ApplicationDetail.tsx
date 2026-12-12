@@ -30,7 +30,7 @@ import {
 import dayjs from 'dayjs';
 import { nextApplicationSchedule, scheduleLabel } from './KanbanBoard/nextSchedule';
 import JobDescriptionContent from './JobDescriptionContent';
-import type { Application } from '@/types/application';
+import { STATUS_COLORS, type Application } from '@/types/application';
 import type { Offer } from '@/types/offer';
 import type { PilotActionRequest } from '@/types/chat';
 import { listNotesByApp, createNote, deleteNote as removeNote, updateNote } from '@/services/notes';
@@ -1891,7 +1891,7 @@ export default function ApplicationDetail({ initialTab = 'overview', application
               </Title>
               <Text className={styles.positionSubtitle}>{application.position_name}</Text>
               <Space wrap className={styles.headerMeta}>
-              <Tag color={stageDataBlocked ? 'orange' : 'green'}>{stageLabel}</Tag>
+              <Tag className="op-status" style={{ '--status-color': stageDataBlocked ? 'var(--op-warning)' : STATUS_COLORS[application.status] } as React.CSSProperties}>{stageLabel}</Tag>
                 <Text type="secondary" className={styles.headerRecordedTime}>
                   {application.first_applied_at
                     ? t("投递时间：{value}", { value: formatWorkspaceDate(application.first_applied_at) })

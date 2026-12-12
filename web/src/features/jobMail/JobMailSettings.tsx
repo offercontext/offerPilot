@@ -101,6 +101,7 @@ export default function JobMailSettings() {
   const runLabels = { running: t("运行中"), completed: t("本次已完成"), failed: t("本次失败"), cancelled: t("已取消本次"), interrupted: t("已中断") };
   return <section className={styles.panel} aria-labelledby="job-mail-settings-title">
     <div className={styles.heading}><div><h3 className={styles.title} id="job-mail-settings-title">{t("求职邮箱")}</h3><p className={styles.muted}>{t("默认手动检查，邮件建议必须逐项核对确认。")}</p></div><span className={styles.status}>{query.isError ? t("状态待核对") : realReadingUnavailable ? t("已配置，本实例不读取") : connected ? connection.provider === 'synthetic' ? t("合成测试连接") : t("已连接") : t("未连接")}</span></div>
+    <div className={styles.actions}><Button type="primary" onClick={() => setImportOpen(true)}>{t("粘贴单封邮件")}</Button><span className={styles.muted}>{t("无需连接邮箱，粘贴后先预览。")}</span></div>
     <Alert type="info" showIcon message={t("求职邮件：安全连接与逐项确认")} description={t("真实 QQ 邮箱连接须通过本机原生凭据库和本地安全访问检查。你亲自验证后，还需另行确认保存凭据与读取范围，默认手动。AI 识别当前不可用；仅使用安全规则提出建议，不调用模型。")} />
     <div className={styles.stat}><span className={styles.muted}>{t("原生凭据能力")}</span><span>{secureQuery.isError ? t("读取失败，暂不接收授权码") : secureQuery.data?.configured ? t("已配置") : secureQuery.data?.available ? t("支持库可用") : t("当前不可用或尚未确认")}</span><span className={styles.muted}>{mailSecureCapabilityReason(secureQuery.isError ? undefined : secureQuery.data)}</span></div>
     {realReadingUnavailable && <Alert type="warning" showIcon message={t("已保存邮箱配置，但本实例当前不会读取邮件")} description={t("本实例未满足安全运行条件。若同目录另有持锁后端，它可能仍按原计划检查，请在该实例明确停止及清理凭据。普通启动或非持锁实例不能完成真实邮箱清理；可继续手动粘贴邮件。")} />}
@@ -143,7 +144,6 @@ export default function JobMailSettings() {
       </div>}
     </>}
     <div className={styles.actions}>
-      <Button onClick={() => setImportOpen(true)}>{t("粘贴单封邮件")}</Button>
       <Button onClick={() => setConnectionInfo(true)}>{realSetupAllowed ? t("安全配置 QQ 邮箱") : t("连接 QQ 邮箱说明")}</Button>
       {!connected && realCredential && !deletionPending && <Button danger disabled={unavailable} onClick={openDisconnect}>{t("删除本机邮箱凭据")}</Button>}
       {!connected && query.data?.capabilities.synthetic_connection && <Button disabled={unavailable} onClick={openScope}>{t("连接合成测试邮箱")}</Button>}

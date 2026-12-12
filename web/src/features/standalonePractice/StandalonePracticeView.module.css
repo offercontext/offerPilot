@@ -76,3 +76,13 @@
 .experiment span { color: var(--op-muted); font-size: 13px; }
 .experiment strong { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .card { padding: 20px 18px; } .title { font-size: 23px; } .experiment { gap: 8px; } .experiment > div { padding: 12px; } .steps { gap: 5px; } .steps li { gap: 5px; } .steps span { width: 23px; height: 23px; } .option { padding: 14px; } .actions > button { min-height: 40px; height: auto; white-space: normal; } }
+@media (max-width: 600px) {
+  .steps { margin-block: 12px; }
+  .experiment { margin-block: 12px; }
+  .experiment > div { padding: 8px 10px; gap: 3px; }
+  .experiment strong { font-size: 23px; }
+  .view > .card { padding: 14px 16px; margin-block: 10px; }
+  .card h2 { font-size: 17px; margin: 0; }
+  .card p { margin-block: 8px; }
+  .view > :global(.ant-btn-primary) { width: 100%; min-height: 42px; }
+}

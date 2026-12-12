@@ -53,10 +53,20 @@ export function BackupRestore() {
   };
   return <Space direction="vertical" style={{ width: '100%' }}>
     <Typography.Title level={5}>{t('从工作区 ZIP 恢复')}</Typography.Title>
+    <Typography.Text role="status" strong style={{ fontSize: 17 }}>{labels[receipt.state]}</Typography.Text>
+    {receipt.state === 'queued' && <Alert type="info" message={t('请完整退出并重启服务')} description={
+      t('桌面端完整退出后重新打开；网页端由服务运行者停止并重启后端，同时退出 CLI/MCP 等连接进程。刷新网页不会执行恢复。原目录保留，启动中断时下次启动自动回滚。')
+    } />}
+    {receipt.state === 'validated' && <Alert type="info" showIcon message={t('预检完成，尚未执行恢复。')} />}
+    {receipt.state === 'rolled_back' && <Alert type="info" showIcon message={t('本次恢复未生效，工作区已使用原数据。')} />}
     <Alert type="warning" showIcon message={t('恢复会替换当前工作区')} description={
-      t('覆盖数据库、简历、会话图片和知识附件。保留本机模型及登录设置；关闭自动写入、主动任务和外部授权，取消待处理知识任务，邮箱需重新连接。当前版本备份不含 Journal 指纹密钥，跨工作区不保证续记旧运行；桌面和浏览器偏好不在恢复范围内。')
+      <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+        <li>{t('覆盖数据库、简历、会话图片和知识附件。')}</li>
+        <li>{t('保留本机模型、登录设置、桌面和浏览器偏好。')}</li>
+        <li>{t('关闭自动写入、主动任务和外部授权，取消待处理知识任务，邮箱需重新连接。')}</li>
+        <li>{t('当前版本备份不含 Journal 指纹密钥，跨工作区不保证续记旧运行。')}</li>
+      </ul>
     } />
-    <Typography.Text role="status">{labels[receipt.state]}</Typography.Text>
     {error && <Alert type="error" showIcon message={error} />}
     <Space wrap>
       <Button disabled={busy} onClick={() => void action(getRestoreStatus)}>{t('刷新恢复状态')}</Button>
@@ -71,7 +81,9 @@ export function BackupRestore() {
         }} />
     </Space>
     {receipt.id && <Typography.Text copyable>{receipt.id}</Typography.Text>}
-    {receipt.sha256 && <Typography.Paragraph style={{ overflowWrap: 'anywhere' }}>SHA-256: {receipt.sha256}</Typography.Paragraph>}
+    {receipt.sha256 && <details><summary>{t('备份校验值')}</summary>
+      <Typography.Paragraph style={{ overflowWrap: 'anywhere' }} copyable>SHA-256: {receipt.sha256}</Typography.Paragraph>
+    </details>}
     {receipt.counts && <Typography.Paragraph>{Object.entries(receipt.counts).map(([key, count]) => `${counts[key] ?? key}: ${count}`).join(' · ')}</Typography.Paragraph>}
     {receipt.legacy && <Alert type="warning" message={t('旧包没有完整性清单：已检查结构和附件，但无法证明原始备份完整。')} />}
     {receipt.state === 'validated' && <>
@@ -86,8 +98,5 @@ export function BackupRestore() {
     </>}
     {['validated', 'queued'].includes(receipt.state) && <Button disabled={busy || unknown}
       onClick={() => void action(() => cancelRestore(receipt.id!))}>{t('取消恢复')}</Button>}
-    {receipt.state === 'queued' && <Alert type="info" message={t('请完整退出并重启服务')} description={
-      t('桌面端完整退出后重新打开；网页端由服务运行者停止并重启后端，同时退出 CLI/MCP 等连接进程。刷新网页不会执行恢复。原目录保留，启动中断时下次启动自动回滚。')
-    } />}
   </Space>;
 }

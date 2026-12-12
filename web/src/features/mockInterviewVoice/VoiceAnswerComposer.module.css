@@ -127,7 +127,7 @@
   inline-size: 48px;
   block-size: 48px;
   place-items: center;
-  color: #fff;
+  color: var(--op-on-primary);
   font-size: 20px;
   background: linear-gradient(145deg, var(--op-primary), var(--op-primary-strong));
   border-radius: 50%;
@@ -296,4 +296,10 @@
   }
 
   .waveform span { transition: none; }
+}
+
+@media (max-width: 640px) {
+  .readingBar { flex-wrap: wrap; gap: 6px; }
+  .readingBar .readingActions { margin-inline-start: auto; }
+  .readingActions :global(.ant-btn) { font-size: 13px; padding-inline: 9px; white-space: nowrap; }
 }

@@ -799,6 +799,11 @@ export default function KnowledgeSourcesView() {
             onSelect={(id) => {
               setSelectedSourceId(id);
               setHighlightEvidenceId(null);
+              if (window.matchMedia?.('(max-width: 760px)').matches) {
+                window.requestAnimationFrame(() => {
+                  document.querySelector('.knowledge-sources-layout.has-selection > :last-child')?.scrollIntoView?.({ block: 'start' });
+                });
+              }
             }}
           />
           {activeExternalSourceId ? <SourceDetailPanel
@@ -2298,6 +2303,7 @@ function JobsBlock({
       {!unavailable && data.jobs.length === 0 ? <Empty description={t("暂无处理记录")} /> : null}
       <List
         className="knowledge-jobs-list"
+        locale={{ emptyText: null }}
         dataSource={data.jobs}
         rowKey={(item) => item.id}
         renderItem={(item) => (

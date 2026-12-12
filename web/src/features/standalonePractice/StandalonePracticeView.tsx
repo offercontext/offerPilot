@@ -26,7 +26,7 @@ function Lesson({ reference }: { reference?: string }) {
   const url = commit && /^[a-f0-9]{40}$/.test(commit) ? sourcePrefix + commit + '/' + sourcePath : null;
   return <article className={styles.card}>
     <h2>{t("先做一个小实验")}</h2>
-    <div className={styles.experiment} aria-label={t("先做一个小实验")}>{[t("待确认"), t("首次确认"), t("重复确认")].map((label,i)=><div key={label}><span>{label}</span><strong>{i === 0 ? 0 : 1}</strong></div>)}</div><p>{t("同一个新增日程请求：待确认时有 0 条；确认后有 1 条；重复同一次确认，仍是 1 条，返回原日程编号。")}</p>
+    <div className={styles.experiment} aria-label={t("先做一个小实验")}>{[t("待确认"), t("首次确认"), t("重复确认")].map((label,i)=><div key={label}><span>{label}</span><strong>{i === 0 ? 0 : 1}</strong></div>)}</div><p>{t("重复确认同一次新增请求，只返回原日程编号。")}</p>
     <p>{t("请求超时只说明你还没有收到结果。恢复前，先确认能否用原操作凭证查到它，以及去重保证的适用范围。")}</p>
     <p>{t("示范只在内存中运行，不代表真实服务的并发或持久化保证。")}</p>
     {url ? <a href={url} target="_blank" rel="noreferrer">{t("阅读固定版本的实验原文（中文）")}</a> : null}

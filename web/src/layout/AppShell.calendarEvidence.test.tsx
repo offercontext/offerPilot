@@ -66,13 +66,13 @@ vi.mock('@/features/pipeline/ActionDetailDrawer', () => ({
 vi.mock('@/components/AddApplicationForm', () => ({ default: () => null }));
 vi.mock('@/components/ResumeUploadModal', () => ({ default: () => null }));
 vi.mock('@/components/AISettingsDrawer', () => ({ default: () => null }));
-vi.mock('./TopBar', () => ({ default: () => null }));
+vi.mock('./TopBar', () => ({ PageAction: () => null, default: () => null }));
 
 let container: HTMLDivElement;
 let root: Root;
 const title = '同一家公司 缺少下一步日程';
 const html = () => container.textContent ?? '';
-const quickBadge = () => container.querySelector('.ant-badge-count')?.getAttribute('title');
+const quickBadge = () => container.querySelector('nav[aria-label="主导航"] button[aria-label="今日"]')?.textContent?.match(/\d+$/)?.[0];
 const schedule = () => container.querySelector('section[aria-label="未来 7 天日程"]')!;
 const weeklyInterview = () => container.querySelector('button[aria-label^="本周面试，"]')!.getAttribute('aria-label');
 const optionIds = () => [...document.querySelectorAll('[role=option][id^="command-palette-option-"]')].map(item => item.id);

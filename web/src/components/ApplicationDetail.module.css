@@ -97,6 +97,12 @@
 .tabPanel {
   min-width: 0;
 }
+.tabPanel:not([hidden]):has(> [data-snoozed="true"]) {
+  display: flex;
+  flex-direction: column;
+}
+.tabPanel > [data-snoozed="true"] { order: -1; }
+
 
 .preparationGrid {
   display: grid;
@@ -512,6 +518,7 @@
 /* Application identity and the current schedule share the same reading order. */
 .header { margin:26px 0 18px; gap:12px; }
 .backButton { font-size:13px; }
+:global(.op-app-content) .detailWorkspace .header { margin-top: 0; gap: 10px; }
 .titleRow { align-items:center; flex-direction:row; gap:18px; }
 .stageIdentity { display:grid; grid-template-columns:54px minmax(0,1fr); column-gap:13px; align-items:center; }
 .companyMark { grid-row:1/4; width:54px; height:54px; display:grid; place-items:center; background:var(--op-tint,var(--surface-sunken)); color:var(--op-primary); border-radius:15px; font-size:25px; font-weight:650; }

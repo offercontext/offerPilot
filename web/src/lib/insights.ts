@@ -80,7 +80,7 @@ export function computeFunnel(apps: Application[]): FunnelStage[] {
   return [
     { key: 'applied', label: t("投递"), count: total, ratio: 1 },
     { key: 'screen', label: t("初筛"), count: inScreen, ratio: ratio(inScreen) },
-    { key: 'interview', label: t("面试"), count: inInterview, ratio: ratio(inInterview) },
+    { key: 'interview', label: t("面试或 Offer"), count: inInterview, ratio: ratio(inInterview) },
     { key: 'offer', label: 'Offer', count: inOffer, ratio: ratio(inOffer) },
   ];
 }

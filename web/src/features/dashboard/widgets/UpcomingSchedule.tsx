@@ -10,9 +10,11 @@ export default function UpcomingSchedule({
   events,
   sourceState,
   onOpenCalendar,
+  onOpenEvent,
 }: {
   events: ScheduleEvent[];
   sourceState: EventCollectionState;
+  onOpenEvent?: (event: ScheduleEvent) => void;
   onOpenCalendar?: () => void;
 }) {
   useLocale();
@@ -37,14 +39,15 @@ export default function UpcomingSchedule({
         upcoming.map((e) => {
           const d = dayjs(e.scheduled_at);
           return (
-            <div key={e.id} className={styles.schedItem}>
-              <time className={`${styles.schedDate} op-tnum`} dateTime={d.format('YYYY-MM-DD')}>
-                {d.format(t("M月D日"))}
+            <button type="button" key={e.id} className={styles.schedItem} onClick={() => onOpenEvent ? onOpenEvent(e) : onOpenCalendar?.()}>
+              <time className={`${styles.schedDate} op-tnum`} dateTime={e.scheduled_at}>
+                {!d.isSame(dayjs(), 'day') && d.format('M/D ')}{d.format('HH:mm')}
               </time>
-              <div className={styles.schedText}>
-                {e.company_name ?? t("安排")} {EVENT_TYPE_LABELS[e.event_type]} · {d.format('HH:mm')}
-              </div>
-            </div>
+              <span className={styles.schedText} data-event={e.event_type}>
+                <strong>{e.company_name ?? t("安排")} · {EVENT_TYPE_LABELS[e.event_type]}</strong>
+                <small>{[e.duration_minutes > 0 && t('{count} 分钟', { count: e.duration_minutes }), e.location || e.notes].filter(Boolean).join(' · ')}</small>
+              </span>
+            </button>
           );
         })
       )}

@@ -1,3 +1,5 @@
+import dayjs from 'dayjs';
+import { EVENT_TYPE_LABELS, type ScheduleEvent } from '@/types/event';
 import { pipelineActionId } from '@/lib/pipelineInsights';
 import { t, useLocale } from '@/i18n';
 import { Button, List, Space, Tag, Typography } from 'antd';
@@ -13,6 +15,7 @@ type DetailInsight = PipelineInsight & {
 };
 
 interface Props {
+  event?: ScheduleEvent;
   insight: PipelineInsight | null;
   open: boolean;
   onClose: () => void;
@@ -20,14 +23,14 @@ interface Props {
 }
 
 const PRIORITY_LABEL: Record<PipelineInsight['priority'], string> = {
-  p0: 'P0',
-  p1: 'P1',
-  p2: 'P2',
+  get p0() { return t('今日紧急'); },
+  get p1() { return t('需要关注'); },
+  get p2() { return t('后续跟进'); },
 };
 
 const getActionId = pipelineActionId;
 
-export default function ActionDetailDrawer({ insight, open, onClose, onRunAction }: Props) {
+export default function ActionDetailDrawer({ insight, event, open, onClose, onRunAction }: Props) {
   useLocale();
   const detail = insight as DetailInsight | null;
   const primaryAction = detail?.primaryAction as DetailAction | undefined;
@@ -36,7 +39,7 @@ export default function ActionDetailDrawer({ insight, open, onClose, onRunAction
   const title = detail?.title ? (
     <Space size={8} wrap>
       <Tag color={detail.priority === 'p0' ? 'red' : detail.priority === 'p1' ? 'orange' : 'blue'}>
-        {PRIORITY_LABEL[detail.priority]}
+        {event ? t('日程临近') : PRIORITY_LABEL[detail.priority]}
       </Tag>
       <Typography.Text strong>{detail.title}</Typography.Text>
     </Space>
@@ -54,6 +57,11 @@ export default function ActionDetailDrawer({ insight, open, onClose, onRunAction
             <Button type="link" className={styles.backButton} icon={<ArrowLeftOutlined />} onClick={onClose}>{t("返回工作台")}</Button>
             <div className={styles.detailTitle}>{title}</div>
           </div>
+          {event && <section className={styles.section}>
+            <Typography.Title level={4}>{dayjs(event.scheduled_at).format('M/D HH:mm')} · {EVENT_TYPE_LABELS[event.event_type]}</Typography.Title>
+            <p>{[event.company_name, event.position_name, event.location, event.duration_minutes > 0 && t('{count} 分钟', {count: event.duration_minutes})].filter(Boolean).join(' · ')}</p>
+            {event.notes && <p>{event.notes}</p>}
+          </section>}
           <section className={styles.section}>
             <Typography.Title level={5}>{t("为什么出现")}</Typography.Title>
             <Typography.Paragraph>{detail.reason}</Typography.Paragraph>

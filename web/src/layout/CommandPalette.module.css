@@ -1,0 +1,12 @@
+.palette :global(.ant-modal-content) { padding: 0; overflow: hidden; }
+.search { display: flex; align-items: center; padding-inline: 6px 14px; border-bottom: 1px solid var(--op-border); }
+.search input { font-size: 16px; }
+.results { max-height: min(62dvh, 530px); padding: 7px 11px 12px; overflow-y: auto; overscroll-behavior: contain; }
+.results h3, .results p { font-size: 13px; color: var(--op-muted); margin: 12px; }
+.results [role="option"] { display: flex; align-items: center; justify-content: space-between; min-height: 46px; border-radius: 9px; padding: 9px 13px; gap: 14px; cursor: pointer; overflow-wrap: anywhere; }
+.results small { font-size: 13px; color: var(--op-muted); flex-shrink: 0; max-width: 38%; }
+.results [aria-selected="true"] { background: var(--op-tint); color: var(--op-primary-strong); font-weight: 600; }
+@media (max-width: 600px) {
+  .palette:global(.ant-modal) :global(.ant-modal-content) { padding: 0; }
+  .results { max-height: min(51dvh, 420px); }
+}

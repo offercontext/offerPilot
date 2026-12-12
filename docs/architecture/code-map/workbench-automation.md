@@ -15,6 +15,11 @@
 
 ## 2. 展示候选与前端建议
 
+工作台入口于 2026-12-12 按 `6f8b47cf` 基线及本轮界面改动核对。
+
+- [AppShell](../../../web/src/layout/AppShell.tsx) 的 `applicationViewState` 由[看板筛选](../../../web/src/layout/BoardFilters.tsx)和[投递列表](../../../web/src/components/ApplicationListView.tsx)共用。切换视图保留筛选，今日待办仍从完整集合计算。
+- [快速打开](../../../web/src/layout/CommandPalette.tsx)按关键词检索投递、日程和简历。日程、简历由 `AppShell.openEvidence` 定位到具体记录，日程同时携带原定时间。见[键盘导航与目标选择测试](../../../web/src/layout/CommandPalette.accessibility.test.tsx)。
+
 [proactive/candidates.py](../../../src/offerpilot/proactive/candidates.py) 是共享资格入口：`reminder_source` / `source_candidate` / `upcoming_event_candidate` / `offer_candidate` → `list_display_candidates`。主体可为 application/application_event/offer，各有来源 revision、展示窗口和投递窗口；后两者不能合并。
 
 Offer 日期截止按请求 IANA 展示时区解释；Offer 和部分日程候选只有展示资格，没有后台投递窗口。普通日历有事件也不保证当前存在待办候选。规则固定样例见 [reminder-candidates.v1.json](../../../contracts/reminder-candidates.v1.json)。

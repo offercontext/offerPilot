@@ -36,7 +36,8 @@
 .todaySecondaryRow small { display: block; margin-top: 3px; color: var(--op-muted); }
 .todaySecondaryRow > span:last-child { color: var(--op-primary); white-space: nowrap; }
 .todayLowerGrid { display: grid; grid-template-columns: minmax(280px, 0.8fr) minmax(420px, 1.2fr); gap: 16px; align-items: start; }
-.analyticsCollapse { background: var(--op-surface); box-shadow: var(--op-shadow-sm); }
+.headerActions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 620px) { .headerActions { width: 100%; } .headerActions > button { flex: 1; } }
 .analyticsBody { display: grid; gap: 16px; }
 .kpiRow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .row2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; }
@@ -64,13 +65,15 @@
 }
 
 .funnelRow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.funnelLabel { font-size: 13px; color: var(--op-muted); width: 44px; flex-shrink: 0; }
+.funnelLabel { font-size: 13px; color: var(--op-muted); width: 90px; flex-shrink: 0; }
 .funnelBarWrap { flex: 1; height: 20px; background: var(--op-layout-bg); border-radius: 6px; overflow: hidden; }
 .funnelBar { height: 100%; border-radius: 6px; transition: width 0.4s var(--op-ease); }
 .funnelCount { font-size: 14px; width: 28px; text-align: right; flex-shrink: 0; }
 
-.bars { display: flex; gap: 6px; align-items: flex-end; height: 60px; }
-.bar { flex: 1; border-radius: 5px 5px 0 0; background: var(--op-gradient-brand); min-height: 4px; transition: height 0.4s var(--op-ease); }
+.bars { display: flex; gap: 6px; align-items: stretch; height: 96px; padding-top: 22px; }
+.bars > div { display: flex; align-items: end; }
+.bar { flex: 1; position: relative; border-radius: 5px 5px 0 0; background: var(--op-gradient-brand); min-height: 4px; transition: height 0.4s var(--op-ease); }
+.bar span { position: absolute; bottom: 100%; width: 100%; text-align: center; color: var(--op-ink); font-weight: 600; }
 .barLabel { font-size: 11px; color: var(--op-muted); text-align: center; margin-top: 4px; }
 
 .schedItem { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
@@ -1106,4 +1109,54 @@
   .readinessCard:active {
     transform: none;
   }
+}
+
+.day, .stack { display: grid; gap: 17px; align-items: start; min-width: 0; }
+.day { grid-template-columns: minmax(0, 1.33fr) minmax(0, 1fr); gap: 22px; }
+.stack { grid-template-columns: minmax(0,1fr); }
+.grid > :global(.op-page-heading) { margin-block: 0 7px; }
+.grid .card, .todaySecondary, .grid .weeklyMissionPanel {
+  border: 1px solid var(--op-border); border-radius: 15px;
+  box-shadow: var(--op-shadow-sm); background: var(--op-surface); padding: 21px;
+}
+.todayPrimary {
+  border: 1px solid color-mix(in srgb,var(--op-warning) 24%,var(--op-border));
+  background: linear-gradient(120deg,var(--op-surface), var(--op-action-soft));
+  color: var(--op-text);
+  box-shadow: var(--op-shadow-sm);
+}
+.focus, .nextAction { display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+.focus h2 { font-size: 27px; letter-spacing: -.6px; margin: 7px 0 4px; }
+.next { color: var(--op-warning-strong); border-radius: 6px; background: var(--op-action-soft); padding: 4px 9px; font-weight: 600; font-size: 13px; display: inline-block; }
+.focus time { text-align: right; flex: none; font: 700 39px/1.25 "Segoe UI",sans-serif; letter-spacing: -1px; color: var(--op-ink); }
+.focus small, .schedText small { display: block; font: 13px/1.6 var(--op-font-sans); letter-spacing: 0; color: var(--op-muted); }
+.nextAction { align-items: center; margin-top: 24px; flex-wrap: wrap; }
+.nextAction span { max-width: 100%; }
+.inboxCounts { margin: 8px 0 13px; color: var(--op-muted); }
+.grid .schedItem { text-align: left; display: grid; grid-template-columns: 92px minmax(0,1fr); width: 100%; margin: 0; gap: 16px; padding: 0; border: none; background: none; cursor: pointer; font: inherit; }
+.grid .schedDate { font-size: 13px; font-weight: 500; color: var(--op-muted); }
+.grid .schedText { padding: 0 0 23px 16px; border-left: 1px solid var(--op-border); position: relative; }
+.grid .schedItem:last-child .schedText { padding-bottom: 0; border-color: transparent; }
+.grid .schedText::before { content: ""; position: absolute; top: 6px; left: -6px; border: 1px solid var(--op-surface); border-radius: 50%; width: 9px; height: 9px; background: var(--op-primary); }
+.grid [data-event="written_test"]::before { background: var(--op-action); }
+.grid [data-event="deadline"]::before { background: var(--op-error); }
+.schedText small { margin-top: 4px; }
+.schedItem:hover strong, .todaySecondaryRow:hover strong { color: var(--op-primary); }
+.day .cardTitle, .day .sectionHeading { margin: 0; font-size: 17px; }
+.day .weeklyProgressTrack, .day .weeklyProgressHint { display: none; }
+.day .weeklyProgressTitle { font-size: 15px; margin: 6px 0; }
+.day .weeklyMetricGrid { grid-template-columns: 1fr; gap: 5px; }
+.day .missionMetric { min-height: 0; padding: 9px; box-shadow: none; }
+@media(max-width: 1120px) {
+  .day { grid-template-columns: minmax(0,1fr); gap: 16px; }
+}
+@media(max-width: 600px) {
+  .grid .card, .todaySecondary, .grid .weeklyMissionPanel, .todayPrimary { padding: 16px; }
+  .focus h2 { font-size: 23px; }
+  .focus time { font-size: 30px; }
+  .nextAction { margin-top: 17px; }
+  .nextAction > button { width: 100%; }
+  .grid .schedItem { grid-template-columns: 74px 1fr; gap: 9px; }
+  .grid .schedDate { white-space: normal; }
+  .day .sectionHeaderLine { flex-direction: row; align-items: center; flex-wrap: wrap; }
 }

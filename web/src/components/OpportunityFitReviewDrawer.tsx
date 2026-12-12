@@ -299,6 +299,7 @@ export default function OpportunityFitReviewDrawer({
   const triageRequestGenerationRef = useRef(0);
   const confirmRequestGenerationRef = useRef(0);
   const deepRequestGenerationRef = useRef(0);
+  const deepHeading = useRef<HTMLDivElement>(null);
   const activeAttemptRef = useRef<{ kind: 'triage' | 'deep_review'; key: string; generation: number } | null>(null);
   const onOwnerStateChangeRef = useRef(onOwnerStateChange);
   onOwnerStateChangeRef.current = onOwnerStateChange;
@@ -760,6 +761,11 @@ export default function OpportunityFitReviewDrawer({
       ) return;
       activeAttemptRef.current = null;
       setV2Deep(nextReview);
+      window.requestAnimationFrame?.(() => {
+        if (generation === reviewGenerationRef.current) {
+          deepHeading.current?.scrollIntoView?.({ block: 'start' });
+        }
+      });
       setActionError(null);
       persistDraft({
         deep: nextReview,
@@ -1183,7 +1189,7 @@ export default function OpportunityFitReviewDrawer({
           {v2Deep ? (
             <>
               <Divider />
-              <Typography.Title level={4}>{OPPORTUNITY_FIT_COPY.drawer.deepReview}</Typography.Title>
+              <div ref={deepHeading} style={{ scrollMarginTop: 16 }}><Typography.Title level={4}>{OPPORTUNITY_FIT_COPY.drawer.deepReview}</Typography.Title></div>
               {v2Deep.stage_status === 'source_conflict' ? (
                 <Alert type="warning" showIcon message={OPPORTUNITY_FIT_COPY.drawer.sourceChanged} />
               ) : v2Deep.proposal ? <V2ProposalView proposal={v2Deep.proposal} /> : <Spin />}
@@ -1284,7 +1290,7 @@ export default function OpportunityFitReviewDrawer({
 
           {review.deep_review ? (
             <>
-              <Typography.Title level={4}>{OPPORTUNITY_FIT_COPY.drawer.deepReview}</Typography.Title>
+              <div ref={deepHeading} style={{ scrollMarginTop: 16 }}><Typography.Title level={4}>{OPPORTUNITY_FIT_COPY.drawer.deepReview}</Typography.Title></div>
               <Typography.Paragraph>{OPPORTUNITY_FIT_COPY.drawer.recommendedPath}：{opportunityFitRecommendedPathLabel(review.deep_review.recommended_path)}</Typography.Paragraph>
               {review.deep_review.strengths.map((item) => (
                 <ReviewItem key={item.id} statement={item.statement} refs={item.evidence_refs} />

@@ -56,7 +56,7 @@ export default function OfferCard({ offer, selectable = true, selected, onToggle
           <Text strong className={styles.company} title={offer.company_name}>{offer.company_name}</Text>
         </Space>
       }
-      extra={<Tag color={OFFER_STATUS_COLORS[offer.status]}>{OFFER_STATUS_LABELS[offer.status]}</Tag>}
+      extra={<Tag className="op-status" style={{ '--status-color': OFFER_STATUS_COLORS[offer.status] } as React.CSSProperties}>{OFFER_STATUS_LABELS[offer.status]}</Tag>}
     >
       <div className={styles.position} title={offer.position_name}>{offer.position_name}</div>
       <div className={styles.salaryGrid}>

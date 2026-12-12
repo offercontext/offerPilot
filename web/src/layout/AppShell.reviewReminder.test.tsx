@@ -123,7 +123,7 @@ vi.mock('@/components/InterviewReviewProposalDrawer', () => ({
 vi.mock('@/components/AddApplicationForm', () => ({ default: () => null }));
 vi.mock('@/components/ResumeUploadModal', () => ({ default: () => null }));
 vi.mock('@/components/AISettingsDrawer', () => ({ default: () => null }));
-vi.mock('./TopBar', () => ({ default: () => null }));
+vi.mock('./TopBar', () => ({ PageAction: () => null, default: () => null }));
 
 let container: HTMLDivElement;
 let root: Root;

@@ -93,7 +93,7 @@ export default function ApplicationListView({
       dataIndex: 'status',
       width: 120,
       render: (value: ApplicationStatus) => (
-        <Tag color={STATUS_COLORS[value]}>{STATUS_LABELS[value]}</Tag>
+        <Tag className="op-status" style={{ '--status-color': STATUS_COLORS[value] } as React.CSSProperties}>{STATUS_LABELS[value]}</Tag>
       ),
     },
     {

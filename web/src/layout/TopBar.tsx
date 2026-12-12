@@ -1,6 +1,6 @@
 import { t, useLocale } from '@/i18n';
 import { Button } from 'antd';
-import { PlusOutlined, SearchOutlined, SettingOutlined } from '@ant-design/icons';
+import { BellOutlined, PlusOutlined, RobotOutlined, SearchOutlined, SettingOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { ReactNode } from 'react';
 import styles from './TopBar.module.css';
@@ -16,7 +16,9 @@ export interface TopBarAction {
 export interface TopBarProps {
   compact?: boolean;
   summary?: string;
-  primaryAction?: TopBarAction;
+  title?: string;
+  onReminders?: () => void;
+  onPilot?: () => void;
   onSearch: () => void;
   onOpenSettings: () => void;
 }
@@ -29,11 +31,15 @@ function greeting(): string {
   return t("晚上好，今天辛苦了");
 }
 
-export default function TopBar({ primaryAction, onSearch, onOpenSettings, summary, compact = false }: TopBarProps) {
+export default function TopBar({ title, onPilot, onReminders, onSearch, onOpenSettings, summary, compact = false }: TopBarProps) {
   useLocale();
   return (
     <header className={`${styles.topbar} ${compact ? styles.compact : ''} op-topbar`}>
-      {!compact ? <div className={styles.greetingBlock}>
+      {title ? <div className={styles.location}>
+        <img width={27} height={27} src="/offerpilot.svg" alt="" />
+        <strong>{title}</strong>
+        {summary && <small>{summary}</small>}
+      </div> : !compact ? <div className={styles.greetingBlock}>
         <div className={styles.greeting}>
           {greeting()}
         </div>
@@ -44,28 +50,35 @@ export default function TopBar({ primaryAction, onSearch, onOpenSettings, summar
       </div> : null}
       <div className={`${styles.actions} op-topbar-actions`}>
         <Button className={styles.actionButton} icon={<SearchOutlined />} onClick={onSearch} aria-label={t("快速打开")}>
-          {t("快速打开")}<span style={{ opacity: 0.6, marginLeft: 4 }}>{typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</span>
+          <span className={styles.search}>{t("快速打开")}</span><kbd>{typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
         </Button>
+        {onReminders && <Button type="text" aria-label={t('打开今日待办')} icon={<BellOutlined />} onClick={onReminders} />}
+        {onPilot && <Button type="text" aria-label={t('打开 Pilot 工作区')} icon={<RobotOutlined />} className={styles.desktop} onClick={onPilot} />}
         <Button
-          className={styles.actionButton}
+          type="text"
+          className={styles.settings}
           icon={<SettingOutlined />}
           onClick={onOpenSettings}
           aria-label={t("设置")}
         />
-        {primaryAction ? (
-          <Button
-            className={styles.primaryAction}
-            type="primary"
-            icon={primaryAction.icon ?? <PlusOutlined />}
-            onClick={primaryAction.onClick}
-            aria-label={primaryAction.ariaLabel ?? primaryAction.label}
-            disabled={primaryAction.disabled}
-          >
-            {primaryAction.label}
-          </Button>
-        ) : null}
         <div className={styles.fallbackDock} data-pilot-mascot-global-dock />
       </div>
     </header>
+  );
+}
+
+export function PageAction({ primaryAction }: { primaryAction?: TopBarAction }) {
+  if (!primaryAction) return null;
+  return (
+    <Button
+      className={styles.primaryAction}
+      type="primary"
+      icon={primaryAction.icon ?? <PlusOutlined />}
+      onClick={primaryAction.onClick}
+      aria-label={primaryAction.ariaLabel ?? primaryAction.label}
+      disabled={primaryAction.disabled}
+    >
+      {primaryAction.label}
+    </Button>
   );
 }

@@ -1,74 +1,36 @@
+.topbar, .location, .actions { display: flex; align-items: center; gap: 10px; }
 .topbar {
-  display: flex;
-  align-items: center;
+  flex: none;
+  min-height: 65px;
+  padding: 10px var(--page-padding);
   justify-content: space-between;
-  gap: 20px;
-  padding: 18px 24px;
+  background: var(--op-surface);
+  border-bottom: 1px solid var(--op-border);
 }
-
-.greetingBlock {
-  min-width: 0;
+.location, .greetingBlock { min-width: 0; color: var(--op-ink); }
+.location strong { font-size: 15px; overflow-wrap: anywhere; }
+.location img, .actions .settings, .fallbackDock:empty { display: none; }
+.location small, .date { font-size: 13px; color: var(--op-muted); }
+.actions { gap: 7px; color: var(--op-muted); }
+.actions button { color: inherit; font-size: 17px; }
+.actions .actionButton {
+  width: 217px;
+  height: 38px;
+  padding: 0 10px 0 13px;
+  font-size: 14px;
+  border-color: var(--op-border);
+  background: var(--surface-sunken);
+  box-shadow: none;
 }
-
-.compact { justify-content: flex-end; padding-block: 10px; }
-
-.greeting {
-  overflow: hidden;
-  color: var(--op-ink);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.search { flex: 1; text-align: left; }
+.actionButton kbd { border: 1px solid var(--op-border); border-radius: 5px; padding: 0 6px; font: 12px/20px var(--op-font-sans); background: var(--op-surface); }
+.primaryAction { min-height: 40px; }
+@media(max-width: 760px) {
+  .topbar { min-height: 55px; padding: 5px 10px 5px 17px; }
+  .compact { padding-inline-start: 8px; }
+  .location img { display: block; }
+  .actions .settings { display: inline-flex; }
+  .actions .desktop, .actions .search, .actionButton kbd, .location small { display: none; }
+  .actions { gap: 2px; }
+  .actions button, .actions .actionButton { width: 41px; height: 44px; background: none; border: 0; padding: 0; font-size: 18px; }
 }
-
-.date {
-  margin-top: 2px;
-  color: var(--op-muted);
-  font-size: 12px;
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.actionButton,
-.primaryAction {
-  min-width: 40px;
-  min-height: 40px;
-}
-
-.actionButton:focus-visible,
-.primaryAction:focus-visible {
-  outline: 2px solid var(--op-primary);
-  outline-offset: 2px;
-  box-shadow: var(--op-focus-ring);
-}
-
-@media (max-width: 720px) {
-  .topbar {
-    align-items: flex-start;
-    flex-direction: column;
-    padding: 16px;
-  }
-
-  .actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-  .compact { align-items: flex-end; padding-block: 8px; }
-  .compact .actions { justify-content: flex-end; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .actionButton,
-  .primaryAction {
-    transition: none;
-  }
-}
-
-.fallbackDock:empty { display: none; }

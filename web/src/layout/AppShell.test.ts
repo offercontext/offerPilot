@@ -313,8 +313,11 @@ describe('AppShell source contract', () => {
     expect(source).toContain('const openEvidence = (target: EvidenceTarget) => {');
     expect(source).toContain("if (view === 'pilot' && !pilotRailAvailable) {");
     expect(source).toContain('assistantSurface.closeSurface();');
-    expect(source).toContain('onOpenEvidence={openEvidence}');
-    expect(source.match(/onOpenEvidence=\{openEvidence\}/g)).toHaveLength(1);
+    for (const component of ['PilotWorkspace', 'CommandPalette']) {
+      const start = source.indexOf(`<${component}`);
+      expect(start).toBeGreaterThan(-1);
+      expect(source.slice(start, source.indexOf('/>', start))).toContain('onOpenEvidence={openEvidence}');
+    }
   });
 
   it('passes exact evidence focus targets to their destination views', () => {

@@ -1,0 +1,126 @@
+.op-app-shell {
+  --page-padding: clamp(20px, 2.25vw, 40px);
+  font-variant-numeric: tabular-nums;
+}
+.op-app-main .op-app-content { padding: 22px var(--page-padding) 32px; }
+.op-app-content:focus { outline: none; }
+.op-app-content:focus-visible { box-shadow: none; }
+.op-app-content > .op-module-tabs:first-child { margin-top: -8px; }
+.op-module-tabs .ant-tabs-nav { margin-bottom: 21px; }
+.op-module-tabs .ant-tabs-tab { min-height: 50px; padding: 10px 1px; font-weight: 550; }
+.op-module-tabs .ant-tabs-ink-bar.ant-tabs-ink-bar { height: 3px; }
+.op-module-tabs .ant-tabs-extra-content { padding-left: 10px; }
+.op-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-block: 5px 21px;
+}
+.op-page-heading h1 { margin: 0; font-size: 27px; line-height: 1.38; color: var(--op-ink); font-weight: 680; letter-spacing: -.5px; }
+.op-page-heading small { display: block; color: var(--op-muted); font-size: 14px; margin-top: 5px; }
+.op-page-heading > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.op-switch-tabs .ant-tabs-nav::before, .op-switch-tabs .ant-tabs-ink-bar { display: none; }
+.op-switch-tabs .ant-tabs-nav-list { padding: 4px; border: 1px solid var(--op-border); border-radius: 11px; }
+.op-switch-tabs .ant-tabs-tab { min-height: 34px; margin: 0; padding: 5px 16px; border-radius: 7px; }
+.op-switch-tabs .ant-tabs-tab + .ant-tabs-tab { margin-left: 2px; }
+.op-switch-tabs .ant-tabs-tab-active { background: var(--op-surface); box-shadow: var(--op-shadow-sm); }
+.ant-app .ant-btn { border-radius: 9px; }
+.ant-app { color: var(--op-text); }
+.ant-app :where(h1,h2,h3,h4) { color: var(--op-ink); text-wrap: pretty; }
+.ant-btn.op-ai-btn:not(:disabled, .ant-btn-disabled, [aria-disabled="true"]) { color: #fff; }
+.ant-drawer .ant-drawer-header { padding: 18px 22px; }
+.ant-drawer .ant-drawer-title, .ant-modal .ant-modal-title { font-size: 19px; line-height: 1.4; overflow-wrap: anywhere; }
+.ant-modal .ant-modal-title { padding-inline-end: 26px; }
+.ant-drawer .ant-drawer-header-title, .ant-space-item, .ant-flex > * { min-width: 0; }
+.ant-drawer .ant-drawer-extra { margin-inline-start: 12px; }
+.ant-drawer .ant-drawer-footer { padding: 14px 22px; }
+.ant-modal .ant-modal-body { min-width: 0; }
+.ant-modal .ant-modal-header { margin-bottom: 16px; }
+.ant-modal .ant-modal-footer { padding-top: 14px; border-top: 1px solid var(--op-border); }
+.ant-modal .ant-modal-content, .ant-popover .ant-popover-inner, .ant-drawer .ant-drawer-content { overflow-wrap: anywhere; }
+.ant-card .ant-card-head-title { text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+.ant-card .ant-card-extra { margin-inline-start: 8px; }
+.ant-alert.ant-alert-success { background: var(--op-success-soft); }
+.ant-alert.ant-alert-error { background: var(--op-error-soft); }
+.ant-alert.ant-alert-warning { background: var(--op-action-soft); }
+.ant-alert.ant-alert-info { background: var(--op-info-soft); }
+.ant-alert .ant-alert-message { font-weight: 550; }
+.ant-segmented .ant-segmented-item-disabled .ant-segmented-item-label { color: var(--op-muted); }
+.ant-tag { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.ant-tag.ant-tag-purple { color: var(--op-primary-strong); background: var(--op-tint); }
+.ant-tag.op-status { background: color-mix(in srgb, var(--status-color) 10%, var(--op-surface)); border-color: transparent; color: color-mix(in srgb, var(--status-color) 42%, var(--op-ink)); }
+.ant-tag:is(.ant-tag-green,.ant-tag-cyan,.ant-tag-success) { color: var(--op-success); background: var(--op-success-soft); }
+.ant-tag:is(.ant-tag-gold,.ant-tag-orange,.ant-tag-warning) { color: var(--op-warning-strong); background: var(--op-action-soft); }
+.ant-tag:is(.ant-tag-blue,.ant-tag-geekblue,.ant-tag-processing) { color: var(--op-info); background: var(--op-info-soft); }
+.ant-tag:is(.ant-tag-red,.ant-tag-error) { color: var(--op-error); background: var(--op-error-soft); }
+.ant-app .ant-btn-link { box-shadow: none; }
+.ant-form-vertical .ant-form-item-label > label { color: var(--op-text); font-weight: 550; }
+.ant-form-vertical .ant-form-item .ant-form-item-label { padding-bottom: 6px; }
+.ant-popover .ant-popover-inner { max-width: min(440px, calc(100vw - 24px)); }
+.ant-popconfirm .ant-popconfirm-buttons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.ant-modal-wrap .ant-modal { top: max(24px, 6dvh); }
+.ant-modal-wrap .ant-modal-centered .ant-modal { top: 0; }
+.ant-modal-wrap .ant-modal-content { max-height: 88dvh; display: flex; flex-direction: column; }
+.ant-modal-wrap .ant-modal-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.ant-modal-wrap .ant-modal-body:has(.ant-form) { padding: 3px; margin: -3px; }
+@media (max-width: 760px) {
+  .op-app-shell { --page-padding: 15px; flex-direction: column !important; }
+  .op-app-main { width: 100%; flex: 1 1 0; }
+  .op-app-main .op-app-content { padding: 17px var(--page-padding) 24px; }
+  .op-module-tabs .ant-tabs-nav { margin-bottom: 16px; }
+  .op-module-tabs .ant-tabs-tab { min-height: 44px; }
+  .op-module-tabs .ant-tabs-tab + .ant-tabs-tab { margin-left: 18px; }
+  .op-switch-tabs .ant-tabs-tab + .ant-tabs-tab { margin-left: 0; }
+  .op-switch-tabs .ant-tabs-tab { min-height: 36px; }
+  .op-module-tabs .ant-tabs-extra-content button { padding-inline: 10px; }
+  .op-page-heading { gap: 8px; flex-wrap: wrap; margin-block: 2px 16px; }
+  .op-page-heading h1 { font-size: 23px; }
+  .op-page-heading small { font-size: 13px; }
+  .ant-modal-wrap .ant-modal { margin-inline: auto; max-width: calc(100vw - 20px); top: 12px; padding-bottom: 12px; }
+  .ant-modal-wrap .ant-modal-content { max-height: calc(100dvh - 24px); padding: 18px 15px; }
+  .ant-modal .ant-modal-footer { flex-wrap: wrap; }
+  .ant-drawer .ant-drawer-body { padding: 16px; }
+  .ant-drawer .ant-drawer-content-wrapper { max-width: 100%; }
+  .ant-drawer .ant-drawer-header { padding: 13px 15px; flex-wrap: wrap; gap: 10px; }
+  .ant-drawer .ant-drawer-extra { max-width: 100%; margin-inline-start: auto; }
+  .ant-drawer .ant-drawer-extra .ant-space, .ant-drawer .ant-drawer-footer .ant-space { flex-wrap: wrap; }
+  .ant-drawer .ant-drawer-title, .ant-modal .ant-modal-title { font-size: 17px; }
+  .ant-drawer .ant-drawer-close { margin-inline-end: 7px; }
+  .ant-drawer .ant-drawer-footer { padding: 12px 15px max(env(safe-area-inset-bottom),12px); }
+  .ant-card .ant-card-body { padding: 16px; }
+  .ant-card .ant-card-head { padding: 12px 16px; }
+  .ant-card .ant-card-head-wrapper { gap: 8px; flex-wrap: wrap; }
+  .ant-card .ant-card-extra { max-width: 100%; margin-inline-start: 0; }
+  .ant-btn:not(.ant-btn-sm) { min-height: 40px; }
+  .ant-btn.ant-btn-sm { min-height: 32px; }
+  .ant-btn:not(.ant-btn-icon-only) { height: auto; white-space: normal; flex-shrink: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .ant-form-item .ant-select, .ant-form-item .ant-picker { max-width: 100%; }
+  .ant-dropdown, .ant-select-dropdown { max-width: calc(100vw - 16px); }
+  .ant-select-dropdown .ant-select-item { min-height: 40px; }
+  .ant-select-dropdown .ant-select-item-option-content { white-space: normal; overflow-wrap: anywhere; }
+  .ant-typography, .ant-alert, .ant-descriptions-item-content { overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .op-app-shell *, .ant-drawer *, .ant-modal * { transition-duration: 0s !important; }
+}
+@media (max-width: 700px) {
+  .op-app-main .op-app-content-calendar { overflow-y: auto; display: block; }
+  .op-app-content-calendar .op-view-enter { display: block; height: auto; }
+}
+.op-board-filters { display: flex; align-items: center; gap: 10px; }
+.op-board-filters .op-filter-toggle { display: none; }
+.op-board-filters .ant-input-affix-wrapper { width: 220px; }
+.op-board-filters .ant-select { width: 132px; }
+@media (max-width: 840px) {
+  .op-switch-tabs .ant-tabs-nav { flex-wrap: wrap; row-gap: 8px; }
+  .op-switch-tabs .ant-tabs-nav-wrap { flex: 0 1 auto; }
+  .op-switch-tabs .ant-tabs-extra-content { margin-left: auto; }
+  .op-board-filters .op-filter-toggle { display: inline-flex; }
+  .op-board-filters[data-expanded="false"] > :not(.op-filter-toggle) { display: none; }
+  .op-switch-tabs .ant-tabs-extra-content:has([data-expanded="true"]) { width: 100%; padding: 0; }
+  .op-board-filters[data-expanded="true"] { flex-wrap: wrap; gap: 8px; }
+  .op-board-filters .ant-input-affix-wrapper { flex: 1 1 100%; order: -1; }
+  .op-board-filters .ant-select { flex: 1; order: 0; min-width: 108px; }
+  .op-board-filters .op-filter-toggle { order: 1; }
+}

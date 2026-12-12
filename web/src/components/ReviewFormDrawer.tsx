@@ -185,37 +185,39 @@ export default function ReviewFormDrawer({
                 type: lockedEvent && Number.isSafeInteger(event.round) && event.round > 0
                   ? t("第 {value0} 轮", { value0: event.round })
                   : event.subtype || t('面试', undefined, 'interview.event'),
-                date: event.scheduled_at,
+                date: Number.isFinite(Date.parse(event.scheduled_at))
+                  ? new Date(event.scheduled_at).toLocaleString(getLocale(), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+                  : event.scheduled_at,
               }),
             }))}
           />
         </Form.Item>
 
-        <Space style={{ width: '100%', display: lockedEvent ? 'none' : undefined }} align="start" wrap>
+        <div className={styles.metadataFields} hidden={Boolean(lockedEvent)}>
           <Form.Item
             name="company"
             label={t("公司")}
             rules={[{ required: true, message: t("请输入公司") }]}
-            style={{ flex: '1 1 220px', minWidth: 220 }}
+            style={{ flex: '1 1 135px', minWidth: 0 }}
           >
             <Input placeholder={t("公司")} />
           </Form.Item>
-          <Form.Item name="position" label={t("岗位")} style={{ flex: '1 1 220px', minWidth: 220 }}>
+          <Form.Item name="position" label={t("岗位")} style={{ flex: '1 1 135px', minWidth: 0 }}>
             <Input placeholder={t("岗位")} />
           </Form.Item>
-        </Space>
+        </div>
 
-        <Space style={{ width: '100%' }} align="start" wrap>
-          <Form.Item hidden={Boolean(lockedEvent)} name="round" label={t("轮次")} style={{ flex: '1 1 140px', minWidth: 140 }}>
+        <div className={styles.metadataFields}>
+          <Form.Item hidden={Boolean(lockedEvent)} name="round" label={t("轮次")} style={{ flex: '1 1 86px', minWidth: 0 }}>
             <Input placeholder={t("一面")} />
           </Form.Item>
-          <Form.Item name="date" label={t("日期")} style={{ flex: '1 1 140px', minWidth: 140 }}>
-            <Input placeholder="2026-07-01" />
+          <Form.Item name="date" label={t("日期")} style={{ flex: '1 1 132px', minWidth: 0 }}>
+            <Input placeholder="YYYY-MM-DD" />
           </Form.Item>
-          <Form.Item name="mood" label={t("心情")} style={{ flex: '1 1 140px', minWidth: 140 }}>
+          <Form.Item name="mood" label={t("心情")} style={{ flex: '1 1 86px', minWidth: 0 }}>
             <Select options={MOOD_OPTIONS.map((option) => ({ ...option }))} allowClear placeholder={t("选择")} />
           </Form.Item>
-        </Space>
+        </div>
 
         <Form.Item name="questions" label={t("面试问题")}>
           <Input.TextArea rows={4} placeholder={t("记录被问到的问题")} />

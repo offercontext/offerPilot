@@ -74,7 +74,7 @@
 .turn { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 16px; position: relative; padding: 0 0 26px; }
 .turn:not(:last-child)::after { position: absolute; top: 40px; bottom: 0; left: 18px; width: 1px; background: var(--op-border); content: ''; }
 .turnMarker { z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--op-border-strong); border-radius: 50%; background: var(--op-layout-bg); color: var(--op-muted-strong); font-size: 11px; font-weight: 800; }
-.activeTurn .turnMarker { border-color: var(--op-primary); background: var(--op-primary); color: white; box-shadow: 0 0 0 5px color-mix(in srgb, var(--op-primary) 14%, transparent); }
+.activeTurn .turnMarker { border-color: var(--op-primary); background: var(--op-primary); color: var(--op-on-primary); box-shadow: 0 0 0 5px color-mix(in srgb, var(--op-primary) 14%, transparent); }
 .turnBody { min-width: 0; padding: 2px 0 0; }
 .turnMeta { display: flex; align-items: center; gap: 8px; min-height: 22px; color: var(--op-muted-strong); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .turnMeta :global(.ant-tag) { margin-inline-end: 0; color: var(--op-primary-strong); border-color: color-mix(in srgb, var(--op-primary) 24%, var(--op-border)); background: color-mix(in srgb, var(--op-primary) 8%, var(--op-surface)); font-size: 10px; }
@@ -192,7 +192,8 @@
   .topbar > :first-child :global(.anticon) { font-size: 16px; }
   .titleBlock h1 { font-size: 18px; }
   .topActions { grid-column: 1 / -1; justify-content: space-between; }
-  .topActions :global(.ant-btn) { flex: 1; }
+  .topActions { gap: 6px; flex-wrap: wrap; }
+  .topActions :global(.ant-btn) { flex: 1 0 auto; padding-inline: 8px; font-size: 13px; white-space: nowrap; }
   .timelineHeader h2 { font-size: 21px; }
   .turn h3 { font-size: 19px; }
   .candidateMessage { max-width: 92%; }

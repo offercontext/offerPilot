@@ -327,6 +327,7 @@ export default function InterviewStoryDrawer({ open, draft, onDraftChange, onClo
   const [candidates, setCandidates] = useState<InterviewStorySourceCandidates | null>(null);
   const [candidatesLoading, setCandidatesLoading] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const reviewStart = useRef<HTMLDivElement>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [previewConfirmed, setPreviewConfirmed] = useState(false);
   const [assertion, setAssertion] = useState('');
@@ -389,6 +390,10 @@ export default function InterviewStoryDrawer({ open, draft, onDraftChange, onClo
     ? Math.max(1, Math.ceil((draft.retryAvailableAt - nowMs) / 1000))
     : 0;
   const normalProposal = draft.proposal?.proposal_status === 'normal' ? draft.proposal : null;
+  const reviewStep = normalProposal ? 'draft' : showPreview ? authoringMode : null;
+  useEffect(() => {
+    if (open && reviewStep) reviewStart.current?.scrollIntoView?.({ block: 'start' });
+  }, [open, reviewStep]);
   const manualContent = useMemo(() => normalizedManualContent(draft.manualContent), [draft.manualContent]);
   const manualTargets = useMemo(() => manualEvidenceTargets(manualContent), [manualContent, locale]);
   const manualEvidenceSources = useMemo<ManualEvidenceSource[]>(() => {
@@ -769,6 +774,7 @@ export default function InterviewStoryDrawer({ open, draft, onDraftChange, onClo
           {draft.entrypoint === 'ui' ? <Button onClick={() => { setAuthoringMode('manual'); setShowPreview(true); }}>{t("手动编写并保存")}</Button> : null}
         </Space>
       ) : null}
+      {reviewStep && <div aria-hidden="true" ref={reviewStart} style={{ scrollMarginTop: 12 }} />}
       {sourceSelected && !draft.proposal && showPreview && authoringMode === 'proposal' ? (
         <>
           <p style={{ margin: '0 0 8px' }}>{t("生成建议前请确认来源")}</p>

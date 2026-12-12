@@ -223,7 +223,7 @@ export default function PilotMascot({
 
   // Reserve the sidebar's real free space instead of covering global controls.
   // Keep the canvas in its original React tree so navigation does not remount it.
-  const sidebarBounds = !studioPlacement && !fallbackDock && !loadFailed
+  const sidebarBounds = !studioPlacement && !loadFailed
     ? sidebarDock?.getBoundingClientRect() : undefined;
   const sidebarRect = sidebarBounds && sidebarBounds.width > 0 && sidebarBounds.height > 0 ? sidebarBounds : undefined;
   const frame = loadFailed ? MASCOT_FRAME.fallback : sidebarRect || fallbackDock || compact || panelOpen || placement === 'pilot-page' || (studioPlacement && viewport.height < 740)
@@ -234,7 +234,7 @@ export default function PilotMascot({
   const fitZoom = sidebarRect ? Math.min(normalizedZoom, sidebarRect.width / frame.width, sidebarRect.height / frame.height) : normalizedZoom;
   const frameWidth = Math.round(frame.width * (loadFailed ? 1 : fitZoom) * 10) / 10;
   const frameHeight = Math.round(frame.height * (loadFailed ? 1 : fitZoom) * 10) / 10;
-  const listTable = fallbackDock && !loadFailed
+  const listTable = fallbackDock && !sidebarRect && !loadFailed
     ? document.querySelector<HTMLElement>('[data-pilot-mascot-safe-area]')
     : null;
   const listTableRect = listTable?.getBoundingClientRect();
@@ -268,7 +268,7 @@ export default function PilotMascot({
       .filter((rect): rect is DOMRect => Boolean(rect && rect.width > 0 && rect.height > 0))
     : fallbackDock && !loadFailed
       ? Array.from(document.querySelectorAll<HTMLElement>(
-        '[data-pilot-mascot-safe-area], [data-pilot-mascot-toolbar], .op-topbar, .op-sidebar',
+        '[data-pilot-mascot-safe-area], [data-pilot-mascot-toolbar], .op-page-heading, .op-topbar, .op-sidebar',
       )).map((element) => element.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0)
       : [];
   const safeAreas: PilotMascotRect[] = measuredSafeAreas.map((rect) => ({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }));

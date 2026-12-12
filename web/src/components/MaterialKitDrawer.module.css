@@ -385,3 +385,5 @@
 .actionBar { gap:8px !important; }
 .actionBar :global(.ant-space-item) { min-width:0; }
 @media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr);}.contextPanel{position:static;}.editorTabs{gap:18px;}.editorTabs button{font-size:13px;}.section{padding:18px;}}
+
+.sectionHeader > :global(.ant-tag) { align-self: flex-start; }

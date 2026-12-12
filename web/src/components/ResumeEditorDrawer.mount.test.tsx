@@ -87,7 +87,7 @@ function renderEditor() {
 
 function findButton(label: string): HTMLButtonElement {
   const button = Array.from(container?.querySelectorAll('button') ?? [])
-    .find((item) => item.textContent?.includes(label));
+    .find((item) => item.textContent?.replace(/\s/g, '').includes(label.replace(/\s/g, '')));
   if (!(button instanceof HTMLButtonElement)) throw new Error(`button not found: ${label}`);
   return button;
 }

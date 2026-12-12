@@ -6,7 +6,9 @@ import { localizedModal } from '@/i18n/modal';
 import { t, useLocale, getLocale, setLocale } from '@/i18n';
 import JobMailSettings from '@/features/jobMail/JobMailSettings';
 import ContextPolicySettings from './ContextPolicySettings';
-import ConfirmedMemorySettings from './ConfirmedMemorySettings';
+import { useThemeMode } from '@/theme/ThemeContext';
+import styles from './SettingsView.module.css';
+import { AudioOutlined, CloudSyncOutlined, HeartOutlined, MailOutlined, MoonOutlined, NotificationOutlined, SafetyOutlined, SunOutlined } from '@ant-design/icons';
 import ProactiveSettings from './ProactiveSettings';
 import DesktopUpdatesCard from './DesktopUpdatesCard';
 import { ApiOutlined, CopyOutlined, DownloadOutlined, FileSearchOutlined, ReloadOutlined, RobotOutlined, SettingOutlined } from '@ant-design/icons';
@@ -22,6 +24,9 @@ const AISettingsDrawer = lazy(() => import('./AISettingsDrawer'));
 const OfflineWhisperModelCard = lazy(() => import('@/features/mockInterviewVoice/OfflineWhisperModelCard'));
 
 interface Props {
+  initialMail?: boolean;
+  onOpenInbox?: () => void;
+  onOpenMemory?: () => void;
   aiSettingsRequest?: number;
   pilotMascotVisible: boolean;
   onPilotMascotVisibleChange: (visible: boolean) => void;
@@ -37,6 +42,7 @@ const LOG_PAGE_SIZE = 20;
 
 export default function SettingsView({
   aiSettingsRequest = 0,
+  initialMail = false, onOpenInbox, onOpenMemory,
   pilotMascotVisible,
   onPilotMascotVisibleChange,
   pilotMascotZoom = 1,
@@ -50,6 +56,26 @@ export default function SettingsView({
   const queryClient = useQueryClient();
   const [localeSaving, setLocaleSaving] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const { mode, toggle } = useThemeMode();
+  const [topic, setTopic] = useState(initialMail ? 'mail' : 'general');
+  const topics = [
+    { value: 'general', label: t('通用与外观'), icon: <SettingOutlined /> },
+    { value: 'privacy', label: t('AI 与隐私'), icon: <SafetyOutlined /> },
+    { value: 'persona', label: t('伙伴人设'), icon: <RobotOutlined /> },
+    { value: 'companion', label: t('陪伴功能'), icon: <HeartOutlined /> },
+    { value: 'mail', label: t('求职邮箱'), icon: <MailOutlined /> },
+    { value: 'tasks', label: t('主动任务'), icon: <NotificationOutlined /> },
+    { value: 'data', label: t('数据与备份'), icon: <DownloadOutlined /> },
+    { value: 'voice', label: t('语音'), icon: <AudioOutlined /> },
+    { value: 'logs', label: t('高级与诊断'), icon: <FileSearchOutlined /> },
+    ...(typeof window !== 'undefined' && window.offerpilotUpdates
+      ? [{ value: 'updates', label: t('桌面客户端更新'), icon: <CloudSyncOutlined /> }] : []),
+  ];
+  function chooseTopic(next: string) {
+    setTopic(next);
+    if (next !== 'logs') setDiagnosticsOpen(false);
+    document.querySelector('.op-app-content')?.scrollTo?.({ top: 0 });
+  }
   const [voiceOpened, setVoiceOpened] = useState(false);
   const [logLevel, setLogLevel] = useState('');
   const [logPage, setLogPage] = useState(1);
@@ -133,25 +159,27 @@ export default function SettingsView({
     </Suspense>}
     <section
       aria-hidden={aiSettingsOpen || undefined}
-      style={{
-        maxWidth: 1040,
-        display: aiSettingsOpen ? 'none' : 'grid',
-        gap: 20,
-      }}
+      className={styles.shell} hidden={aiSettingsOpen}
     >
-      <div>
-        <Typography.Title level={2} style={{ margin: 0, color: 'var(--op-ink)' }}>
-          {t("设置")}</Typography.Title>
-      </div>
-
-      <nav aria-label={t('设置分组')}><Space wrap>
-        <Button type="link" onClick={() => document.getElementById('settings-general')?.scrollIntoView({ block: 'start' })}>{t('通用与外观')}</Button>
-        <Button type="link" onClick={() => document.getElementById('settings-ai-privacy')?.scrollIntoView({ block: 'start' })}>{t('AI 与隐私')}</Button>
-        <Button type="link" onClick={() => document.getElementById('settings-connections')?.scrollIntoView({ block: 'start' })}>{t('连接与自动任务')}</Button>
-        <Button type="link" onClick={() => document.getElementById('data-backup-settings-title')?.scrollIntoView({ block: 'start' })}>{t('数据与备份')}</Button>
-        <Button type="link" onClick={() => document.getElementById('settings-diagnostics')?.scrollIntoView({ block: 'start' })}>{t('高级与诊断')}</Button>
-      </Space></nav>
-      <Typography.Title id="settings-general" level={3}>{t('通用与外观')}</Typography.Title>
+      <nav aria-label={t('设置分组')} className={styles.directory}>
+        <h1>{t('设置')}</h1>
+        <Button type="primary" icon={<ApiOutlined />} onClick={() => setAISettingsOpen(true)}>{t("配置 AI")}</Button>
+        <div className={styles.links}>
+          {topics.map(item => <button type="button" key={item.value} data-topic={item.value}
+            aria-current={topic === item.value ? 'page' : undefined}
+            onClick={() => chooseTopic(item.value)}>{item.icon}{item.label}</button>)}
+        </div>
+        <Select virtual={false} className={styles.compact} aria-label={t('设置分组')} value={topic} options={topics} onChange={chooseTopic} />
+      </nav>
+      <div className={styles.panels}>
+      <div className={styles.topic} hidden={topic !== 'general'}>
+      <section style={panelStyle} aria-labelledby="settings-general">
+        <Typography.Title id="settings-general" level={4} style={panelTitleStyle}>{t('通用与外观')}</Typography.Title>
+        <div className={styles.modes}>
+          <Button icon={<SunOutlined />} aria-pressed={mode === 'light'} onClick={() => mode === 'dark' && toggle()}>{t('亮色模式')}</Button>
+          <Button icon={<MoonOutlined />} aria-pressed={mode === 'dark'} onClick={() => mode === 'light' && toggle()}>{t('暗色模式')}</Button>
+        </div>
+      </section>
       <section style={panelStyle} aria-labelledby="language-settings-title">
         <Typography.Title id="language-settings-title" level={4} style={panelTitleStyle}>{t('界面语言')}</Typography.Title>
         <Select
@@ -245,8 +273,9 @@ export default function SettingsView({
         </Typography.Text>
       </section>
 
-      <DesktopUpdatesCard />
-      <Typography.Title id="settings-ai-privacy" level={3}>{t("AI 与隐私")}</Typography.Title>
+      </div>
+      <div className={styles.topic} hidden={topic !== 'updates'}><DesktopUpdatesCard /></div>
+      <div className={styles.topic} hidden={topic !== 'privacy'}>
       <section style={panelStyle}>
         <Space align="start" size={12}>
           <span style={panelIconStyle}>
@@ -283,28 +312,31 @@ export default function SettingsView({
         </details>
         <div>
           <Space wrap>
-            <Button type="primary" icon={<SettingOutlined />} onClick={() => setAISettingsOpen(true)}>
+            <Button icon={<SettingOutlined />} onClick={() => setAISettingsOpen(true)}>
               {t("配置 AI")}</Button>
           </Space>
         </div>
       </section>
 
       <ContextPolicySettings />
-      <ConfirmedMemorySettings />
-      <CompanionPersonaSettings />
-      <CompanionLifeSettings />
-
-      <Typography.Title id="settings-connections" level={3}>{t("连接与自动任务")}</Typography.Title>
+      {onOpenMemory && <Button onClick={onOpenMemory}>{t('记忆画像')}</Button>}
+      </div>
+      <div className={styles.topic} hidden={topic !== 'persona'}><CompanionPersonaSettings /></div>
+      <div className={styles.topic} hidden={topic !== 'companion'}><CompanionLifeSettings /></div>
+      <div className={styles.topic} hidden={topic !== 'mail'}>
+      {onOpenInbox && <Button className={styles.back} onClick={onOpenInbox}>{t('返回今日待办')}</Button>}
       <Typography.Paragraph type="secondary">{t("这里只管理连接、权限和自动任务范围；提醒、邮件待审与任务结果统一在今日待办处理。")}</Typography.Paragraph>
       <JobMailSettings />
-      <ProactiveSettings />
+      </div>
+      <div className={styles.topic} hidden={topic !== 'tasks'}><ProactiveSettings /></div>
+      <div className={styles.topic} hidden={topic !== 'data'}>
 
       <section style={panelStyle} aria-labelledby="data-backup-settings-title">
         <Space align="start" size={12}>
           <span style={panelIconStyle}><DownloadOutlined /></span>
           <div>
             <Typography.Title id="data-backup-settings-title" level={4} style={panelTitleStyle}>{t("数据与备份")}</Typography.Title>
-            <Typography.Text style={{ color: 'var(--op-muted)' }}>{t("导出本机设置或完整工作区数据。")}</Typography.Text>
+            <Typography.Text style={{ color: 'var(--op-muted)' }}>{t("设置备份仅含配置。恢复整个工作区前，请先导出完整数据。")}</Typography.Text>
           </div>
         </Space>
         <Divider style={{ margin: 0 }} />
@@ -316,7 +348,7 @@ export default function SettingsView({
               loading={backupMutation.isPending}
               onClick={() => backupMutation.mutate()}
             >
-              {t("导出备份")}</Button>
+              {t("导出备份")} · {t("仅设置")}</Button>
             <Button
               icon={<DownloadOutlined />}
               onClick={() => void exportBackup('/backups/export').catch(() => message.error(liveText(() => t("完整数据导出失败"))))}
@@ -333,6 +365,8 @@ export default function SettingsView({
 
       <section style={panelStyle}><BackupRestore /></section>
 
+      </div>
+      <div className={styles.topic} hidden={topic !== 'voice'}>
       <section style={panelStyle} aria-labelledby="voice-settings-title">
         <Typography.Title id="voice-settings-title" level={4} style={panelTitleStyle}>{t("语音")}</Typography.Title>
         <details style={detailsStyle} onToggle={(event) => { if (event.currentTarget.open) setVoiceOpened(true); }}>
@@ -341,6 +375,8 @@ export default function SettingsView({
         </details>
       </section>
 
+      </div>
+      <div className={styles.topic} hidden={topic !== 'logs'}>
       <section style={panelStyle}>
         <Space align="start" size={12}>
           <span style={panelIconStyle}>
@@ -408,11 +444,12 @@ export default function SettingsView({
             <div
               aria-label={t("运行日志列表")}
               role="region"
-              style={{ height: 360, overflowY: 'auto', overscrollBehavior: 'contain' }}
+              style={{ maxHeight: 360, overflowY: 'auto', overscrollBehavior: 'contain' }}
             >
               <LogList entries={logsPage.entries} />
             </div>
             <Pagination
+              hideOnSinglePage
               current={logPage}
               pageSize={LOG_PAGE_SIZE}
               total={logsPage.total}
@@ -424,6 +461,8 @@ export default function SettingsView({
           </div>
         </details>
       </section>
+      </div>
+      </div>
     </section>
     </>
   );
@@ -435,7 +474,7 @@ const panelStyle = {
   padding: 20,
   background: 'var(--op-surface)',
   border: '1px solid var(--op-border)',
-  borderRadius: 8,
+  borderRadius: 15,
   boxShadow: 'var(--op-shadow-sm)',
 } as const;
 

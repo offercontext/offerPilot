@@ -117,6 +117,7 @@ export default function CompanionPersonaSettings() {
         <Button disabled={disabled} onClick={() => { setDraft(structuredClone(current.spec)); setRestore(null); setConfirmed(false); setError(''); }}>{t('取消编辑')}</Button>
         <Button disabled={disabled} onClick={() => history ? setHistory(null) : void loadHistory()}>{t(history ? '收起人设历史' : '查看人设历史')}</Button>
       </Space>
+      {history && history.length === 0 && <p role="status">{t('暂无人设历史。保存新版本后，可在这里查看。')}</p>}
       {history && <ol className={styles.history}>{history.map(item => <li key={item.revision}><span>{t('人设版本 {revision}', { revision: item.revision })} · {item.spec.display_name}</span><Button disabled={disabled || item.revision === current.revision} onClick={() => { setDraft(structuredClone(item.spec)); setRestore(item.revision); setConfirmed(false); }}>{t('恢复此版本到草稿')}</Button></li>)}</ol>}
     </>}
   </section>;

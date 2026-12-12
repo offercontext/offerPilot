@@ -43,7 +43,7 @@ vi.mock('./Sidebar', () => ({
     </nav>
   ),
 }));
-vi.mock('./TopBar', () => ({ default: () => <div data-testid="global-topbar" /> }));
+vi.mock('./TopBar', () => ({ PageAction: () => null, default: () => <div data-testid="global-topbar" /> }));
 vi.mock('./CommandPalette', () => ({ default: () => <div /> }));
 vi.mock('@/components/AddApplicationForm', () => ({ default: () => <div /> }));
 vi.mock('@/components/ResumeUploadModal', () => ({ default: () => <div /> }));

@@ -66,7 +66,7 @@
 
 .workflowSteps li[data-active='true'] {
   background: var(--op-primary, #635bff);
-  color: #fff;
+  color: var(--op-on-primary);
   font-weight: 700;
 }
 
@@ -212,3 +212,6 @@
   .workflowSteps { gap: 7px; }
   .workflowSteps li { font-size: 12px; padding: 9px 5px; }
 }
+
+:global([data-core-task-owner]) .workspace .header > button { display: none; }
+:global([data-core-task-owner]) .workspace .header { grid-template-columns: minmax(0, 1fr); }

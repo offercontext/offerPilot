@@ -1,59 +1,48 @@
 :root {
-  /* 品牌色 */
-  --op-primary: #6366f1;
-  --op-primary-strong: #4f46e5;
-  --op-accent: #a855f7;
-  --op-action: #f97316;
-  --op-action-strong: #ea580c;
-  --op-action-soft: #fff4e8;
-  --op-info: #0d9488;
-  --op-info-soft: #ecfdf5;
-  --op-success: #059669;
-  --op-warning: #d97706;
-  --op-warning-strong: #b45309;
-  --op-error: #ef4444;
-  --op-on-accent: #ffffff;
-  --op-on-danger: #111827;
-  --op-on-primary: #000000;
-  --op-on-warning: #23213a;
-  --op-ink: #23213a;
-  --op-muted: #6f6b95;
-  --op-muted-strong: #5b587a;
-  --op-layout-bg: #f6f6fb;
-  --op-surface: #ffffff;
-  --op-border: #ecebf5;
-  --op-border-strong: #dedcf0;
-
-  /* 精致化层次变量 */
-  --surface-sunken: #faf9fe;
-  --surface-hover: rgba(99, 102, 241, 0.045);
-  --surface-selected: linear-gradient(
-    90deg,
-    rgba(99, 102, 241, 0.1),
-    rgba(168, 85, 247, 0.035) 60%,
-    transparent
-  );
-  --op-focus-ring-color: #4f46e5;
-  --ring: 0 0 0 3px var(--op-focus-ring-color);
+  color-scheme: light;
+  --op-primary: #5144d9;
+  --op-primary-strong: #4536c5;
+  --op-tint: #eeedff;
+  --op-accent: #7845cb;
+  --op-action: #bb5a0d;
+  --op-action-strong: #9e4d07;
+  --op-action-soft: #fff1dc;
+  --op-info: #205eac;
+  --op-info-soft: #e9f3ff;
+  --op-success: #067260;
+  --op-success-soft: #e5f6f1;
+  --op-warning: #af570b;
+  --op-warning-strong: #9e4d07;
+  --op-error: #b53c4b;
+  --op-error-soft: #ffedf0;
+  --op-on-accent: white;
+  --op-on-danger: white;
+  --op-on-primary: white;
+  --op-on-warning: white;
+  --op-ink: #1c2036;
+  --op-text: #343b53;
+  --op-muted: #616b82;
+  --op-muted-strong: #47526c;
+  --op-layout-bg: #f5f6fa;
+  --op-surface: #fff;
+  --op-border: #e3e6f0;
+  --op-border-strong: #d7dceb;
+  --surface-sunken: #f7f8fc;
+  --surface-hover: color-mix(in srgb, var(--op-tint) 60%, var(--op-surface));
+  --surface-selected: var(--op-tint);
+  --op-focus-ring-color: var(--op-primary);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--op-focus-ring-color) 18%, transparent);
+  --op-focus-ring: var(--ring);
   --op-control-height: 36px;
   --op-control-radius: 8px;
   --op-control-gap: 8px;
   --op-control-border: var(--op-border-strong);
   --op-control-bg-subtle: var(--surface-sunken);
-  --op-focus-ring: 0 0 0 3px var(--op-focus-ring-color);
-
-  /* 渐变 */
-  --op-gradient-brand: linear-gradient(135deg, #6366f1, #a855f7);
-
-  /* 阴影（柔和彩色低透明度） */
-  --op-shadow-sm: 0 1px 3px rgba(31, 29, 58, 0.05), 0 1px 2px rgba(31, 29, 58, 0.03);
-  --op-shadow-md: 0 2px 10px rgba(99, 102, 241, 0.08);
-  --op-shadow-lg: 0 8px 28px rgba(99, 102, 241, 0.14);
-
-  /* 缓动 */
+  --op-gradient-brand: linear-gradient(135deg, #6555eb, #4837ce);
+  --op-shadow-sm: 0 1px 2px #19165706, 0 2px 5px #19165703;
+  --op-shadow-md: 0 4px 16px #1d254e0d, 0 1px 2px #19165708;
+  --op-shadow-lg: 0 18px 50px -14px #1d254e33, 0 3px 12px #181c4312;
   --op-ease: cubic-bezier(0.22, 1, 0.36, 1);
-
-  /* 字体栈（离线系统栈） */
   --op-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
     "HarmonyOS Sans SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
   --op-font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", "Roboto Mono",
@@ -61,38 +50,38 @@
 }
 
 :root[data-theme="dark"] {
-  --op-primary-strong: #a5b4fc;
-  --op-action: #fb923c;
-  --op-action-strong: #fdba74;
-  --op-action-soft: #3a2416;
-  --op-info: #5eead4;
-  --op-info-soft: #173a35;
-  --op-warning-strong: #fbbf24;
-  --op-ink: #e7e5f2;
-  --op-muted: #9a95bf;
-  --op-muted-strong: #c4c0e6;
-  --op-layout-bg: #141322;
-  --op-surface: #1c1a2e;
-  --op-border: #2a2740;
-  --op-border-strong: #3a3656;
-  --surface-sunken: #16152a;
-  --surface-hover: rgba(165, 180, 252, 0.06);
-  --surface-selected: linear-gradient(
-    90deg,
-    rgba(165, 180, 252, 0.12),
-    rgba(168, 85, 247, 0.05) 60%,
-    transparent
-  );
-  --op-focus-ring-color: #a5b4fc;
-  --ring: 0 0 0 3px var(--op-focus-ring-color);
-  --op-focus-ring: 0 0 0 3px var(--op-focus-ring-color);
-  --op-on-accent: #ffffff;
-  --op-on-danger: #111827;
-  --op-on-primary: #000000;
-  --op-on-warning: #23213a;
-  --op-shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.3);
-  --op-shadow-md: 0 2px 12px rgba(0, 0, 0, 0.35);
-  --op-shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+  --op-primary: #b7b0ff;
+  --op-primary-strong: #cbc6ff;
+  --op-tint: #323254;
+  --op-accent: #dbb6ff;
+  --op-action: #fcbd78;
+  --op-action-strong: #ffcc97;
+  --op-action-soft: #442e27;
+  --op-info: #9fcfff;
+  --op-info-soft: #223953;
+  --op-success: #76e4ca;
+  --op-success-soft: #163e3e;
+  --op-warning: #f6ae66;
+  --op-warning-strong: #fcbd78;
+  --op-error: #ffa7b2;
+  --op-error-soft: #442633;
+  --op-on-accent: #1d2032;
+  --op-on-danger: #1d2032;
+  --op-on-primary: #1d2032;
+  --op-on-warning: #1d2032;
+  --op-ink: #f3f4ff;
+  --op-text: #d7d9ee;
+  --op-muted: #b5b8cf;
+  --op-muted-strong: #cccee2;
+  --op-layout-bg: #121422;
+  --op-surface: #1d2032;
+  --op-border: #34364d;
+  --op-border-strong: #43465e;
+  --surface-sunken: #24273b;
+  --op-shadow-sm: 0 1px 3px #0002;
+  --op-shadow-md: 0 4px 16px #0003;
+  --op-shadow-lg: 0 18px 50px -14px #0009;
 }
 
 * { box-sizing: border-box; }
@@ -191,19 +180,19 @@ body {
 }
 
 /* AI 助手渐变高亮按钮（覆盖 antd primary，并保留 hover/focus 反馈） */
-.op-ai-btn.op-ai-btn {
+.op-ai-btn.op-ai-btn:not(:disabled, .ant-btn-disabled, [aria-disabled="true"]) {
   background: var(--op-gradient-brand) !important;
   border: none !important;
   transition: filter 0.2s var(--op-ease), box-shadow 0.2s var(--op-ease),
     transform 0.2s var(--op-ease) !important;
 }
-.op-ai-btn.op-ai-btn:hover,
-.op-ai-btn.op-ai-btn:focus-visible {
+.op-ai-btn.op-ai-btn:not(:disabled, .ant-btn-disabled, [aria-disabled="true"]):hover,
+.op-ai-btn.op-ai-btn:not(:disabled, .ant-btn-disabled, [aria-disabled="true"]):focus-visible {
   filter: brightness(1.08);
   box-shadow: var(--op-shadow-lg);
   transform: translateY(-1px);
 }
-.op-ai-btn.op-ai-btn:active {
+.op-ai-btn.op-ai-btn:not(:disabled, .ant-btn-disabled, [aria-disabled="true"]):active {
   filter: brightness(0.95);
   transform: translateY(0);
 }
@@ -991,7 +980,7 @@ body {
   opacity: 0.55;
 }
 .knowledge-chip-cite:hover {
-  color: #fff;
+  color: var(--op-on-primary);
   background: var(--op-primary);
   border-color: var(--op-primary);
   transform: translateY(-1px);
@@ -1339,72 +1328,6 @@ body {
     flex-direction: column;
   }
 
-  .op-app-shell {
-    flex-direction: column !important;
-  }
-
-  .op-sidebar {
-    width: 100% !important;
-    min-height: auto;
-    max-width: 100%;
-    flex-direction: row !important;
-    align-items: center;
-    gap: 6px !important;
-    overflow-x: auto;
-    padding: 10px 12px !important;
-    border-right: none !important;
-    border-bottom: 1px solid var(--op-border);
-    scrollbar-width: none;
-  }
-
-  .op-sidebar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .op-sidebar > div:first-child {
-    flex: 0 0 auto;
-    padding: 0 10px 0 0 !important;
-  }
-
-  .op-sidebar > button {
-    flex: 0 0 auto;
-    min-height: 40px;
-    white-space: nowrap;
-  }
-
-  .op-sidebar > div:last-child {
-    flex: 0 0 auto;
-    flex-direction: row !important;
-    margin-top: 0 !important;
-  }
-
-  .op-app-main {
-    width: 100% !important;
-  }
-
-  .op-topbar {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 12px;
-    padding: 14px 16px !important;
-  }
-
-  .op-topbar-actions {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-
-  .op-topbar-actions .ant-btn {
-    min-width: 0;
-  }
-
-  .op-app-content {
-    padding: 0 16px 16px !important;
-  }
-
-  .op-app-content-pilot {
-    padding: 0 !important;
-  }
 }
 
 @media (max-width: 1179px) {

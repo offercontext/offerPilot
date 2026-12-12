@@ -10,7 +10,7 @@
 .filters { display:flex; gap:10px; flex-wrap:wrap; padding:0 0 18px; border-bottom:1px solid var(--op-border); }
 .filters > :first-child { flex:1 1 180px; } .filters > :not(:first-child) { min-width:120px; }
 .graph { position:relative; display:grid; grid-template-columns:1fr 1fr; gap:20px; padding:24px 0 0; }
-.me { grid-column:1/-1; justify-self:center; display:flex; align-items:center; justify-content:center; gap:8px; width:88px; height:88px; border:6px solid color-mix(in srgb,var(--op-primary) 12%,var(--op-surface)); border-radius:50%; background:var(--op-primary); color:#fff; box-shadow:0 0 0 1px color-mix(in srgb,var(--op-primary) 20%,transparent); font-size:23px; z-index:2; }
+.me { grid-column:1/-1; justify-self:center; display:flex; align-items:center; justify-content:center; gap:8px; width:88px; height:88px; border:6px solid color-mix(in srgb,var(--op-primary) 12%,var(--op-surface)); border-radius:50%; background:var(--op-primary); color: var(--op-on-primary); box-shadow:0 0 0 1px color-mix(in srgb,var(--op-primary) 20%,transparent); font-size:23px; z-index:2; }
 .cluster { --cluster-color:#7865d8; min-width:0; position:relative; padding:14px; border:1px solid color-mix(in srgb,var(--cluster-color) 24%,var(--op-border)); border-radius:16px; background:var(--op-surface); box-shadow:0 5px 18px #22204406; }
 .cluster h2 { font-size:14px; display:flex; align-items:center; gap:8px; margin:0 0 12px; color:var(--op-ink); }
 .cluster h2 > :first-child { color:var(--cluster-color); padding:7px; border-radius:8px; background:color-mix(in srgb,var(--cluster-color) 10%,transparent); }

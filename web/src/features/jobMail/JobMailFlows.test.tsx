@@ -16,6 +16,7 @@ vi.mock('@/services/jobMailSecureSetup', () => ({
 vi.mock('@/services/applications', () => ({ listApplications: async () => [{ id: 7, company_name: '星河科技', position_name: '工程师', status: 'applied' }, { id: 8, company_name: '远山科技', position_name: '工程师', status: 'applied' }] }));
 vi.mock('@/services/events', () => ({ listEvents: async () => existingEvents }));
 vi.mock('antd', () => ({
+  DatePicker: () => null,
   Alert: ({ message, description, action }: { message: ReactNode; description?: ReactNode; action?: ReactNode }) => <div role="status">{message}{description}{action}</div>,
   Button: ({ children, onClick, disabled, loading }: { children?: ReactNode; onClick?: () => void; disabled?: boolean; loading?: boolean }) => <button disabled={disabled || loading} onClick={onClick}>{children}</button>,
   Modal: ({ open, children, title, onCancel, closable = true, footer }: { open?: boolean; children?: ReactNode; title?: ReactNode; onCancel?: () => void; closable?: boolean; footer?: ReactNode }) => open ? <section role="dialog" aria-label={String(title)}>{title}{closable && <button aria-label="关闭窗口" onClick={onCancel}>关闭窗口</button>}{children}{footer}</section> : null,

@@ -164,6 +164,7 @@ export default function RemindersView({ onNavigate, onOpenDetailById, onOpenInte
     return (
       <ActionDetailDrawer
         insight={selectedInsight}
+        event={events?.find(event => event.id === (selectedInsight.eventId ?? selectedInsight.candidate?.event_id))}
         open={!!selectedInsight}
         onClose={() => selectInsight(null)}
         onRunAction={runInsightAction}
@@ -173,8 +174,8 @@ export default function RemindersView({ onNavigate, onOpenDetailById, onOpenInte
 
   return (
     <div className={styles.wrap}>
-      <JobMailInbox onOpenInterviewPreparation={onOpenInterviewPreparation} onNavigate={onNavigate} onOpenDetailById={onOpenDetailById} />
-      <ProactiveInbox representedCandidateIds={filteredInsights.filter((item) => item.candidate).map((item) => item.id)} />
+      <section className={styles.actions}>
+      <h1>{t('待处理行动')}</h1>
       {reminderCandidatesQ.isPending && <div role="status">{t("正在加载提醒")}</div>}
       {reminderCandidatesQ.isError && <div role="alert">
         {t("提醒加载失败，请重试")}
@@ -216,7 +217,7 @@ export default function RemindersView({ onNavigate, onOpenDetailById, onOpenInte
                   <span className={`${styles.dot} ${styles[item.priority]}`} aria-hidden />
                   <span className={styles.body}>
                     <span className={styles.title}>{item.title}</span>
-                    <span className={styles.detail}>{item.reason}</span>
+                    <span className={styles.detail}>{item.candidate?.due_at ? dayjs.unix(item.candidate.due_at).format('M/D HH:mm · ') : ''}{item.reason}</span>
                   </span>
                   <span className={styles.primaryAction}>{item.primaryAction.label}</span>
                 </button>
@@ -225,6 +226,11 @@ export default function RemindersView({ onNavigate, onOpenDetailById, onOpenInte
           );
         })
       )}
+      </section>
+      <div className={styles.inbox}>
+        <JobMailInbox onOpenInterviewPreparation={onOpenInterviewPreparation} onNavigate={onNavigate} onOpenDetailById={onOpenDetailById} />
+        <ProactiveInbox representedCandidateIds={filteredInsights.filter((item) => item.candidate).map((item) => item.id)} />
+      </div>
     </div>
   );
 }

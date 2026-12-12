@@ -44,7 +44,7 @@ export default function JobMailReview(props: Props) {
   useLocale();
   const [processing, setProcessing] = useState(false);
   const query = useQuery({ queryKey: [...JOB_MAIL_QUERY_KEY, 'suggestion', props.suggestionId], queryFn: () => getJobMailSuggestion(props.suggestionId), retry: false });
-  return <Modal zIndex={MAIL_MODAL_Z_INDEX} open title={t("核对邮件建议")} onCancel={props.onClose} footer={null} width={880} maskClosable={false} closable={!processing} keyboard={!processing}>
+  return <Modal zIndex={MAIL_MODAL_Z_INDEX} open title={t("核对邮件建议")} onCancel={props.onClose} footer={null} width={1060} maskClosable={false} closable={!processing} keyboard={!processing}>
     {query.isPending ? <Skeleton active /> : query.isError || !query.data ? <Alert type="error" message={t("建议读取失败")} description={t("未执行任何写入。请重试读取。")} action={<Button onClick={() => void query.refetch()}>{t("重试")}</Button>} /> : <ReviewContent key={`${query.data.id}:${query.data.version}`} suggestion={query.data} onProcessing={setProcessing} {...props} />}
   </Modal>;
 }
@@ -205,10 +205,10 @@ function ReviewContent({ suggestion, suggestionId, onClose, onOpenRecord, onNavi
     const proposed = suggestion.proposed_fields[key];
     const inherited = !edited && (proposed === undefined || proposed === null || proposed === '') && targetEvent?.[key] !== undefined;
     const text = issue ?? (edited ? t("已编辑") : inherited ? t("沿用现有记录") : suggestion.field_evidence[key] !== undefined ? t("已从邮件预填，可直接修改") : t("需核实，可直接修改"));
-    return <small id={`mail-${key}-hint`} className={issue ? styles.fieldError : styles.muted}>{text}</small>;
+    return <small id={`mail-${key}-hint`} className={issue ? styles.fieldError : !edited && !inherited && suggestion.field_evidence[key] === undefined ? styles.visuallyHidden : styles.muted}>{text}</small>;
   }
   return <div className={`${styles.section} ${styles.review}`}>
-    <details className={styles.disclosure} open={manualOnly} aria-label={t("邮件原文依据")}>
+    <details className={styles.disclosure} open={manualOnly || (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 960px)').matches)} aria-label={t("邮件原文依据")}>
       <summary><span>{t("查看邮件原文")}</span><span className={styles.sourceSubject}>{suggestion.evidence?.subject ?? t("原文不可用")}</span></summary>
       <div className={styles.section}>
         <dl className={styles.details}>
@@ -298,7 +298,7 @@ function ReviewContent({ suggestion, suggestionId, onClose, onOpenRecord, onNavi
     {uncertainOperation && !receipt && <Alert type="warning" showIcon message={t("有一笔提交结果待核对")} description={t("操作 {uncertainOperation}。必须先查回执，当前不能发起新的写入。", { uncertainOperation: uncertainOperation })} action={<Button loading={busy === 'receipt'} onClick={() => void recover()}>{t("核对回执")}</Button>} />}
     {error && <Alert type="error" showIcon message={applicationUiMessage(error)} />}
     <div className={styles.footer}>
-      {ignoreOpen ? <Alert type="warning" message={t("忽略本次建议？")} description={t("只处理此建议，不取消日程或结束投递。")} action={<div className={styles.actions}><Button danger disabled={blocked} onClick={() => void ignore()}>{t("确认忽略")}</Button><Button disabled={blocked} onClick={() => setIgnoreOpen(false)}>{t("返回")}</Button></div>} /> : <div className={styles.actions}>
+      {ignoreOpen ? <Alert type="warning" message={t("忽略本次建议？")} description={<><strong>{suggestion.evidence?.subject}</strong><p>{displayMailTime(suggestion.proposed_fields.scheduled_at)}</p>{t("只处理此建议，不取消日程或结束投递。")}</>} action={<div className={styles.actions}><Button danger disabled={blocked} onClick={() => void ignore()}>{t("确认忽略")}</Button><Button disabled={blocked} onClick={() => setIgnoreOpen(false)}>{t("返回")}</Button></div>} /> : <div className={styles.actions}>
         <Button disabled={!!busy} onClick={onClose}>{readOnly ? t("关闭") : t("暂不处理，保留待核对")}</Button>
         {!readOnly && <Button danger disabled={blocked} onClick={() => setIgnoreOpen(true)}>{t("忽略本次建议")}</Button>}
       </div>}

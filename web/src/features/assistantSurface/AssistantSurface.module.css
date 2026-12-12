@@ -69,7 +69,7 @@
   padding: 8px 12px;
   border: 0;
   border-radius: 10px;
-  color: white;
+  color: var(--op-on-primary);
   background: var(--op-primary);
   cursor: pointer;
   transition-property: filter, scale;
@@ -226,7 +226,7 @@
   padding: 8px 12px;
   border: 0;
   border-radius: 10px;
-  color: white;
+  color: var(--op-on-primary);
   background: var(--op-primary);
   cursor: pointer;
   transition-property: filter, scale;
@@ -354,7 +354,7 @@
   gap: 8px;
   border: 0;
   border-radius: 10px;
-  color: white;
+  color: var(--op-on-primary);
   background: var(--op-primary);
   cursor: pointer;
   transition-property: filter, scale;
@@ -422,7 +422,7 @@
 
 .sendButton,
 .stopButton {
-  color: white !important;
+  color: var(--op-on-primary) !important;
   background: var(--op-primary) !important;
 }
 

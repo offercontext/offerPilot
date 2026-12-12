@@ -43,6 +43,7 @@ import {
 } from '@/services/chat';
 import { ONBOARDING_QUERY_KEY } from '@/services/onboarding';
 import { testProviderImage } from '@/services/chatImages';
+import styles from './SettingsView.module.css';
 import workflowStyles from './ui/WorkflowSurface.module.css';
 
 interface Props {
@@ -94,6 +95,7 @@ export default function AISettingsDrawer({ open, onClose }: Props) {
   useLocalizedValidation(form);
   const qc = useQueryClient();
   const initialized = useRef(false);
+  const editorHeading = useRef<HTMLHeadingElement>(null);
   const savedProviders = useRef<EditableProvider[]>([]);
   const testRevision = useRef(0);
   const nextProviderSequence = useRef(0);
@@ -270,6 +272,8 @@ export default function AISettingsDrawer({ open, onClose }: Props) {
     testRevision.current += 1;
     setImageResult(null);
     setEditingId(provider.id);
+    editorHeading.current?.focus();
+    editorHeading.current?.scrollIntoView?.({ block: 'start' });
     setConnectionResult(null);
     form.setFieldsValue({ ...providerToForm(provider, settingsQuery.data), chat_auto_approve_writes: autoApprove });
   }
@@ -314,7 +318,7 @@ export default function AISettingsDrawer({ open, onClose }: Props) {
   if (!open) return null;
 
   return (
-    <section aria-label={t("AI 设置")} className={`${workflowStyles.surface} ${workflowStyles.stack}`} style={{ maxWidth: 1040 }}>
+    <section aria-label={t("AI 设置")} className={`${workflowStyles.surface} ${workflowStyles.stack} ${styles.ai}`} style={{ maxWidth: 1040 }}>
       <div className={workflowStyles.sectionHeader}>
         <div>
         <Button
@@ -328,8 +332,9 @@ export default function AISettingsDrawer({ open, onClose }: Props) {
           <Typography.Title level={3} style={{ margin: '8px 0 0', color: 'var(--op-ink)' }}>
             <ApiOutlined /> {t("AI 设置")}</Typography.Title>
         </div>
+          <div className={styles.saveAll}><small>{t('保存将应用全部供应商及权限草稿。')}</small>
           <Button type="primary" loading={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
-            {t("保存")}</Button>
+            {t("保存")}</Button></div>
       </div>
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
         <Alert
@@ -376,6 +381,11 @@ export default function AISettingsDrawer({ open, onClose }: Props) {
                   <Popconfirm
                     key="delete"
                     title={t("删除供应商")}
+                    description={<>
+                      <strong>{provider.label || provider.id} · {provider.model}</strong>
+                      {fallbackProviderIds.includes(provider.id) && <p>{t('这也会从备用顺序中移除该供应商。')}</p>}
+                      <p>{t('仅修改草稿，保存后对全部配置生效。')}</p>
+                    </>}
                     okText={t("删除")}
                     cancelText={t("取消")}
                     disabled={saveMutation.isPending || provider.id === activeProviderId}
@@ -416,7 +426,7 @@ export default function AISettingsDrawer({ open, onClose }: Props) {
           initialValues={providerToForm(activeProvider, settingsQuery.data)}
           className={workflowStyles.section}
         >
-          <Typography.Title level={5} style={{ marginTop: 0 }}>
+          <Typography.Title ref={editorHeading} tabIndex={-1} level={5} style={{ marginTop: 0, scrollMarginTop: 16 }}>
             {t("编辑供应商")} · {editingProvider?.label || editingId}</Typography.Title>
 
           <Form.Item label={t("API 密钥")} name="api_key">
@@ -543,10 +553,14 @@ export default function AISettingsDrawer({ open, onClose }: Props) {
 
           <Divider />
           <Typography.Title level={5}>{t("权限与安全")}</Typography.Title>
+          <Typography.Paragraph type="secondary">{t('开启后，允许自动确认的写操作将不再逐项询问。')}</Typography.Paragraph>
           <Form.Item label={t("写操作自动确认")} name="chat_auto_approve_writes" valuePropName="checked">
             <Switch />
           </Form.Item>
 
+          <Divider />
+          <Typography.Title level={5}>{t("测试连接")}</Typography.Title>
+          <Typography.Paragraph type="secondary">{t('测试使用当前草稿，可能产生费用，不会保存配置。')}</Typography.Paragraph>
           <Space wrap className={workflowStyles.actionGroup}>
             <Button icon={<SyncOutlined />} loading={testMutation.isPending} onClick={() => testMutation.mutate()}>
               {t("测试连接")}

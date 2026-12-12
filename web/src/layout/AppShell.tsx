@@ -21,12 +21,13 @@ import { exactReviewReminder, resolveExactReviewNote } from '@/lib/interviewRevi
 import { listOffers } from '@/services/offers';
 import { ONBOARDING_QUERY_KEY } from '@/services/onboarding';
 import { listResumes } from '@/services/resumes';
-import type { Application } from '@/types/application';
+import type { Application, ApplicationStatus } from '@/types/application';
 import type { ScheduleEvent } from '@/types/event';
 import type { Offer } from '@/types/offer';
 import type { ChatStartRequest, PilotActionRequest, PilotContextAttachment } from '@/types/chat';
 import Sidebar from './Sidebar';
-import TopBar, { type TopBarAction } from './TopBar';
+import BoardFilters from './BoardFilters';
+import TopBar, { PageAction, type TopBarAction } from './TopBar';
 import AddApplicationForm from '@/components/AddApplicationForm';
 import ApplicationDetail from '@/components/ApplicationDetail';
 import type { InterviewReviewProposalAttemptState } from '@/components/InterviewReviewProposalDrawer';
@@ -55,7 +56,7 @@ import {
 import { listOfferBindingState } from '@/components/offerWorkspaceModel';
 import type { EvidenceTarget } from '@/components/ChatPanel/model';
 import CommandPalette from './CommandPalette';
-import { moduleTabsForView, type ViewMode } from './navigation';
+import { MODULE_NAV, resolveModuleForView, moduleTabsForView, type ViewMode } from './navigation';
 import {
   pushStandalonePracticeRoute,
   pushWorkspaceView,
@@ -121,6 +122,7 @@ import { isDesktopOwner } from '@/features/assistantSurface/desktopHaru';
 import PilotWorkspace from '@/features/assistantSurface/PilotWorkspace';
 import {
   DEFAULT_APPLICATION_VIEW_STATE,
+  filterAndSortApplications,
   type ApplicationViewState,
 } from '@/components/KanbanBoard/applicationLifecycle';
 import {
@@ -1097,6 +1099,9 @@ function AppShellContent() {
   } = negotiationOwner;
   const interviewOwner = useInterviewOwnerDrafts();
   const { adaptivePracticeDrafts, setAdaptivePracticeDrafts, adaptivePracticeDraftsRef, interviewReviewProposalAttempts, setInterviewReviewProposalAttempts, reviewReadinessDrafts, setReviewReadinessDrafts, reviewReadinessDraftsRef, interviewKnowledgeCaptureDrafts, setInterviewKnowledgeCaptureDrafts, interviewPreparationAttempts, setInterviewPreparationAttempts, interviewPreparationDrafts, setInterviewPreparationDrafts, interviewStoryDraftsRef, interviewStoryDrafts, setInterviewStoryDrafts } = interviewOwner;
+  const [mailSettings, setMailSettings] = useState(false);
+  useEffect(() => { if (view !== 'settings') setMailSettings(false); }, [view]);
+  const [addInitialStatus, setAddInitialStatus] = useState<ApplicationStatus>('pending');
   const [addOpen, setAddOpen] = useState(false);
   const [resumeUploadRequestToken, setResumeUploadRequestToken] = useState(0);
   const [offerCreateRequestToken, setOfferCreateRequestToken] = useState(0);
@@ -1485,8 +1490,14 @@ function AppShellContent() {
   }, [pilotController.pending, view]);
 
   useEffect(() => {
+    // Explicit task links own their scroll target and focus, including after lazy loading.
+    const hasTask = () => contentRef.current?.querySelector('[data-core-task-owner]');
+    if (hasTask()) return;
     window.scrollTo({ top: 0, left: 0 });
-    const focusMain = window.setTimeout(() => contentRef.current?.focus({ preventScroll: true }), 0);
+    contentRef.current?.scrollTo?.({ top: 0, left: 0 });
+    const focusMain = window.setTimeout(() => {
+      if (!hasTask()) contentRef.current?.focus({ preventScroll: true });
+    }, 0);
     return () => window.clearTimeout(focusMain);
   }, [selectedApp?.id, view]);
 
@@ -2445,6 +2456,63 @@ function AppShellContent() {
   const calendarSummary = calendarWorkspaceActive && !isLoading && !appsError && !eventsLoading && !eventsError && !offersLoading && !offersError && !practiceLoading && !practiceError
     ? [calendarTodayInterviews ? t("今天有 {value0} 场面试", { value0: calendarTodayInterviews }) : '', actions.length ? t("{value0} 项待处理", { value0: actions.length }) : ''].filter(Boolean).join(' · ')
     : undefined;
+  let topBarPrimaryAction: TopBarAction | undefined;
+  if (!selectedApp) {
+    if (['dashboard', 'reminders', 'board', 'applications-list'].includes(view)) {
+      topBarPrimaryAction = {
+        label: t("添加投递"),
+        ariaLabel: t("添加投递"),
+        onClick: () => setAddOpen(true),
+      };
+    } else if (view === 'interview') {
+      topBarPrimaryAction = {
+        label: t("开始面试练习"),
+        ariaLabel: t("开始面试练习"),
+        onClick: () => { openFreePractice(); },
+      };
+    } else if (view === 'questions') {
+      topBarPrimaryAction = {
+        label: t("开始刷题"),
+        ariaLabel: t("开始刷题"),
+        onClick: () => setQuestionPracticeRequestToken((token) => token + 1),
+      };
+    } else if (view === 'offers') {
+      topBarPrimaryAction = {
+        label: apps.length === 0 ? t("添加投递") : t("录入 Offer"),
+        ariaLabel: apps.length === 0 ? t("添加投递后录入 Offer") : t("录入 Offer"),
+        onClick: apps.length === 0
+          ? () => setAddOpen(true)
+          : () => setOfferCreateRequestToken((token) => token + 1),
+      };
+    } else if (view === 'resumes') {
+      topBarPrimaryAction = {
+        label: t("上传简历"),
+        ariaLabel: t("上传简历"),
+        onClick: () => setResumeUploadRequestToken((token) => token + 1),
+      };
+    } else if (view === 'reviews') {
+      topBarPrimaryAction = {
+        label: t("添加经历"),
+        ariaLabel: t("添加经历素材"),
+        onClick: () => openInterviewStoryDraft({ entrypoint: 'ui' }, { preserveView: true }),
+      };
+    }
+  }
+
+  const practiceEvent = adaptivePracticeFocus && evs.find(event =>
+    event.id === adaptivePracticeFocus.targetEventId && event.event_type === 'interview'
+    && !['cancelled', 'deleted', 'soft_deleted'].includes(event.status),
+  );
+  const practiceJob = practiceEvent && apps.find(app => app.id === practiceEvent.application_id && !app.deleted_at);
+  const practiceTargetLabel = practiceEvent && practiceJob ? [
+    practiceJob.company_name,
+    practiceJob.position_name,
+    practiceEvent.round > 0 ? t("第 {value0} 轮", { value0: practiceEvent.round }) : practiceEvent.subtype,
+    dayjs(practiceEvent.scheduled_at).isValid() && dayjs(practiceEvent.scheduled_at).format('YYYY/MM/DD HH:mm'),
+  ].filter(Boolean).join(' · ') : undefined;
+
+  const jobsView = view === 'board' || view === 'applications-list';
+  const pageAction = <PageAction primaryAction={topBarPrimaryAction} />;
   const workspaceContent = selectedApp ? (
     <ApplicationDetail
       application={selectedApp}
@@ -2512,9 +2580,19 @@ function AppShellContent() {
     />
   ) : (
     <>
+      {jobsView && <header className="op-page-heading">
+        <div><h1>{t('我的投递')}</h1>
+          <small>{t('{count} 个职位', { count: apps.length })} · {t('面试')} {apps.filter(app => app.status === 'interview').length}
+            {!offersError && !offersLoading && <> · Offer {ofrs.length}</>}</small>
+        </div>
+        {(view !== 'board' || apps.length > 0) && pageAction}
+      </header>}
       {moduleTabs.length > 1 && (
         <Tabs
-          className="op-module-tabs"
+          className={jobsView ? 'op-module-tabs op-switch-tabs' : 'op-module-tabs'}
+          tabBarExtraContent={view === 'board' && apps.length
+            ? <BoardFilters value={applicationViewState} onChange={setApplicationViewState} />
+            : view === 'dashboard' || jobsView ? undefined : pageAction}
           activeKey={view}
           onChange={(key) => navigateToView(key as ViewMode)}
           items={moduleTabs.map((item) => ({ key: item.view, label: item.label }))}
@@ -2530,6 +2608,8 @@ function AppShellContent() {
         <div className="op-view-enter" style={view === 'pilot' ? { display: 'contents' } : undefined}>
           {view === 'dashboard' && (
             <DashboardView
+              pageAction={pageAction}
+              onOpenEvent={event => openEvidence({ kind: 'event', id: event.id, scheduledAt: event.scheduled_at })}
               applications={apps}
               eventEvidence={eventEvidence}
               offers={ofrs}
@@ -2542,9 +2622,17 @@ function AppShellContent() {
               onOnboardingAction={handleOnboardingAction}
             />
           )}
+          {view === 'board' && apps.length > 0 && !filterAndSortApplications(apps, applicationViewState).length && (
+            <div className="op-empty-state">
+              {t('无匹配结果')}
+              <Button type="link" onClick={() => setApplicationViewState(DEFAULT_APPLICATION_VIEW_STATE)}>{t('清除筛选')}</Button>
+            </div>
+          )}
           {view === 'board' && (
             <KanbanBoard
               applications={apps}
+              events={evs}
+              onAddApplication={(status: ApplicationStatus = 'pending') => { setAddInitialStatus(status); setAddOpen(true); }}
               onOpenDetail={openApplicationDetail}
               onAttachToPilot={attachToPilot}
               viewState={applicationViewState}
@@ -2571,10 +2659,14 @@ function AppShellContent() {
             />
           )}
           {view === 'reminders' && (
-            <RemindersView onOpenReviewReminder={openReviewReminder} onOpenInterviewPreparation={openMailInterviewPreparation} onNavigate={navigateToView} onOpenDetailById={goDetailById} />
+            <RemindersView onOpenReviewReminder={openReviewReminder} onOpenInterviewPreparation={openMailInterviewPreparation} onNavigate={target => {
+              if (target === 'settings') setMailSettings(true);
+              navigateToView(target);
+            }} onOpenDetailById={goDetailById} />
           )}
           {view === 'offers' && (
             <OfferCenterView
+              pageAction={ofrs.length > 0 ? pageAction : undefined}
               applications={apps}
               onAddApplication={() => setAddOpen(true)}
               createRequestToken={offerCreateRequestToken}
@@ -2638,6 +2730,7 @@ function AppShellContent() {
             <InterviewPracticeView
               initialMode={interviewPracticeMode}
               adaptiveFocus={adaptivePracticeFocus}
+              targetLabel={practiceTargetLabel}
               adaptiveOwnerGeneration={coreTaskSurfaceState.active.generation}
               recoveryOwnerGeneration={coreTaskSurfaceState.active.recoveryGeneration}
               adaptivePracticeDrafts={adaptivePracticeDrafts}
@@ -2723,6 +2816,9 @@ function AppShellContent() {
           )}
           {view === 'settings' && (
             <SettingsView
+              initialMail={mailSettings}
+              onOpenInbox={() => navigateToView('reminders')}
+              onOpenMemory={() => navigateToView('memory')}
               aiSettingsRequest={desktopAISettingsRequest}
               pilotMascotVisible={pilotMascotVisible}
               onPilotMascotVisibleChange={setPilotMascotPreference}
@@ -2738,49 +2834,6 @@ function AppShellContent() {
       </Suspense>
     </>
   );
-
-  let topBarPrimaryAction: TopBarAction | undefined;
-  if (!selectedApp) {
-    if (['dashboard', 'reminders', 'board', 'applications-list'].includes(view)) {
-      topBarPrimaryAction = {
-        label: t("添加投递"),
-        ariaLabel: t("添加投递"),
-        onClick: () => setAddOpen(true),
-      };
-    } else if (view === 'interview') {
-      topBarPrimaryAction = {
-        label: t("开始面试练习"),
-        ariaLabel: t("开始面试练习"),
-        onClick: () => { openFreePractice(); },
-      };
-    } else if (view === 'questions') {
-      topBarPrimaryAction = {
-        label: t("开始刷题"),
-        ariaLabel: t("开始刷题"),
-        onClick: () => setQuestionPracticeRequestToken((token) => token + 1),
-      };
-    } else if (view === 'offers') {
-      topBarPrimaryAction = {
-        label: apps.length === 0 ? t("添加投递") : t("录入 Offer"),
-        ariaLabel: apps.length === 0 ? t("添加投递后录入 Offer") : t("录入 Offer"),
-        onClick: apps.length === 0
-          ? () => setAddOpen(true)
-          : () => setOfferCreateRequestToken((token) => token + 1),
-      };
-    } else if (view === 'resumes') {
-      topBarPrimaryAction = {
-        label: t("上传简历"),
-        ariaLabel: t("上传简历"),
-        onClick: () => setResumeUploadRequestToken((token) => token + 1),
-      };
-    } else if (view === 'reviews') {
-      topBarPrimaryAction = {
-        label: t("添加经历"),
-        ariaLabel: t("添加经历素材"),
-        onClick: () => openInterviewStoryDraft({ entrypoint: 'ui' }, { preserveView: true }),
-      };
-    }
-  }
 
   return (
     <DndContext sensors={kanbanSensors}>
@@ -2809,7 +2862,9 @@ function AppShellContent() {
           <TopBar
             compact={Boolean(selectedApp)}
             summary={calendarSummary}
-            primaryAction={topBarPrimaryAction}
+            title={selectedApp ? t('投递详情') : MODULE_NAV.find(item => item.key === resolveModuleForView(view))?.label}
+            onReminders={() => navigateToView('reminders')}
+            onPilot={() => navigateToView('pilot')}
             onSearch={() => setPaletteOpen(true)}
             onOpenSettings={() => navigateToView('settings')}
           />
@@ -2820,7 +2875,7 @@ function AppShellContent() {
           aria-label={t("主要内容")}
           className={`op-app-content${isPilotView ? ' op-app-content-pilot' : ''}${calendarWorkspaceActive ? ' op-app-content-calendar' : ''}`}
           style={{
-            padding: isPilotView ? 0 : '0 24px 24px',
+            padding: isPilotView ? 0 : undefined,
             ...(isPilotView ? { height: '100dvh' } : {}),
             ...(isPilotView && !isLoading && !appsError
               ? {
@@ -2955,11 +3010,14 @@ function AppShellContent() {
         />
       ) : null}
 
-      <AddApplicationForm open={addOpen} onClose={() => setAddOpen(false)} onCreated={(application) => { setIntakeApplicationId(application.id); openApplicationDetail(application); }} />
+      <AddApplicationForm open={addOpen} initialStatus={addInitialStatus} onClose={() => { setAddOpen(false); setAddInitialStatus('pending'); }} onCreated={(application) => { setIntakeApplicationId(application.id); openApplicationDetail(application); }} />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         applications={apps}
+        events={eventsError ? [] : evs}
+        resumes={resumesError ? [] : resumes}
+        onOpenEvidence={openEvidence}
         onNavigate={navigateToView}
         onOpenDetail={openApplicationDetail}
         onAddApplication={() => setAddOpen(true)}

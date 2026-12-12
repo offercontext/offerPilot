@@ -93,6 +93,7 @@ export default function DesktopUpdatesCard() {
       {state?.reason && state.status !== 'unavailable' && state.status !== 'error' ? <Alert type="info" showIcon message={t(state.reason)} /> : null}
       {state?.status === 'downloading' ? (
         <div role="progressbar" aria-label={t("桌面更新下载进度")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+          <progress style={{ width: '100%', accentColor: 'var(--op-primary)' }} aria-hidden="true" value={percent} max={100} />
           {percent === undefined ? t('下载进度等待中…') : `${percent}%`}
         </div>
       ) : null}
@@ -108,6 +109,7 @@ export default function DesktopUpdatesCard() {
       ) : null}
       <Space wrap>
         <Button
+          hidden={state?.status === 'downloading'}
           icon={<ReloadOutlined />}
           disabled={busy || state?.status === 'unavailable' || (state?.status === 'downloaded' && !error) || (!state && !error)}
           loading={action === 'check' || state?.status === 'checking'}

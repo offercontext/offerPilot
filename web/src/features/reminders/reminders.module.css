@@ -73,3 +73,19 @@
     grid-template-columns: 1fr;
   }
 }
+
+.actions, .inbox { display: grid; gap: 16px; min-width: 0; grid-template-columns: minmax(0,1fr); align-content: start; }
+.actions h1 { margin: 0; font-size: 23px; }
+.actions .item { box-shadow: var(--op-shadow-sm); overflow-wrap: anywhere; }
+.actions .primaryAction { max-width: 35%; font-size: 13px; }
+.actions .title { text-wrap: balance; font-weight: 650; font-size: 15px; }
+.actions .detail { font-size: 13px; }
+@media(min-width: 1230px) {
+  .wrap { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(430px,1fr); align-items: start; }
+  .toolbar { grid-template-columns: minmax(0,1fr) 170px; }
+}
+@media(max-width: 660px) {
+  .actions .toolbar { display: grid; grid-template-columns: minmax(0,1fr) 120px; gap: 8px; }
+  .toolbar :global(.ant-select) { width: 100%; }
+  .actions .item { gap: 9px; padding: 13px; }
+}

@@ -296,9 +296,7 @@ function BankTab({ onReview }: { onReview: () => void }) {
                     okButtonProps={{ danger: true }}
                     onConfirm={() => delMutation.mutate(q.id)}
                   >
-                    <Tooltip title={t("删除")}>
-                      <Button type="text" size="small" aria-label={t("删除题目")} icon={<DeleteOutlined />} danger />
-                    </Tooltip>
+                    <Button type="text" size="small" aria-label={t("删除题目")} icon={<DeleteOutlined />} danger />
                   </Popconfirm>
                 </div></div>
             </div>

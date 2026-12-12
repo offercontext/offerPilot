@@ -3,7 +3,8 @@ import { t, useLocale, getLocale } from '@/i18n';
 import { MAIL_MODAL_Z_INDEX } from './mailModalLayer';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Modal } from 'antd';
+import dayjs from 'dayjs';
+import { Alert, Button, DatePicker, Modal } from 'antd';
 import { importJobMail, JOB_MAIL_QUERY_KEY } from '@/services/jobMail';
 import type { JobMailImportInput } from '@/types/jobMail';
 import styles from './jobMail.module.css';
@@ -51,8 +52,16 @@ export default function JobMailImport({ onClose }: { onClose: () => void }) {
       {!preview ? <>
         <label className={styles.field}>{t("邮件主题")}<input className={styles.input} value={draft.subject} maxLength={500} onChange={(e) => change('subject', e.target.value)} /></label>
         <label className={styles.field}>{t("发件地址（手动提供，未经验证）")}<input className={styles.input} value={draft.sender} maxLength={320} onChange={(e) => change('sender', e.target.value)} /></label>
-        <label className={styles.field}>{t("实际接收时间（含时区）")}<input className={styles.input} placeholder="2026-10-09T15:00:00+08:00" value={draft.received_at} onChange={(e) => change('received_at', e.target.value)} /></label>
-        <label className={styles.field}>{t("邮件正文")}<textarea className={styles.textarea} rows={9} value={draft.body_text} onChange={(e) => change('body_text', e.target.value)} /></label>
+        <div className={styles.received}>
+          <label className={styles.field}>{t("实际接收时间（含时区）")}
+            <input className={styles.input} placeholder="2026-10-09T15:00:00+08:00" value={draft.received_at} onChange={(e) => change('received_at', e.target.value)} />
+          </label>
+          <DatePicker showTime={{ format: 'HH:mm' }} inputReadOnly format="MM/DD HH:mm"
+            placeholder={t('按本地时间选择')} aria-label={t('按本地时间选择')}
+            value={dayjs(draft.received_at).isValid() ? dayjs(draft.received_at) : null}
+            onChange={date => change('received_at', date?.format('YYYY-MM-DDTHH:mm:ssZ') ?? '')} />
+        </div>
+        <label className={styles.field}>{t("邮件正文")}<textarea className={styles.textarea} rows={6} value={draft.body_text} onChange={(e) => change('body_text', e.target.value)} /></label>
         <p className={styles.muted}>{bodyBytes.toLocaleString(getLocale())}{t(" / 30,000 字节。不读取剪贴板或邮箱网页。")}</p>
       </> : <>
         <h4>{t("将提交给当前 OfferPilot 后端的文本")}</h4>

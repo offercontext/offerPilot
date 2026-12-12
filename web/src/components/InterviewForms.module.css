@@ -34,3 +34,6 @@
   .proposal dl { grid-template-columns: minmax(0,1fr); gap: 5px; }
   .proposal dd { margin-bottom: 10px; }
 }
+
+.metadataFields:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.metadataFields :global(.ant-form-item) { min-width: 0; }
