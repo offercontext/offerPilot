@@ -105,6 +105,7 @@ function findCompareButton() { return findButton('对比版本'); }
 beforeEach(() => {
   const parent = makeResume(1);
   const target = makeResume(2);
+  state.listResumes.mockReset();
   state.listResumes.mockResolvedValue([target, parent]);
   state.createResume.mockReset();
   state.createResumeFromSample.mockReset();
