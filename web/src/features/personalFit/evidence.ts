@@ -3,8 +3,10 @@ import type { ReviewCitations } from './reviewCitations';
 import type { ResumeContent } from '@/types/resume';
 
 export type Citation = {
-  source: 'position' | 'jd' | 'experience' | 'projects' | 'skills' | 'raw_text' | 'memory';
+  source: 'position' | 'jd' | 'experience' | 'projects' | 'skills' | 'raw_text' | 'additional_text' | 'memory';
   text: string;
+  item?: number;
+  line?: number;
   review?: ReviewCitations['stage'];
 };
 export type Finding = {
@@ -13,6 +15,7 @@ export type Finding = {
   note: string;
   evidence: Citation[];
   blocking?: boolean;
+  optional?: boolean;
   question?: string;
 };
 
@@ -25,15 +28,15 @@ export function clauses(text: string) {
   return text.split(/[\r\n。；;！？!?]|\.(?=\s|$)/).map(line => line.trim()).filter(Boolean);
 }
 
-function termKey(text: string) {
+export function termKey(text: string) {
   return text.toLowerCase().replace(/[\s.-]/g, '').replace(/^golang$/, 'go').replace(/^k8s$/, 'kubernetes')
     .replace(/^postgres$/, 'postgresql').replace(/^(vue|react)js$/, '$1');
 }
 
 type Term = { key: string; label: string; evidence: Citation };
-// Extend the vocabulary from concise, explicit resume skill names only.
-// Require exact literals, so dots and plus signs never become regex operators.
-function vocabulary(skills: unknown[]) {
+// Explicit JD phrases run separately. Adding "Java 开发" must never consume
+// a "Java" match and silently move an accepted edit to another line.
+function vocabulary(skills: unknown[], selected: string[] = []) {
   const extra = new Set<string>();
   for (const value of skills) {
     if (typeof value !== 'string') continue;
@@ -43,10 +46,18 @@ function vocabulary(skills: unknown[]) {
       if (extra.size === 80) break;
     }
   }
-  return extra.size ? new RegExp(terms.source + '|(?<![a-z0-9])(?:' + [...extra].join('|') + ')(?![a-z0-9])', 'gi') : terms;
+  const base = extra.size ? new RegExp(terms.source + '|(?<![a-z0-9])(?:' + [...extra].join('|') + ')(?![a-z0-9])', 'gi') : terms;
+  const patterns = [base];
+  for (const word of selected.slice(0, 12)) {
+    if (/^[\p{L}\p{N}][\p{L}\p{N} .+#-]{1,31}$/u.test(word)) {
+      const literal = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      patterns.push(new RegExp('(?<![a-z0-9])' + literal + '(?![a-z0-9])', 'gi'));
+    }
+  }
+  return patterns;
 }
 
-function scan(text: string, source: Citation['source'], pattern: RegExp): Term[] {
+function scan(text: string, source: Citation['source'], patterns: RegExp[]): Term[] {
   const found: Term[] = [];
   for (const sentence of clauses(text)) {
     // Preserve an earlier, complete claim before a negation. Do not turn
@@ -55,7 +66,7 @@ function scan(text: string, source: Citation['source'], pattern: RegExp): Term[]
     const end = negation < 0 ? sentence.length : Math.max(sentence.lastIndexOf(',', negation), sentence.lastIndexOf('，', negation));
     if (end <= 0) continue;
     const line = sentence.slice(0, end);
-    for (const hit of line.matchAll(pattern)) {
+    for (const pattern of patterns) for (const hit of line.matchAll(pattern)) {
       const index = hit.index!;
       const label = hit[0];
       if (/^go$/i.test(label) && (/\bgo (?:to|live|on|through|ahead|beyond|out|with)\b/i.test(line)
@@ -68,53 +79,69 @@ function scan(text: string, source: Citation['source'], pattern: RegExp): Term[]
   return found;
 }
 
-function savedTerms(content: ResumeContent, skills: unknown[], pattern: RegExp) {
+const work = /开发|实现|维护|部署|上线|交付|完成|优化|负责|主导|使用|引入|搭建|治理|改造|排查|设计|参与|推动|策划|调研|分析|落地|实施|组织|制作|达成|增长|减少|降低|提升|管理|验证|编写|封装|\b(?:built|implemented|deployed|delivered|managed|designed|improved|reduced|launched|led|used|created|maintained|developed|optimized)\b/i;
+const intention = /求职目标|求职意向|感兴趣|有兴趣|想从事|希望从事|有意学习|未来计划|学习计划|interested in|career goal|aspiring/i;
+
+function savedTerms(content: ResumeContent, skills: unknown[], pattern: RegExp[]) {
   const proof = new Map<string, Citation>();
   const mentions = new Map<string, Citation>();
-  function read(source: Citation['source'], value: unknown) {
+  function read(source: Citation['source'], value: unknown, item?: number, line?: number) {
     if (typeof value !== 'string') return;
-    for (const { key, evidence } of scan(value, source, pattern)) {
+    for (const { key, label, evidence } of scan(value, source, pattern)) {
       const project = source === 'experience' || source === 'projects';
-      const context = evidence.text.replace(pattern, '').replace(/技术栈|技能|语言|技术|精通|熟悉|掌握|了解|skills?|tech stack|proficient in/gi, '');
+      const context = evidence.text.replace(label, '').replace(pattern[0], '').replace(/技术栈|技能|语言|技术|精通|熟悉|掌握|了解|skills?|tech stack|proficient in/gi, '');
       const hasContext = context.replace(/[\s\p{P}\p{S}]/gu, '').length >= 2;
-      const uploadedProject = source === 'raw_text' && /项目|实习|工作经历|project|internship/i.test(context)
-        && /开发|实现|维护|部署|上线|交付|完成|优化|负责|主导|built|implemented|deployed|delivered|managed/i.test(context);
-      const map = project && hasContext || uploadedProject ? proof : mentions;
-      if (!map.has(key)) map.set(key, evidence);
+      const uploadedProject = source === 'raw_text' && /项目|实习|工作经历|project|internship/i.test(context);
+      const demonstrated = project && hasContext || (source === 'additional_text' || uploadedProject) && work.test(context);
+      const map = demonstrated && !intention.test(evidence.text) ? proof : mentions;
+      if (!map.has(key)) map.set(key, { ...evidence, item, line });
     }
   }
   for (const source of ['projects', 'experience'] as const) {
     const entries = content[source];
     if (!Array.isArray(entries)) continue;
-    for (const entry of entries) {
+    for (const [item, entry] of entries.entries()) {
       if (typeof entry === 'string') read(source, entry);
       else if (entry && typeof entry === 'object') {
         for (const key of ['bullets', 'highlights', 'achievements', 'description', 'detail', 'responsibilities']) {
           const field = (entry as Record<string, unknown>)[key];
-          for (const value of Array.isArray(field) ? field : [field]) read(source, value);
+          if (Array.isArray(field)) field.forEach((value, line) => read(source, value, item, line));
+          else read(source, field);
         }
       }
     }
+  }
+  if (typeof content.additional_text === 'string') {
+    content.additional_text.split('\n').forEach((value, line) => read('additional_text', value, undefined, line));
   }
   for (const value of skills) read('skills', value);
   read('raw_text', content.raw_text);
   return { proof, mentions };
 }
 
-export function compareEvidence(jd: string, content: ResumeContent, citations?: ReviewCitations) {
+// Reuse the graph's negation, action and exact word rules for private, local clues.
+export function clueMatcher(content: ResumeContent, selected: string[]) {
+  const pattern = vocabulary(Array.isArray(content.skills) ? content.skills : [], selected);
+  return (text: string, raw: boolean) => savedTerms(
+    raw ? { raw_text: text } : { projects: [text] }, [], pattern,
+  ).proof.keys();
+}
+
+export function compareEvidence(jd: string, content: ResumeContent, citations?: ReviewCitations, selected: string[] = []) {
   const names = content.skills && typeof content.skills === 'object' ? Object.values(content.skills).flat() : [content.skills];
-  const pattern = vocabulary(names);
+  const pattern = vocabulary(names, selected);
   const { proof, mentions } = savedTerms(content, names, pattern);
   const cited = (citations?.excerpts ?? []).filter(text => jd.includes(text)).map(text => ({
     text, keys: new Set(scan(text, 'jd', pattern).map(hit => hit.key)),
   }));
   const requirements = new Map<string, Term & { optional: boolean }>();
+  const hasExample = ({ key }: Term) => proof.has(key) && proof.get(key)?.source !== 'raw_text';
   for (const line of clauses(jd)) {
     for (const part of line.split(/[，,]/)) {
       const hits = scan(part, 'jd', pattern);
-      const alternative = /或|任选|至少(?:掌握|熟悉)?一种|任意一|\bor\b/i.test(part) && hits.some(hit => proof.has(hit.key));
+      const alternative = /或|任选|至少(?:掌握|熟悉)?一种|任意一|\bor\b/i.test(part) && hits.some(hasExample);
       for (const hit of hits) {
-        const optional = alternative && !proof.has(hit.key) || /加分|优先|可选|更佳|preferred|bonus|nice to have/i.test(part);
+        const optional = alternative && !hasExample(hit) || /加分|优先|可选|更佳|preferred|bonus|nice to have/i.test(part);
         // A review badge belongs to the exact clause, not to every occurrence
         // of the same skill in the job description.
         if (cited.some(ref => ref.keys.has(hit.key)
@@ -136,22 +163,26 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
     const example = proof.get(key);
     const mention = mentions.get(key);
     if (example) {
-      skills.push({ label, state: 'match', note: t('岗位要求和简历经历均有提及'), evidence: [evidence, example] });
+      const raw = example.source === 'raw_text';
+      skills.push({ label, optional, state: raw ? 'check' : 'match',
+        note: raw ? t('仅在上传原文中找到，尚未写入可导出内容。') : t('岗位要求和简历经历均有提及'), evidence: [evidence, example] });
       const existing = projects.get(example.text);
       if (existing) {
         existing.label += ' · ' + label;
         if (!existing.evidence.some(item => item.text === evidence.text)) existing.evidence.push(evidence);
       } else {
         const finding: Finding = {
-          state: 'match', label, evidence: [example, evidence],
-          note: example.source === 'experience' ? t('工作经历中的对应片段') : t('项目经历中的对应片段'),
+          state: raw ? 'check' : 'match', label, evidence: [example, evidence],
+          note: raw ? t('仅在上传原文中找到，尚未写入可导出内容。')
+            : example.source === 'additional_text' ? t('补充信息中的对应片段')
+              : example.source === 'experience' ? t('工作经历中的对应片段') : t('项目经历中的对应片段'),
         };
         projects.set(example.text, finding);
         experience.push(finding);
       }
     } else {
       gaps.push({
-        state: 'check', label, blocking: !optional, evidence: mention ? [evidence, mention] : [evidence],
+        state: 'check', label, optional, blocking: !optional, evidence: mention ? [evidence, mention] : [evidence],
         note: optional ? t('加分项或备选项，有实际经历再补充')
           : mention ? t('简历已提及，尚缺少具体经历') : t('简历经历中未找到对应片段'),
       });

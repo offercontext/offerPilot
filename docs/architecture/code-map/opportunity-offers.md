@@ -24,6 +24,8 @@
 4. [analyzeFit 与 prepare](../../../web/src/features/personalFit/analysis.ts) 生成建议、简历改写提示、练习计划和沟通草稿。复制由用户触发，任务跳转仍走已有任务入口。回归见[判断规则](../../../web/src/features/personalFit/analysis.test.ts)和[图谱交互](../../../web/src/features/personalFit/FitDialog.test.tsx)。
 5. [投递详情](../../../web/src/components/ApplicationDetail.tsx) 仅在恰有一场可准备的面试，且该场次没有草稿或待恢复请求时，按事件 ID 和选定简历打开面试准备。24 小时窗口只影响推荐排序。多场时可查看本地练习计划，需到面试页选择场次。见[跳转回归](../../../web/src/components/ApplicationDetail.opportunityFit.render.test.tsx)。
 
+2026-12-13 以 `bffb14a6` 加本次定制改动核对。「优化这份简历」和「能力缺口」可进入[岗位简历定制](materials.md#22-岗位简历定制)。原文独有的经历标为待核对，已保存的补充信息也参与匹配。定制只接收本次投递、JD、简历身份与岗位标题原文，独立读取定制资料。偏好记忆、评估凭据及其他任务草稿不会传入。
+
 ## 2. 岗位匹配 V2 执行与恢复
 
 2026-12-12 入口补充。投递详情的任务快照在有可用简历时提供 `resume.availableCount`，多份简历进入选择界面前不绑定简历 ID。数量只控制能否打开界面，`OpportunityFitReviewDrawer.canSubmit` 仍要求明确选择简历和当前 JD 版本。相关回归见 [任务解析器](../../../web/src/features/applicationTasks/applicationTaskResolver.test.ts) 与 [Drawer 输入测试](../../../web/src/components/OpportunityFitReviewDrawer.test.tsx)。

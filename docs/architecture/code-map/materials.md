@@ -35,6 +35,17 @@ HTTP 装配在 [api.py](../../../src/offerpilot/api.py)：`upload_resume` 负责
 - PDF 使用随包中文字体，本地生成可选文字及分页；DOCX 使用同一内容投影，可编辑但本机字体和 Word 会影响分页。无 AI、外网转换、数据库写入、投递或已提交副作用。
 - 回归：[后端导出](../../../tests/test_resume_export.py)、[前端状态/清理](../../../web/src/components/ResumeExportModal.test.tsx)、[服务鉴权/文件验证](../../../web/src/services/resumeExport.test.ts)、[真实桌面 CSP 的 PDF.js 渲染回归](../../../web/tests/resume-export/run.mjs)。
 
+### 2.2 岗位简历定制
+
+2026-12-13 核对，基线 `bffb14a6` 加本次改动。范围与取舍见 [ADR-0023](../decisions/0023-tailor-resumes-from-reviewed-evidence.md)。
+
+1. [匹配图谱](opportunity-offers.md#11-个性化岗位决策) →「优化这份简历」或「能力缺口」→「定制岗位简历」。[TailoringHost](../../../web/src/features/personalFit/tailoring/TailoringHost.tsx) 在登录后持有会话，入口查询刷新或评估阶段切换不会销毁草稿与原重试请求。
+2. [服务](../../../web/src/services/resumeTailoring.ts) → [注册入口](../../../src/offerpilot/resume_tailoring_routes.py) → [ResumeTailoringRepository.review](../../../src/offerpilot/repositories/resume_tailoring.py) 读取所选简历、当前岗位与历史线索。来源失效时查原简历指纹、当前 JD 版本、故事版本与 `derive_story_source_states`。不显示存档、来源缺失或已变的故事。
+3. [compareRequirements / previewEdits](../../../web/src/features/personalFit/tailoring/comparison.ts) 区分可导出的经历、线索、仅提及和待补充。原文和其他版本不增加已回应计数。[Editor](../../../web/src/features/personalFit/tailoring/Editor.tsx) 逐条采纳。编辑后需要重新采纳。[Review](../../../web/src/features/personalFit/tailoring/Review.tsx) 展示原句、最终表述、依据和变化。
+4. [Workspace.save](../../../web/src/features/personalFit/tailoring/Workspace.tsx) → 同一路径 POST → `ResumeTailoringRepository.save` → [make_child](../../../src/offerpilot/resume_tailoring.py)。按原始行定位，写事务内核对来源与可导出性，一并提交副本和回执。409 要重新核对，保存结果未知时只可重试原请求。保存后使用响应副本重新计算，并进入上节的导出流程。原简历与投递关联保持不变。
+
+回归见[对照规则](../../../web/src/features/personalFit/tailoring/comparison.test.ts)、[交互与重试](../../../web/src/features/personalFit/tailoring/Workspace.test.tsx)、[并发与导出](../../../tests/test_resume_tailoring.py)、[备份升级](../../../tests/test_resume_tailoring_backup.py)。
+
 ## 3. 不经过独立模型接口的前端业务
 
 | 功能 | 关键符号 | 失败 / 恢复边界与测试 |

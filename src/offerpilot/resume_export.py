@@ -218,7 +218,7 @@ def _font_characters() -> frozenset[int]:
         return frozenset(font.getBestCmap())
 
 
-def _check_characters(source: ExportSnapshot) -> None:
+def check_characters(source: ExportSnapshot) -> None:
     supported = _font_characters()
     if any(ord(c) not in supported and c not in '\r\n\t'
            for _, text in source.blocks for c in text):
@@ -228,7 +228,7 @@ def _check_characters(source: ExportSnapshot) -> None:
 
 
 def render_pdf(source: ExportSnapshot) -> bytes:
-    _check_characters(source)
+    check_characters(source)
     pdf = FPDF(format='A4')
     pdf.set_margins(18, 17, 18)
     pdf.set_auto_page_break(auto=True, margin=17)
@@ -251,7 +251,7 @@ def render_pdf(source: ExportSnapshot) -> bytes:
 
 
 def render_docx(source: ExportSnapshot) -> bytes:
-    _check_characters(source)
+    check_characters(source)
     doc = Document()
     section = doc.sections[0]
     section.page_width, section.page_height = Mm(210), Mm(297)

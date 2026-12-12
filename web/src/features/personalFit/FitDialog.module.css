@@ -259,6 +259,8 @@
 .original { font-size: 13px; white-space: pre-wrap; margin-top: 16px; }
 .original summary { cursor: pointer; color: var(--op-primary); margin-bottom: 9px; }
 .draft { white-space: pre-wrap; user-select: text; font-size: 14px; line-height: 1.7; margin: 17px 0; }
+.tailor { display: grid; gap: 7px; margin: 16px 0; color: var(--op-muted); font-size: 13px; line-height: 1.55; }
+.tailor button { min-height: 40px; white-space: normal; height: auto; }
 .actions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0,1fr));

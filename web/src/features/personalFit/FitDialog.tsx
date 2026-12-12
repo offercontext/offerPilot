@@ -17,6 +17,7 @@ import { analyzeFit, prepare, type Analysis, type Dimension, type Preparation } 
 import { projectCitations } from './reviewCitations';
 import { currentPriorities } from './priorities';
 import type { Citation, Finding } from './evidence';
+import { useTailoring } from './tailoring/TailoringHost';
 import styles from './FitDialog.module.css';
 
 const dimensions = ['goal', 'skills', 'preferences', 'experience', 'gaps'] as const;
@@ -39,7 +40,7 @@ function titles() {
 function sourceLabel(source: Citation['source']) {
   return {
     position: t('岗位名称'), jd: t('岗位原文'), experience: t('工作经历'), projects: t('项目经历'),
-    skills: t('简历技能栏'), raw_text: t('简历原文'), memory: t('已确认记忆'),
+    skills: t('简历技能栏'), raw_text: t('简历原文'), additional_text: t('补充信息'), memory: t('已确认记忆'),
   }[source];
 }
 function statusLabel(state: Finding['state']) {
@@ -178,7 +179,9 @@ function Draft({ result, action, proceed }: { result: Analysis; action: Preparat
 
 const emptyRows: ConfirmedMemory[] = [];
 
-function FitWorkspace({ inputs, resume, rows }: { inputs: Props; resume: Resume; rows: ConfirmedMemory[] }) {
+function FitWorkspace({ inputs, resume, rows, tailor }: {
+  inputs: Props; resume: Resume; rows: ConfirmedMemory[]; tailor?: () => void;
+}) {
   const locale = useLocale();
   const { application, jd, citations, onClose, onReview, onInterview, onMaterials } = inputs;
   const [view, setView] = useState<View>('overview');
@@ -217,6 +220,10 @@ function FitWorkspace({ inputs, resume, rows }: { inputs: Props; resume: Resume;
         {view === 'overview' ? <Summary result={result} change={change} onReview={launch(onReview)} /> : <>
           <button type="button" className={styles.back} onClick={() => change('overview')}><ArrowLeftOutlined /> {names.overview}</button>
           <h3>{names[view]}</h3>
+          {tailor && (view === 'resume' || view === 'gaps') && <div className={styles.tailor}>
+            <Button type="primary" onClick={tailor}>{t('定制岗位简历')} <ArrowRightOutlined aria-hidden /></Button>
+            <span>{t('在本地查找历史简历和已确认故事，逐条核对后另存。')}</span>
+          </div>}
           {view === 'resume' || view === 'interview' || view === 'hr'
             ? <Draft key={view} result={result} action={view} proceed={launch(proceed && (() => proceed(resume.id)))} />
             : <Evidence items={result.nodes[view]} dimension={view} jd={jd} change={change} />}
@@ -240,6 +247,7 @@ export default function FitDialog(props: Props) {
   const [resumeId, setResumeId] = useState(() => resumes.find(row => row.id === suggestedResumeId)?.id
     ?? (resumes.length === 1 ? resumes[0].id : undefined));
   const resume = resumes.find(row => row.id === resumeId);
+  const tailoring = useTailoring();
   const [include, setInclude] = useState(true);
   // The owner keeps an independent draft and may have finished another stage
   // since the detail page mounted. Refresh citations without changing which
@@ -272,6 +280,7 @@ export default function FitDialog(props: Props) {
   const policyError = policy.isError || policy.isPaused || !policy.isFetching && !policy.data?.policies?.confirmed_memory;
   const failed = policyError || enabled && (memory.isError || memory.isPaused || !busy && !Array.isArray(memory.data));
   const rows = enabled && !busy && !failed && Array.isArray(memory.data) ? memory.data : emptyRows;
+  if (tailoring?.active) return null;
   return <Modal open centered width={1120} className={styles.dialog} footer={null} onCancel={onClose}
     title={<div className={styles.title}>{t('岗位匹配图谱')} <span>{application.company_name} · {application.position_name}</span></div>}>
     <div className={styles.workspace}>
@@ -292,7 +301,11 @@ export default function FitDialog(props: Props) {
       </div> : !busy && !allowed && <div className={styles.notice}>{t('个人记忆已关闭，仅对照岗位和简历。')}</div>}
       {!resume ? <div className={styles.loading}>{t('选择一份简历，查看这份工作的匹配依据。')}</div>
         : busy ? <div className={styles.loading} role="status"><Spin />{t('正在核对目标与偏好')}</div>
-          : <FitWorkspace key={resume.id} inputs={{ ...props, citations }} resume={resume} rows={rows} />}
+          : <FitWorkspace key={resume.id} inputs={{ ...props, citations }} resume={resume} rows={rows}
+            tailor={tailoring ? () => tailoring.open({
+              resumeId: resume.id, appId: application.id, jdVersion: props.jdVersionId, jd: props.jd,
+              company: application.company_name, position: application.position_name, onClose,
+            }) : undefined} />}
     </div>
   </Modal>;
 }
