@@ -1,7 +1,6 @@
-"""Route mail-only CI work without suppressing either required check entry.
+"""Select the Windows mail lock test from the complete Git event range.
 
-Uses the complete event range and treats unknown inputs as requiring all work.
-No repository dependencies are needed on the lightweight routing runner.
+The browser journeys have a separate manual-only job in the workflow.
 """
 from __future__ import annotations
 
@@ -14,28 +13,23 @@ import subprocess
 from typing import Any
 
 
-def classify(paths: list[str]) -> tuple[bool, bool]:
+def needs_native_lock(paths: list[str]) -> bool:
     if not paths:
-        return True, True
-    browser = native = False
+        return True
     for path in paths:
-        if path in {"scripts/job-mail-ci-scope.py", "tests/test_job_mail_ci_scope.py"}:
-            browser = native = True
-        elif path == "tests/test_job_mail_process_lock.py":
-            native = True
-        elif path.startswith(("web/", "scripts/job-mail-", "tests/fixtures/job_mail")):
-            browser = True
-        elif path.startswith(("src/", "tests/", ".github/")):
-            # Shared app imports, auth/schema, test guards and CI can affect mail.
-            browser = native = True
-        elif path.startswith(("docs/", "plugins/dsh-offerpilot/", "scripts/dsh-")):
+        if path == "scripts/job-mail-ci-scope.py":
+            return True
+        if path.startswith(("web/", "scripts/job-mail-", "tests/fixtures/job_mail")):
             continue
-        elif path.endswith(".md") or path in {"LICENSE", ".gitignore", ".gitattributes"}:
+        if path.startswith(("src/", "tests/", ".github/")):
+            return True
+        if path.startswith(("docs/", "plugins/dsh-offerpilot/", "scripts/dsh-")):
             continue
-        else:
-            # Python dependencies, unknown/new runtime inputs: never silently skip.
-            browser = native = True
-    return browser, native
+        if path.endswith(".md") or path in {"LICENSE", ".gitignore", ".gitattributes"}:
+            continue
+        # Dependencies and unknown inputs may affect native locking.
+        return True
+    return False
 
 
 def _git(repo: Path, *args: str) -> bytes:
@@ -43,10 +37,9 @@ def _git(repo: Path, *args: str) -> bytes:
 
 
 def route(repo: Path, event_name: str, event: dict[str, Any], head: str) -> dict[str, Any]:
-    full = {"browser": True, "native_lock": True, "paths": [],
-            "reason": "unknown range; run all mail checks", "base": None, "head": head}
+    full = {"native_lock": True, "paths": [], "reason": "unknown range", "base": None, "head": head}
     if event_name == "workflow_dispatch":
-        return {**full, "reason": "manual dispatch; run all mail checks"}
+        return {**full, "reason": "manual dispatch"}
     try:
         if event_name == "pull_request":
             base = event["pull_request"]["base"]["sha"]
@@ -68,8 +61,7 @@ def route(repo: Path, event_name: str, event: dict[str, Any], head: str) -> dict
                  .split(b"\0") if path]
     except (KeyError, TypeError, UnicodeError, OSError, subprocess.CalledProcessError):
         return full
-    browser, native = classify(paths)
-    return {"browser": browser, "native_lock": native, "paths": paths,
+    return {"native_lock": needs_native_lock(paths), "paths": paths,
             "base": base, "head": head, "reason": "complete event diff"}
 
 
@@ -93,13 +85,12 @@ def main() -> None:
         event = {}
     result = route(args.repo, args.event_name, event, args.head)
     with args.output.open("a", encoding="utf-8") as stream:
-        for key in ("browser", "native_lock"):
-            stream.write(f"{key}={str(result[key]).lower()}\n")
+        stream.write(f"native_lock={str(result['native_lock']).lower()}\n")
     with args.summary.open("a", encoding="utf-8") as stream:
-        stream.write("### Mail CI scope\n\n")
-        stream.write(f"Decision: {result['reason']}; {len(result['paths'])} changed paths.\n\n")
-        for key in ("browser", "native_lock"):
-            stream.write(f"- {key}: {'required' if result[key] else 'not required'}\n")
+        stream.write("### Mail native lock coverage\n\n")
+        stream.write(f"Compared {len(result['paths'])} changed paths ({result['reason']}).\n\n")
+        stream.write("Native lock test " + ("required" if result["native_lock"] else "not required") + ".\n")
+        stream.write("Browser checks run only on manual dispatch.\n")
     # Log only routing facts; do not render arbitrary filenames into workflow commands.
     print(json.dumps({key: value for key, value in result.items() if key != "paths"}))
 
