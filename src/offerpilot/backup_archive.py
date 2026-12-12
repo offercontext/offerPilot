@@ -144,7 +144,9 @@ def _additive_schema() -> tuple[tuple[str, dict[tuple[str, str, str, str], str]]
     from sqlalchemy.dialects.sqlite import dialect
     from sqlalchemy.schema import CreateIndex, CreateTable
     from offerpilot.application_strategy.models import ApplicationStrategyChange, ApplicationStrategyReceipt
-    from offerpilot.confirmed_memory.models import ChatMemoryReceipt, ConfirmedMemoryVersionMetadata
+    from offerpilot.confirmed_memory.models import (
+        ChatMemoryReceipt, ConfirmedMemoryVersionMetadata, ConfirmedMemoryVersionSource,
+    )
     from offerpilot.models import InterviewVoiceSession, MockInterviewAnswerAcceptance
     from offerpilot.standalone_practice.models import (
         StandalonePracticeAttempt, StandalonePracticeReceipt,
@@ -175,6 +177,7 @@ def _additive_schema() -> tuple[tuple[str, dict[tuple[str, str, str, str], str]]
             cast(Table, StandalonePracticeReceipt.__table__),
         )),
         ("chat_memory_receipts_v1", entries(cast(Table, ChatMemoryReceipt.__table__))),
+        ("memory_sources_v1", entries(cast(Table, ConfirmedMemoryVersionSource.__table__))),
     )
 
 

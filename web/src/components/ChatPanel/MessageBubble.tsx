@@ -111,9 +111,9 @@ export default function MessageBubble({
           </div>
         ) : null}
         {messageKey && isUser && turn.content.trim() && !turn.image_attachments?.length ?
-          <MemoryCandidateAction sourceKey={messageKey} originalText={turn.content} disabled={actionsDisabled} /> : null}
+          <MemoryCandidateAction sourceKey={messageKey} sourceToken={turn.memorySourceToken} originalText={turn.content} disabled={actionsDisabled} /> : null}
         {messageKey && !isUser && turn.memoryReceipt ?
-          <MemoryFeedback sourceKey={messageKey} receipt={turn.memoryReceipt} disabled={actionsDisabled} /> : null}
+          <MemoryFeedback sourceKey={messageKey} sourceToken={turn.memorySourceToken} receipt={turn.memoryReceipt} disabled={actionsDisabled} /> : null}
         {!isUser && turn.steps?.length && !hasTaskCard ? (
           <ProcessTimeline steps={turn.steps} onOpenEvidence={onOpenEvidence} />
         ) : null}

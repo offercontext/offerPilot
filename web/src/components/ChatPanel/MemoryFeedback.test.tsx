@@ -33,7 +33,7 @@ beforeEach(() => {
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   client = new QueryClient();
 });
-afterEach(() => { act(() => root.unmount()); client.clear(); host.remove(); });
+afterEach(() => { act(() => root.unmount()); client.clear(); host.remove(); vi.restoreAllMocks(); });
 
 it('associates chat controls only with authorized messages in the same conversation', () => {
   const snapshot = { schema_version: 1, conversation_id: 8, items: [
@@ -91,4 +91,22 @@ it('skips memory on one explicit request and keeps the next draft unchanged', as
   expect(send).toHaveBeenCalledWith('本轮不使用记忆。 帮我谈薪');
   expect(area.value).toBe('');
   expect(toggle.getAttribute('aria-pressed')).toBe('false');
+});
+
+it('highlights only the provided, current version and removes the graph on invalidation', async () => {
+  const computed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(el => computed(el));
+  const unrelated = { ...item, id: 'other', content: '不在这次请求中' };
+  api.listConfirmedMemory.mockResolvedValue([item, unrelated]);
+  render(messages[1]); clickToggle(); await settle();
+  const button = [...host.querySelectorAll('button')].find(el => el.textContent?.includes('在图谱中查看'))!;
+  act(() => button.click()); await settle();
+  const modal = document.querySelector('[role="dialog"]')!;
+  expect(modal.querySelectorAll('[data-highlight=true]')).toHaveLength(1);
+  expect(modal.textContent).toContain(item.content);
+  expect(modal.textContent).not.toContain(unrelated.content);
+  act(() => client.setQueryData(['confirmed-memory'], [{ ...item, current_version: 4 }, unrelated]));
+  await settle();
+  expect(document.body.textContent).not.toContain(item.content);
+  expect(api.changeConfirmedMemory).not.toHaveBeenCalled();
 });

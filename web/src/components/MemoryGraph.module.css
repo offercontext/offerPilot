@@ -106,7 +106,26 @@
   line-height: 1.12;
   letter-spacing: -.04em;
 }
-.hub span { margin-top: 5px; font-size: 13px; color: #c3e3fa; }
+.hub > span { margin-top: 3px; font-size: 13px; color: #c3e3fa; }
+button.hub { border: 0; padding: 0; cursor: pointer; pointer-events: auto; }
+button.hub:focus-visible { outline: 2px solid var(--op-primary); outline-offset: 4px; }
+button.hub:is(:hover, :focus-visible) .lens { filter: drop-shadow(0 0 7px #37cdfbe0); }
+.hub small { color: #93e5ff; font: 11px/1.6 var(--op-font-sans); }
+.hub small :global(.anticon) { font-size: 9px; }
+.pending {
+  flex: none; width: 7px; height: 7px; border-radius: 50%; background: #ffb142;
+  box-shadow: 0 0 0 3px #ffac3224; animation: glow 2.6s ease-in-out infinite;
+}
+@keyframes glow { 50% { box-shadow: 0 0 0 4px #ffac3240, 0 0 10px #ffb1429e; } }
+.absent { color: var(--op-muted); margin-bottom: 4px; font-size: 13px; }
+.map .cluster[data-linked=true] {
+  border-color: var(--tone);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 10%, transparent), 0 10px 30px var(--shadow);
+}
+.branches g[data-linked=true] { opacity: 1; filter: drop-shadow(0 0 5px currentColor); }
+.branches g[data-linked=true] path:first-child { stroke-width: 2.25; }
+.branches g[data-linked=false] { opacity: .17; }
+.map .cluster[data-linked=false]::before { background: var(--op-muted); box-shadow: none; }
 .branches { position: absolute; width: 100%; height: 100%; inset: 0; pointer-events: none; }
 .branches g { color: var(--tone); opacity: .65; transition: opacity .3s; }
 .branches path { fill: none; stroke: currentColor; stroke-width: 1.4; }
@@ -248,7 +267,7 @@
   .hub { position: relative; grid-column: 1/-1; justify-self: center; inset: auto; translate: none; margin-bottom: 16px; }
   .map .cluster { position: relative; inset: auto; width: auto; translate: none; }
   .map .cluster::before { left: 50%; top: 0; }
-  .hub span::before {
+  .hub > span::before {
     content: '';
     position: absolute;
     width: calc(50cqw - 8px);
@@ -290,8 +309,9 @@
     gap: 14px;
   }
   .hub { left: -10px; }
-  .hub span { font-size: 11px; margin-top: 2px; }
-  .hub span::before {
+  .hub > span { font-size: 11px; margin-top: 2px; }
+  .hub small { font-size: 10px; }
+  .hub > span::before {
     left: calc(50% - 50cqw + 21px);
     translate: none;
     width: calc(50cqw - 56px);
@@ -321,6 +341,6 @@
   to { stroke-dashoffset: -106; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .map *, .map *::before { transition: none !important; animation: none !important; }
+  .map *, .map *::before, .expanded .pending { transition: none !important; animation: none !important; }
   .map .cluster:is(:hover, :focus-within) { transform: none; }
 }

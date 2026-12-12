@@ -18,6 +18,7 @@
 .feedback button:hover { color: var(--op-primary); text-decoration: underline; }
 .feedback button:focus-visible { outline: 2px solid var(--op-primary); outline-offset: 2px; }
 .feedback button:disabled { opacity: .55; cursor: default; }
+.feedback .graphLink { display: block; margin-top: 4px; font-weight: 600; }
 .toggle > :last-child { font-size: 10px; }
 .toggle[aria-expanded="true"] > :last-child { transform: rotate(180deg); }
 .details { border-left: 2px solid var(--op-border); padding: 4px 12px; margin: 4px 0; }

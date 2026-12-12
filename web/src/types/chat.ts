@@ -87,6 +87,7 @@ export interface MemoryReceipt {
 }
 
 export interface ChatMessage {
+  memory_source_token?: string;
   memory_receipt?: MemoryReceipt;
   image_attachments?: import('@/services/chatImages').ChatImageReference[];
   id: number;

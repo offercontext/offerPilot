@@ -42,6 +42,7 @@ export function mergePresentationTurns(turns: UITurn[], snapshot: PilotPresentat
         ...(saved?.role === role && {
           persistedConversationId: saved.persistedConversationId, persistedMessageId: saved.persistedMessageId,
           memoryReceipt: role === 'assistant' ? saved.memoryReceipt : undefined,
+          memorySourceToken: saved.memorySourceToken,
         }),
         content: presentation?.detailMarkdown ?? item.content, presentation,
         image_attachments: item.kind === 'user_message' ? item.image_attachments : undefined });

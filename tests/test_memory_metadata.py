@@ -18,7 +18,7 @@ def test_legacy_fingerprint_replay_and_metadata_inheritance(repository):
     create = command()
     original = repository.mutate(None, create)
     # A pre-upgrade receipt includes every old default, but no metadata key.
-    body = create.model_dump(mode="json", exclude={"metadata"}) | {"memory_id": None}
+    body = create.model_dump(mode="json", exclude={"metadata", "source"}) | {"memory_id": None}
     fingerprint = sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     with repository.sessions() as session:
         receipt = session.get(ConfirmedMemoryMutation, str(create.mutation_id))
@@ -43,7 +43,7 @@ def test_metadata_idempotency_cas_expiry_and_delete(repository):
     assert repository.list(active_only=True) == []
     assert len(repository.list()) == 1
     with pytest.raises(MemoryConflict):
-        repository.mutate(None, MemoryMutation.model_validate(create.model_dump() | {"metadata": {"category": "skill", "valid_until": None}}))
+        repository.mutate(None, MemoryMutation.model_validate(create.model_dump(exclude_unset=True) | {"metadata": {"category": "skill", "valid_until": None}}))
     with pytest.raises(MemoryConflict):
         repository.mutate(item["id"], command(0, metadata={"category": "skill", "valid_until": None}))
     repository.mutate(item["id"], command(1, "withdraw", ""))

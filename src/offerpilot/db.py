@@ -121,6 +121,10 @@ def init_database(db_path: Path) -> SessionFactory:
     _reset_knowledge_legacy_tables(engine, db_path.parent)
     Base.metadata.create_all(engine)
     _record_migration(
+        engine, "0045_confirmed_memory_sources",
+        "Add message-owned source pointers for confirmed memory versions",
+    )
+    _record_migration(
         engine, "0044_chat_memory_receipts",
         "Add message-owned content-free memory recall receipts",
     )

@@ -6,15 +6,29 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
-from typing import Any, Literal
+from typing import Any, List, Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
-from sqlalchemy import delete, select, text, update
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, model_validator
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from .models import ConfirmedMemory, ConfirmedMemoryMutation, ConfirmedMemoryVersion, ConfirmedMemoryVersionMetadata
+from offerpilot.models import ChatMessage
+
+from .models import (
+    ChatMemoryReceipt, ConfirmedMemory, ConfirmedMemoryMutation, ConfirmedMemoryVersion,
+    ConfirmedMemoryVersionMetadata, ConfirmedMemoryVersionSource,
+)
 from .metadata import MemoryMetadata, temporal_status
+from .receipt import read_receipt
+from .source import message_source_token
+
+
+class MemorySource(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    conversation_id: StrictInt = Field(gt=0)
+    message_id: StrictInt = Field(gt=0)
+    token: StrictStr = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class MemoryMutation(BaseModel):
@@ -26,6 +40,7 @@ class MemoryMutation(BaseModel):
     content: str = Field(default="", max_length=2000)
 
     metadata: MemoryMetadata | None = None
+    source: MemorySource | None = None
 
     @model_validator(mode="after")
     def check_confirmation(self) -> MemoryMutation:
@@ -38,6 +53,8 @@ class MemoryMutation(BaseModel):
             raise ValueError("撤回与删除不能包含正文")
         if "metadata" in self.model_fields_set and (self.metadata is None or self.action != "confirm"):
             raise ValueError("元数据仅可随确认操作提供，且不能为 null")
+        if "source" in self.model_fields_set and (self.source is None or self.action != "confirm"):
+            raise ValueError("来源仅可随确认操作提供，且不能为 null")
         return self
 
 
@@ -76,10 +93,12 @@ class ConfirmedMemoryRepository:
             view = self._view(session, row, now=now)
             view["versions"] = [{"version": version.version, "content": version.content,
                                  "confirmed_at": version.confirmed_at,
+                                 **self._source_view(session, version),
                                  **self._metadata_view(session, version, now)}
                                 for version in session.scalars(select(ConfirmedMemoryVersion).where(
                                     ConfirmedMemoryVersion.memory_id == row.id).order_by(
                                         ConfirmedMemoryVersion.version).limit(100))]
+            view["recent_usage"] = self._recent_usage(session, row.id)
             return view
 
     def mutate(self, memory_id: str | None, command: MemoryMutation) -> dict[str, object]:
@@ -89,6 +108,8 @@ class ConfirmedMemoryRepository:
         # Omission preserves the exact pre-metadata request fingerprint.
         if "metadata" not in command.model_fields_set:
             body.pop("metadata")
+        if "source" not in command.model_fields_set:
+            body.pop("source")
         body["memory_id"] = memory_id
         fingerprint = sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
         with self.sessions() as session:
@@ -96,7 +117,15 @@ class ConfirmedMemoryRepository:
             previous = session.get(ConfirmedMemoryMutation, str(command.mutation_id))
             if previous is not None:
                 if previous.fingerprint != fingerprint:
-                    raise MemoryConflict("mutation_id_conflict")
+                    # A pre-source client may replay the identical confirmed
+                    # action after upgrading. Return its existing receipt only,
+                    # without attaching a newly supplied source to the old write.
+                    legacy_body = {key: value for key, value in body.items() if key != "source"}
+                    legacy_fingerprint = sha256(json.dumps(
+                        legacy_body, sort_keys=True, ensure_ascii=False,
+                    ).encode()).hexdigest()
+                    if command.source is None or previous.fingerprint != legacy_fingerprint:
+                        raise MemoryConflict("mutation_id_conflict")
                 row = session.get(ConfirmedMemory, previous.memory_id)
                 if row is None or row.state == "deleted":
                     if command.action == "delete":
@@ -117,6 +146,8 @@ class ConfirmedMemoryRepository:
                 session.flush()
             if row.current_version != command.expected_version:
                 raise MemoryConflict("memory_version_conflict")
+            if command.source is not None:
+                self._validate_source(session, row, command.source)
             if command.action == "confirm" and len(session.scalars(select(ConfirmedMemoryVersion.id).where(
                     ConfirmedMemoryVersion.memory_id == row.id).limit(100)).all()) >= 100:
                 raise MemoryConflict("memory_version_capacity_exceeded")
@@ -140,10 +171,17 @@ class ConfirmedMemoryRepository:
                     metadata = MemoryMetadata.model_validate({k: prior_metadata[k] for k in ("category", "valid_until")})
                 session.add(ConfirmedMemoryVersionMetadata(version_id=version.id,
                     category=metadata.category, valid_until=metadata.valid_until))
+                if command.source is not None:
+                    session.add(ConfirmedMemoryVersionSource(
+                        version_id=version.id, message_id=command.source.message_id, token=command.source.token,
+                    ))
             elif command.action == "withdraw":
                 row.state = "withdrawn"
             else:
                 row.state = "deleted"
+                session.execute(delete(ConfirmedMemoryVersionSource).where(
+                    ConfirmedMemoryVersionSource.version_id.in_(select(ConfirmedMemoryVersion.id).where(
+                        ConfirmedMemoryVersion.memory_id == row.id))))
                 session.execute(delete(ConfirmedMemoryVersionMetadata).where(
                     ConfirmedMemoryVersionMetadata.version_id.in_(select(ConfirmedMemoryVersion.id).where(
                         ConfirmedMemoryVersion.memory_id == row.id))))
@@ -155,6 +193,65 @@ class ConfirmedMemoryRepository:
             result = self._view(session, row)
             session.commit()
             return result
+
+    @classmethod
+    def _validate_source(cls, session: Session, row: ConfirmedMemory, source: MemorySource) -> None:
+        message = session.get(ChatMessage, source.message_id)
+        if (message is None or message.conversation_id != source.conversation_id
+                or message_source_token(message) != source.token
+                or not message.content.strip()):
+            raise MemoryConflict("memory_source_unavailable")
+        if message.role == "user":
+            return
+        stored = session.get(ChatMemoryReceipt, message.id) if message.role == "assistant" else None
+        receipt = read_receipt(stored.receipt_json) if stored else None
+        if (receipt is None or receipt.opted_out or receipt.unavailable
+                or row.state != "active"
+                or cls._view(session, row)["temporal_status"] == "expired"
+                or not any(ref.id == row.id and ref.version == row.current_version for ref in receipt.refs)):
+            raise MemoryConflict("memory_source_unavailable")
+
+    @staticmethod
+    def _source_view(session: Session, version: ConfirmedMemoryVersion) -> dict[str, object]:
+        pair = session.execute(select(ChatMessage, ConfirmedMemoryVersionSource.token).join(
+            ConfirmedMemoryVersionSource, ConfirmedMemoryVersionSource.message_id == ChatMessage.id,
+        ).where(ConfirmedMemoryVersionSource.version_id == version.id)).first()
+        if pair is None:
+            return {}
+        message, token = pair
+        if message.role not in {"user", "assistant"} or message_source_token(message) != token:
+            return {}
+        return {"source": {"conversation_id": message.conversation_id, "message_id": message.id,
+                           "role": message.role, "created_at": _timestamp(message.created_at), "token": token}}
+
+    @staticmethod
+    def _recent_usage(session: Session, memory_id: str) -> List[dict[str, object]]:
+        # Only detail reads inspect receipts. Filter in SQLite and stream newest
+        # candidates, validating the original receipt before returning a pointer.
+        versions = set(session.scalars(select(ConfirmedMemoryVersion.version).where(
+            ConfirmedMemoryVersion.memory_id == memory_id,
+        )))
+        candidates = session.execute(select(ChatMessage, ChatMemoryReceipt.receipt_json).join(
+            ChatMemoryReceipt, ChatMemoryReceipt.message_id == ChatMessage.id,
+        ).where(ChatMessage.role == "assistant", func.instr(ChatMemoryReceipt.receipt_json, memory_id) > 0)
+          .order_by(ChatMemoryReceipt.message_id.desc()).execution_options(yield_per=25))
+        result: list[dict[str, object]] = []
+        try:
+            for message, raw in candidates:
+                receipt = read_receipt(raw)
+                if receipt is None or receipt.opted_out or receipt.unavailable:
+                    continue
+                refs = [ref for ref in receipt.refs if ref.id == memory_id]
+                if len(refs) != 1 or refs[0].version not in versions:
+                    continue
+                result.append({"conversation_id": message.conversation_id, "message_id": message.id,
+                               "version": refs[0].version, "created_at": _timestamp(message.created_at),
+                               "token": message_source_token(message)})
+                if len(result) == 10:
+                    break
+        finally:
+            candidates.close()
+        return result
 
     @staticmethod
     def _latest_version_before(session: Session, row: ConfirmedMemory, version: int) -> ConfirmedMemoryVersion | None:
@@ -183,3 +280,7 @@ class ConfirmedMemoryRepository:
                 "content": version.content if version and row.state != "deleted" else "",
                 "confirmed_at": version.confirmed_at if version and row.state != "deleted" else None,
                 **cls._metadata_view(session, version, now or datetime.now(timezone.utc))}
+
+
+def _timestamp(value: datetime) -> str:
+    return value.replace(tzinfo=value.tzinfo or timezone.utc).isoformat()

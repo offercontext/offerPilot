@@ -6,6 +6,8 @@ import { Modal } from 'antd';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 const api = vi.hoisted(() => ({ listConfirmedMemory: vi.fn(), getConfirmedMemory: vi.fn(), changeConfirmedMemory: vi.fn() }));
 vi.mock('@/services/confirmedMemory', () => api);
+const chat = vi.hoisted(() => ({ getConversation: vi.fn() }));
+vi.mock('@/services/chat', () => chat);
 import MemoryProfile, { memoryGroup, localExpiry } from './MemoryProfile';
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root; let host: HTMLDivElement; let cache: QueryClient;
@@ -158,4 +160,49 @@ it('prefills only the category chosen on an empty branch and still requires conf
  expect(button('确认保存').disabled).toBe(true);
  await click('取消');
  expect(api.changeConfirmedMemory).not.toHaveBeenCalled();
+});
+
+it('shows confirmed summaries, highlights shared terms and opens no mutation while browsing', async () => {
+ const rows = [{ ...item, content: '会使用 Redis', metadata: { category: 'skill' } },
+   { ...item, id: 'exp', content: '用 Redis 减少数据库查询', metadata: { category: 'experience' } },
+   { ...item, id: 'old', content: '已撤回的 Redis 目标', state: 'withdrawn', metadata: { category: 'goal' } }];
+ api.listConfirmedMemory.mockResolvedValue(rows); await click('刷新');
+ expect(host.querySelector('aside')?.textContent).toContain('用 Redis 减少数据库查询');
+ await click('在图谱中高亮关联');
+ expect(host.querySelectorAll('button[data-highlight="true"]')).toHaveLength(2);
+ await click('退出关联高亮');
+ act(() => host.querySelector<HTMLButtonElement>('button[title="查看画像摘要"]')!.click()); await flush();
+ const summary = [...host.querySelectorAll('.ant-drawer-content')].find(el => el.textContent?.includes('画像摘要'));
+ expect(summary?.textContent).toContain('会使用 Redis');
+ expect(summary?.textContent).not.toContain('已撤回的 Redis 目标');
+ expect(api.changeConfirmedMemory).not.toHaveBeenCalled();
+});
+
+it('keeps the review queue read-only until a separate withdrawal confirmation', async () => {
+ act(() => host.querySelector<HTMLButtonElement>('.ant-drawer-close')!.click());
+ api.listConfirmedMemory.mockResolvedValue([{ ...item, content: '我想去上海工作' }, { ...item, id: 'b', content: '最近打算留在杭州' }]);
+ await click('刷新'); await click('待整理 1');
+ expect(host.textContent).toContain('目标或偏好可能有变化');
+ await click('撤回这条记忆');
+ expect(button('确认撤回')).toBeDefined();
+ await click('取消'); await click('本次略过');
+ expect(button('待整理 1')).toBeUndefined();
+ expect(api.changeConfirmedMemory).not.toHaveBeenCalled();
+});
+
+it('loads source text only on demand and refuses a reused or mismatched message', async () => {
+ const link = { conversation_id: 11, message_id: 1, created_at: '2026-12-12T02:00:00+00:00', token: 'a'.repeat(64) };
+ api.getConfirmedMemory.mockResolvedValue({ ...item, versions: [{version: 1, content: item.content, source: { ...link, role: 'user' }, confirmed_at: item.confirmed_at}],
+   recent_usage: [{ ...link, message_id: 2, version: 1 }] });
+ chat.getConversation.mockResolvedValue([
+   { id: 1, role: 'user', conversation_id: 11, memory_source_token: link.token, created_at: '2026-12-12T02:00:00', content: '当时的原话' },
+   { id: 2, role: 'assistant', conversation_id: 11, memory_source_token: link.token, created_at: '2026-12-12T02:00:00', content: '不应展示的回复', memory_receipt: {refs:[{id:'one',version:2}]} },
+ ]);
+ await click('查看版本');
+ expect(chat.getConversation).not.toHaveBeenCalled();
+ await click('查看原消息');
+ expect(document.body.textContent).toContain('当时的原话');
+ await click('查看当时的回复');
+ expect(document.body.textContent).not.toContain('不应展示的回复');
+ expect(document.body.textContent).toContain('消息已不可用');
 });
