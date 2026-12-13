@@ -138,6 +138,8 @@
   transition: transform .23s var(--op-ease), box-shadow .23s, border-color .23s;
 }
 .node[data-node="goal"] { top: 12%; left: 50%; }
+.chart[data-conditions=true] .node[data-node="goal"] { top: 12%; left: 32%; width: 29%; }
+.node[data-node="conditions"] { top: 12%; left: 68%; width: 29%; }
 .node[data-node="skills"] { top: 35%; left: 17%; }
 .node[data-node="preferences"] { top: 35%; left: 83%; }
 .node[data-node="experience"] { top: 76%; left: 17%; }
@@ -307,6 +309,7 @@
   .hub small { margin-top: 2px; font-size: 10px; }
   .node { width: 31%; border-radius: 12px; padding: 10px 5px; min-height: 66px; }
   .node[data-node="goal"] { width: 43%; }
+  .chart[data-conditions=true] .node:is([data-node="goal"],[data-node="conditions"]) { top: 10.8%; width: 34%; min-height: 59px; padding-block: 6px; }
   .node[data-node="skills"], .node[data-node="preferences"] { top: 30.5%; }
   .node[data-node="experience"], .node[data-node="gaps"] { top: 76.5%; }
   .node > span { font-size: 13px; gap: 4px; }

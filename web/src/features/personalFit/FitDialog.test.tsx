@@ -138,6 +138,43 @@ it('separates evidence and drafts, never hands personal text to another task, an
   expect(props.onClose).toHaveBeenCalledOnce();
 });
 
+it('lets a user verify or reopen a condition only for this comparison, keeping credential details out of HR drafts', async () => {
+  api.listConfirmedMemory.mockResolvedValue([]);
+  const jd = '要求 Java，硕士及以上学历。';
+  const version = { ...resume, content_json: { ...resume.content_json, education: [{ degree: '本科' }] } };
+  const input = { jd, resumes: [version] };
+  await render(input);
+  await waitFor('先核对学历要求');
+  await click('任职条件 ·');
+  expect(body()).toContain('教育经历 · 本科');
+  await click('已核实');
+  await click('匹配概览 ·');
+  expect(body()).toContain('优先推进');
+  await click('帮我问 HR');
+  expect(body()).not.toContain('学历要求是否');
+  await click('任职条件 ·');
+  await click('已核实');
+  await click('帮我问 HR');
+  expect(body()).toContain('学历要求是否');
+  expect(body()).not.toContain('本科');
+  await click('任职条件 ·');
+  await click('已核实');
+  await render({ ...input, jdVersionId: 88 });
+  await waitFor('先核对学历要求');
+  expect(props.onMaterials).not.toHaveBeenCalled();
+});
+
+it('does not present unused alternatives as shortcomings', async () => {
+  api.listConfirmedMemory.mockResolvedValue([]);
+  await render({ jd: '熟悉 Java 或 Go。Kafka 加分。' });
+  await waitFor('优先推进');
+  expect(body()).not.toContain('能力缺口');
+  await click('加分或备选 ·');
+  expect(body()).toContain('Kafka');
+  expect(body()).toContain('Go');
+  expect(body()).toContain('加分项或备选项');
+});
+
 it('hands only the selected resume ID to interview preparation after an explicit action', async () => {
   await render();
   await waitFor('谨慎考虑');

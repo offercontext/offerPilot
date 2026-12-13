@@ -4,6 +4,7 @@ import { Alert, Button, Checkbox, Modal, Spin } from 'antd';
 import { ArrowLeftOutlined, ArrowRightOutlined, FileDoneOutlined, FileTextOutlined } from '@ant-design/icons';
 import SavedHandoff from '@/features/submissionPlan/SavedHandoff';
 import { t, useLocale } from '@/i18n';
+import { ConditionSummary } from '../Conditions';
 import type { Resume } from '@/types/resume';
 import {
   getTailoringSource, newTailoringKey, saveTailoredResume, TailoringError, type TailoringSource, type TailoringRequest,
@@ -153,6 +154,7 @@ export default function Workspace(props: WorkspaceProps) {
               <RequirementList source={source} rows={rows} active={active} choices={choices}
                 extra={extra} select={setKey} add={word => { setExtra([...extra, word]); setKey(termKey(word)); }} />
               <div className={css.reader} ref={reader}>
+                <ConditionSummary jd={source.jd} content={source.content} />
                 {active ? <Editor row={active} source={source} choices={choices}
                   onChange={value => { setChoices(new Map(choices).set(active.key, value)); setConfirmed(false); }}
                   next={index < rows.length - 1 ? () => setKey(rows[index + 1].key) : undefined} />

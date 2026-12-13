@@ -4,6 +4,7 @@ import { t } from '@/i18n';
 import type { Resume } from '@/types/resume';
 import type { TailoringSource } from '@/services/resumeTailoring';
 import { practiceQuestion } from '../analysis';
+import { ConditionSummary } from '../Conditions';
 import { compareRequirements, previewEdits, type Requirement } from './comparison';
 import { clueName, destination, type Choices } from './Editor';
 import css from './Workspace.module.css';
@@ -17,17 +18,19 @@ interface Props {
 }
 
 export default function Review({ source, rows, choices, extra, saved }: Props) {
-  const result = useMemo(() => {
+  const content = useMemo(() => {
     // After saving, use the returned version. The preview has no authority
     // over what is actually on disk, even on a successful retry.
-    const content = saved?.content_json ?? previewEdits(source.content,
+    return saved?.content_json ?? previewEdits(source.content,
       [...choices.values()].flatMap(item => item.accepted ? [item.draft] : []));
-    return compareRequirements({ ...source, content, hints: [] }, extra);
-  }, [source, choices, saved, extra]);
-  const prior = rows.filter(row => row.state === 'covered').length;
-  const covered = result.filter(row => row.state === 'covered');
+  }, [source, choices, saved]);
+  const compared = useMemo(() => compareRequirements({ ...source, content, hints: [] }, extra), [source, content, extra]);
+  const primary = compared.filter(row => !row.optional);
+  const prior = rows.filter(row => row.state === 'covered' && (!primary.length || !row.optional)).length;
+  const covered = compared.filter(row => row.state === 'covered');
+  const current = primary.length ? primary.filter(row => row.state === 'covered').length : covered.length;
   const gained = covered.filter(row => rows.some(old => old.key === row.key && old.state !== 'covered'));
-  const open = result.filter(row => row.state !== 'covered');
+  const open = compared.filter(row => row.state !== 'covered');
   const pending = open.filter(row => !row.optional);
   const optional = open.filter(row => row.optional);
   const lost = rows.filter(row => row.state === 'covered' && !covered.some(item => item.key === row.key));
@@ -42,10 +45,11 @@ export default function Review({ source, rows, choices, extra, saved }: Props) {
           : t('仅保存已采纳的表述。未采纳的线索、原文和练习不会写入。')}</p>
       </div>
       <div className={css.response}>
-        <small>{t('有经历回应的要求')}</small>
-        <div><span>{prior}</span><ArrowRightOutlined aria-hidden /> <strong>{covered.length}</strong> / {rows.length}</div>
+        <small>{primary.length ? t('主要要求') : t('加分或备选')} · {t('有经历回应')}</small>
+        <div><span>{prior}</span><ArrowRightOutlined aria-hidden /> <strong>{current}</strong> / {primary.length || compared.length}</div>
       </div>
     </section>
+    <ConditionSummary jd={source.jd} content={content} />
     <div className={css.outcome}>
       {!!gained.length && <p className={css.accepted}><strong>{t('新增回应')}</strong>{labels(gained)}</p>}
       {!!lost.length && <p role="alert"><strong>{t('修改后不再体现')}</strong>{labels(lost)}</p>}

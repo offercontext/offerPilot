@@ -7,6 +7,7 @@ import type { Candidate, Intent, Plan } from '@/services/submissionPlan';
 import { ArchivedResume, ArchivedMaterial } from '../interviewReadiness/SavedSubmissionMaterials';
 import archiveStyles from '../interviewReadiness/InterviewReadinessCenter.module.css';
 import { makeSelection, materialLabel, reviewRows } from './review';
+import { ConditionSummary } from '../personalFit/Conditions';
 import css from './Plan.module.css';
 
 const ResumeExportModal = lazy(() => import('@/components/ResumeExportModal'));
@@ -29,7 +30,7 @@ function Coverage({ item }: { item: Candidate }) {
           <span>{t('有经历回应 {count}/{total}', { count, total: group.length })}</span></h4>
         <div className={css.track}><div style={{ width: (count / group.length * 100) + '%' }} /></div>
         {group.map(row => <details key={row.key} className={css.requirement}>
-          <summary><strong>{row.label}</strong>
+          <summary><strong>{row.choice ? t('任选一项') + ' · ' + row.choice : row.label}</strong>
             <span data-state={row.state}>{row.current ? <><CheckCircleFilled aria-hidden /> {t('有经历回应')}</>
               : row.mention ? t('仅有提及') : t('未找到回应')}</span></summary>
           <p>{row.jd}</p>
@@ -78,6 +79,7 @@ export default function Checks({ item, plan, busy, blocked, submit, onExportChan
     </div>
     <div className={css.review}>
       <div>
+        <ConditionSummary jd={item.jd_text} content={item.content} />
         <Coverage item={item} />
         <p className={css.note}>{t('根据岗位描述和简历可导出内容自动对照。展开查看依据，缺少关键词也可以投递。')}</p>
       </div>

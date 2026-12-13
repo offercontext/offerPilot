@@ -56,7 +56,6 @@ export default {
   "暂时无法读取简历和经历线索，请稍后重试。": "Could not load this resume and its clues. Please try again.",
   "暂未识别出具体要求。请展开岗位原文，补充想对照的短语。": "No requirements detected. Open the job description and add a phrase to compare.",
   "有实际使用 {skill} 的经历吗？没有做过，可以先练习面试回答。": "Have you worked with {skill}? If not, practice an interview question first.",
-  "有经历回应的要求": "With examples",
   "本次先练习": "Practice instead",
   "本次已补充 12 项。": "All 12 extra terms have been used.",
   "本次新增": "New line",

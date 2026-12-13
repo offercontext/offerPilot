@@ -26,6 +26,14 @@
 
 2026-12-13 以 `bffb14a6` 加本次定制改动核对。「优化这份简历」和「能力缺口」可进入[岗位简历定制](materials.md#22-岗位简历定制)。原文独有的经历标为待核对，已保存的补充信息也参与匹配。定制只接收本次投递、JD、简历身份与岗位标题原文，独立读取定制资料。偏好记忆、评估凭据及其他任务草稿不会传入。
 
+### 1.2 任职条件与组合要求
+
+2026-12-13 基于 `e4e0837a` 核对。图谱的[资格条件提取](../../../web/src/features/personalFit/qualifications.ts)按原文识别学历、专业、年限、行业经历、证书、届别与替代条件。工作起止日期仅供对照，不合计、推断具体技术使用年限或认定不符合。明确的学位记录可回应普通学历要求。复杂限制保留人工核实，识别范围以本地规则为限。
+
+- [条件面板](../../../web/src/features/personalFit/Conditions.tsx)在本次对照允许撤销标记，切换岗位、版本、简历内容或关闭后重置。仅本次图谱建议及准备草稿使用标记。询问 HR 采用固定问句，不携带简历或记忆原话。
+- [技能对照](../../../web/src/features/personalFit/evidence.ts)保留原标点，区分任选、并列与括号明确分组的组合。未识别的要求仍需读完整 JD。定制与投递前按本版材料重算，不使用图谱标记。
+- 回归见[条件与分组](../../../web/src/features/personalFit/qualifications.test.ts)、[切换与撤销](../../../web/src/features/personalFit/FitDialog.test.tsx)。
+
 ## 2. 岗位匹配 V2 执行与恢复
 
 2026-12-12 入口补充。投递详情的任务快照在有可用简历时提供 `resume.availableCount`，多份简历进入选择界面前不绑定简历 ID。数量只控制能否打开界面，`OpportunityFitReviewDrawer.canSubmit` 仍要求明确选择简历和当前 JD 版本。相关回归见 [任务解析器](../../../web/src/features/applicationTasks/applicationTaskResolver.test.ts) 与 [Drawer 输入测试](../../../web/src/components/OpportunityFitReviewDrawer.test.tsx)。

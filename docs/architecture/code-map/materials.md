@@ -37,6 +37,8 @@ HTTP 装配在 [api.py](../../../src/offerpilot/api.py)：`upload_resume` 负责
 
 ### 2.2 岗位简历定制
 
+2026-12-13 基于 `e4e0837a` 补充[任职条件与组合要求](opportunity-offers.md#12-任职条件与组合要求)。定制编辑、预览、另存以及投递核对共用 [ConditionSummary](../../../web/src/features/personalFit/Conditions.tsx)，与技能经历计数分开，核对提醒不拦截保存或变更档案。
+
 2026-12-13 核对，基线 `bffb14a6` 加本次改动。范围与取舍见 [ADR-0023](../decisions/0023-tailor-resumes-from-reviewed-evidence.md)。
 
 1. [匹配图谱](opportunity-offers.md#11-个性化岗位决策) →「优化这份简历」或「能力缺口」→「定制岗位简历」。[TailoringHost](../../../web/src/features/personalFit/tailoring/TailoringHost.tsx) 在登录后持有会话，入口查询刷新或评估阶段切换不会销毁草稿与原重试请求。
