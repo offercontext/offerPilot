@@ -50,6 +50,8 @@ HTTP 装配在 [api.py](../../../src/offerpilot/api.py)：`upload_resume` 负责
 
 ### 2.3 本次投递材料
 
+2026-12-13 V9。待投递岗位可从[匹配图谱](../../../web/src/features/personalFit/FitDialog.tsx)将正在对照的简历交给 [SubmissionCard](../../../web/src/features/submissionPlan/SubmissionCard.tsx)。仅打开核对窗口，不写入。排除上传原文和导入审阅内容后比较当前候选，版本不一致时须重新读取。看板的核对入口也走同一窗口。确认成功后刷新阶段、日程、档案与复盘查询。仅更新进度的岗位仍能在概览补存材料。
+
 2026-12-13 以 `54318c53` 加本次改动核对。决策见 [ADR-0024](../decisions/0024-bind-reviewed-resumes-to-applications.md)。
 
 1. [SavedHandoff](../../../web/src/features/submissionPlan/SavedHandoff.tsx) 单独核对定制副本、岗位和 JD 后选用。已有选择或需更换时进入 [PlanDialog](../../../web/src/features/submissionPlan/PlanDialog.tsx)。也可从岗位概览的 [SubmissionCard](../../../web/src/features/submissionPlan/SubmissionCard.tsx) 进入。

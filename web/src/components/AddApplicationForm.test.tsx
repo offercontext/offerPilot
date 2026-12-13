@@ -155,6 +155,39 @@ describe('single Application intake', () => {
     expect(loadPendingCreations('workspace-a')).toEqual([]);
     await click('返回修改'); await click('取消'); expect(closed).toHaveBeenCalled();
   });
+  it('cannot advance to duplicate review before the selected file is read', async () => {
+    await render();
+    input('company_name', '公司 A');
+    input('position_name', '工程师');
+    let finish!: (bytes: Uint8Array) => void;
+    const bytes = new Promise<Uint8Array>(resolve => { finish = resolve; });
+    const file = document.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(file, 'files', { value: [{ name: 'role.md', size: 80, arrayBuffer: () => bytes }] });
+    act(() => { file.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(button('核对并检查重复').disabled).toBe(true);
+    await click('核对并检查重复');
+    expect(checkApplicationDuplicates).not.toHaveBeenCalled();
+    const raw = '公司：B\r\n岗位：测试\r\n  Java';
+    await act(async () => { finish(new TextEncoder().encode(raw)); });
+    await click('核对并检查重复');
+    expect(checkApplicationDuplicates).toHaveBeenCalledWith(expect.objectContaining({
+      company_name: '公司 A', position_name: '工程师', initial_jd: { jd_text: raw, source_url: null },
+    }));
+  });
+  it('previews a paste, preserves manual edits and clears stale suggestions on replacement', async () => {
+    await render();
+    input('jd_text', '公司：星河\n岗位：前端\nhttps://job.invalid/1');
+    expect((document.getElementById('position_name') as HTMLInputElement).value).toBe('前端');
+    input('company_name', '核对后的公司');
+    const text = '  公司：星河集团\n岗位：研发\n负责产品开发  ';
+    input('jd_text', text);
+    await click('核对并检查重复');
+    expect(createApplicationWithJd).not.toHaveBeenCalled();
+    expect(checkApplicationDuplicates).toHaveBeenCalledWith(expect.objectContaining({
+      company_name: '核对后的公司', position_name: '研发', job_url: '',
+      initial_jd: { jd_text: text, source_url: null },
+    }));
+  });
   it('requires nonblank names', async () => {
     await render(); input('company_name', '  '); input('position_name', '工程师');
     await click('核对并检查重复');

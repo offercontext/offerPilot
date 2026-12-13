@@ -25,6 +25,7 @@ function app(patch: Partial<Application> & Pick<Application, 'id'>): Application
     status: patch.status ?? 'applied',
     source: patch.source ?? 'manual',
     notes: patch.notes ?? '',
+    first_applied_at: patch.first_applied_at,
     applied_at: patch.applied_at ?? '2026-07-01',
     created_at: patch.created_at ?? '2026-07-01T09:00:00+08:00',
     updated_at: patch.updated_at ?? '2026-07-01T09:00:00+08:00',
@@ -85,11 +86,27 @@ function insight(patch: Partial<PipelineInsight> & Pick<PipelineInsight, 'id' | 
 }
 
 describe('deriveMissionControl', () => {
+  it('keeps submission receipts, follow-ups and cancelled events out of interview progress', () => {
+    const summary = deriveMissionControl({
+      apps: [app({ id: 1, status: 'pending' })],
+      events: [
+        event({ id: 1, application_id: 1, event_type: 'custom', subtype: 'submission_confirmed', status: 'done' }),
+        event({ id: 2, application_id: 1, event_type: 'custom' }),
+        event({ id: 3, application_id: 1, status: 'cancelled' }),
+        event({ id: 4, application_id: 1, event_type: 'written_test', subtype: 'assessment' }),
+        event({ id: 5, application_id: 1, event_type: 'interview' }),
+      ],
+      offers: [], insights: [], healthLabel: 'healthy', now: dayjs('2026-07-05T15:00:00+08:00'),
+    });
+    expect(summary.metrics.find(m => m.kind === 'interviews')?.current).toBe(2);
+    expect(summary.metrics.find(m => m.kind === 'applications')?.current).toBe(0);
+  });
+
   it('builds weekly metrics with explicit target states', () => {
     const summary = deriveMissionControl({
       apps: [
-        app({ id: 1, applied_at: '2026-07-01' }),
-        app({ id: 2, applied_at: '2026-07-02' }),
+        app({ id: 1, first_applied_at: '2026-07-01' }),
+        app({ id: 2, first_applied_at: '2026-07-02' }),
       ],
       events: [event({ id: 1, application_id: 1 })],
       offers: [],

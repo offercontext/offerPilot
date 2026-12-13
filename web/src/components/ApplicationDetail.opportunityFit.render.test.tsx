@@ -85,7 +85,8 @@ vi.mock('./MaterialKitDrawer', () => ({
   },
 }));
 vi.mock('@/features/personalFit/PersonalFitEntry', () => ({
-  default: ({ resumes, onInterview }: { resumes: Resume[]; onInterview?: (id: number) => void }) =>
+  default: ({ resumes, onInterview, requestOpen }: { resumes: Resume[]; onInterview?: (id: number) => void; requestOpen?: boolean }) =>
+    requestOpen ? <span data-testid="fit-open" /> :
     onInterview ? <button data-testid="fit-interview" onClick={() => onInterview(resumes[0].id)}>面试准备</button> : null,
 }));
 vi.mock('./InterviewPreparationProposalDrawer', () => ({
@@ -162,7 +163,7 @@ vi.mock('antd', () => {
     Tag: (props: { children: ReactNode }) => <span>{props.children}</span>,
     Timeline: () => null,
     Typography,
-    message: { success: vi.fn(), error: vi.fn() },
+    message: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
   };
 });
 
@@ -229,6 +230,17 @@ afterEach(() => {
 });
 
 describe('ApplicationDetail opportunity fit handoff', () => {
+  it.each([41, 42])('checks the newly created job and JD after leaving another preparation tab (%i)', jdId => {
+    const consume = vi.fn();
+    act(() => root!.render(<ApplicationDetail application={{ ...application, id: 4 }} initialTab="preparation"
+      resumes={[resume]} open onClose={vi.fn()} />));
+    state.jdCurrent = { current: { id: 41, application_id: 7, jd_text: '岗位资料' } };
+    act(() => root!.render(<ApplicationDetail application={application} open onClose={vi.fn()}
+      entry={{ owner: application, step: 'fit', jdId }} consumeEntry={consume} resumes={[resume]} />));
+    expect(consume).toHaveBeenCalled();
+    expect(!!container?.querySelector('[data-testid="fit-open"]')).toBe(jdId === 41);
+  });
+
   it('projects application-only interview choices with stable lifecycle and identity guards', () => {
     const now = Date.parse('2026-07-24T09:00:00Z');
     const event = (id: number, overrides: Record<string, unknown> = {}) => ({

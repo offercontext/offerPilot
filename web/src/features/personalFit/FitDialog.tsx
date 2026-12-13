@@ -332,6 +332,10 @@ export default function FitDialog(props: Props) {
             placeholder={t('选择一份简历')} popupMatchSelectWidth={false}
             options={resumes.map(row => ({ label: row.title || row.name || t('未命名简历'), value: row.id }))} />
         </div>
+        {resume && props.onReviewResume && <Button onClick={() => {
+          onClose();
+          props.onReviewResume?.(resume);
+        }}>{t('核对这份简历')}</Button>}
         <div className={styles.toggle}>
           <Switch aria-label={t('使用目标与偏好')} size="small" checked={allowed && include} disabled={!allowed} onChange={setInclude} />
           <span>{t('使用目标与偏好')}</span>

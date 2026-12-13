@@ -1,3 +1,4 @@
+import { appliedThisWeek } from '@/lib/applicationTime';
 import { t } from '@/i18n';
 import dayjs, { type ConfigType } from 'dayjs';
 
@@ -14,7 +15,7 @@ interface CompletedApplication {
   id: number;
   company_name: string;
   position_name: string;
-  applied_at?: string;
+  first_applied_at?: string | null;
 }
 
 interface CompletedOffer {
@@ -36,6 +37,7 @@ export function deriveWeeklyCompletedHighlight({
   const current = dayjs(now);
   const weekStart = current.locale('en').startOf('week');
   const inCurrentWeek = (value?: string) => {
+    if (!value) return false;
     const timestamp = dayjs(value);
     return timestamp.isValid()
       && (timestamp.isAfter(weekStart) || timestamp.isSame(weekStart))
@@ -53,13 +55,12 @@ export function deriveWeeklyCompletedHighlight({
     };
   }
 
-  const latestApplication = applications
-    .filter((application) => inCurrentWeek(application.applied_at))
-    .sort((left, right) => dayjs(right.applied_at).valueOf() - dayjs(left.applied_at).valueOf())[0];
+  const latestApplication = appliedThisWeek(applications, current)
+    .sort((left, right) => right.at.valueOf() - left.at.valueOf())[0]?.job;
   return latestApplication ? {
     kind: 'application' as const,
     id: latestApplication.id,
-    title: t("本周已完成：投递{value0}", { value0: latestApplication.company_name }),
+    title: t("本周标记已投递：{value0}", { value0: latestApplication.company_name }),
     detail: latestApplication.position_name,
   } : null;
 }

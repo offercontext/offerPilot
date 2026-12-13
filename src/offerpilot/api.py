@@ -5015,7 +5015,10 @@ def create_app(
             )
 
         for app_model in applications.list():
-            applied_at = app_model.applied_at
+            # A lead has an applied_at even before the user applies.
+            applied_at = app_model.first_applied_at
+            if applied_at is None:
+                continue
             if applied_at.tzinfo is None:
                 applied_at = applied_at.replace(tzinfo=timezone.utc)
             applied_at = applied_at.astimezone(timezone.utc)
