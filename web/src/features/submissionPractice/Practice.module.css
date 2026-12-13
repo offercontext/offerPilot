@@ -96,3 +96,11 @@
   .panel :is(select, textarea) { font-size: 16px; }
   .entry > :global(.anticon) { display: none; }
 }
+
+.retestBody { display: grid; gap: 10px; overflow-wrap: anywhere; }
+.retestBody :is(p, h3, h4) { margin: 0; }
+.retestInput { width: 100%; resize: vertical; padding: 10px; color: inherit; background: var(--op-surface); border: 1px solid var(--op-border); border-radius: 8px; }
+.retestCompare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.retestCompare > section { min-width: 0; padding: 12px; border: 1px solid var(--op-border); border-radius: 8px; }
+.retestAnswer { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
+@media (max-width: 600px) { .retestCompare { grid-template-columns: minmax(0, 1fr); } }

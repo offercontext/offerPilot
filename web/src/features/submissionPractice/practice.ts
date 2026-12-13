@@ -142,7 +142,7 @@ export function notes(session: Session, turns: Turn[]) {
     const revisited = reply && !unsure.test(reply);
     if (answer && !uncertain && !number && revisited && follow.kind === 'ownership' && individual.test(reply)) {
       return { index, signal: t('第 {n} 问补充了个人动作', { n: index + 2 }),
-        advice: t('下次开场就把团队目标和自己完成的那一步放在一起讲。'), revisit: false };
+        advice: t('下次开场就把团队目标和自己完成的那一步放在一起讲。'), retestKind: 'ownership' as const, revisit: false };
     }
     const advice = number && revisited && follow.kind === 'reconcile'
       ? t('对照第 {n} 问的解释，核实两组数字的来源和时间范围。', { n: index + 2 })
@@ -151,7 +151,8 @@ export function notes(session: Session, turns: Turn[]) {
     const signal = !answer ? t('已跳过') : uncertain ? t('有待核实') : number ? t('数字口径待核对')
       : kind === 'opening' && !individual.test(answer) ? t('再讲讲本人负责的部分')
         : proof.test(answer) ? t('提及验证线索') : t('已作答');
-    return { index, signal, advice, revisit: !answer || uncertain || !!number };
+    const retestKind = number ? 'reconcile' : uncertain ? 'boundary' : kind;
+    return { index, signal, advice, retestKind, revisit: !answer || uncertain || !!number };
   });
 }
 

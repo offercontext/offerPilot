@@ -46,7 +46,8 @@
 2026-12-13 基于 `14b1c538` 核对。[本次投递档案](../../../web/src/features/submissionPlan/PlanDialog.tsx)和面试准备里显式选中的记录都经 [visibleRows → ArchiveContent](../../../web/src/features/interviewReadiness/SavedSubmissionMaterials.tsx) → [PracticeEntry](../../../web/src/features/submissionPractice/PracticeEntry.tsx)。换档案按投递、快照、简历及 JD 身份隔离。没有可用的工作或项目原文、岗位原文时不回退到当前版本。
 
 - [topics / jobLines / ask / notes](../../../web/src/features/submissionPractice/practice.ts) 只取该档案内选中的经历和 JD 片段，结合本轮回答做五轮本地追问。数字差异仅提示核对，跳过或不确定时允许重新说明。标签基于字面线索，不做能力评分。
-- 不读取记忆、联系方式字段、上传原文、备注或材料包，不写入真实面试和模拟 Attempt。重练需确认清除后续问答。回答留在当前窗口，用户可主动复制复盘。回归见[追问分支](../../../web/src/features/submissionPractice/practice.test.ts)与[窗口交互](../../../web/src/features/submissionPractice/PracticeEntry.test.tsx)。
+- 不读取记忆、联系方式字段、上传原文、备注或材料包，不写入真实面试和模拟 Attempt。重练需确认清除后续问答。全部问答默认只留在当前窗口，用户可主动复制复盘。回归见[追问分支](../../../web/src/features/submissionPractice/practice.test.ts)与[窗口交互](../../../web/src/features/submissionPractice/PracticeEntry.test.tsx)。
+- 复盘可明确选一条已回答的题目，经确认才把该题、原答、训练重点和一个新的场景存到当前浏览器和工作区；工作区标识只读取既有创建上下文。自主练习的 [复测入口](../../../web/src/features/submissionPractice/RetestEntry.tsx) 先收独立首答，再对照两次原答；只允许保留一项，不静默替换，不同步，不随业务备份，不改投递或面试记录。清理浏览器数据、换浏览器或换工作区不恢复。
 
 ## 3. 模拟问答
 

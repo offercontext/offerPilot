@@ -11,6 +11,7 @@ import {
   type Session, type Turn,
 } from './practice';
 import css from './Practice.module.css';
+import { focusFor, focusLabel, retestQuestion, saveRetest, type Retest } from './retest';
 
 type Row = ApplicationSubmissionSnapshot;
 type Topic = Session['topic'];
@@ -69,6 +70,9 @@ function Review({ row, session, turns, replay, reset }: {
   row: Row; session: Session; turns: Turn[]; replay: (index: number) => void; reset: () => void;
 }) {
   const [copied, setCopied] = useState<'ok' | 'failed'>();
+  const [pick, setPick] = useState<Omit<Retest, 'id' | 'second'>>();
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<'saved' | 'existing' | 'error'>();
   const names = labels();
   const review = notes(session, turns);
   const active = review.findIndex(item => item.revisit);
@@ -76,7 +80,7 @@ function Review({ row, session, turns, replay, reset }: {
     <div className={css.kicker}><CheckOutlined aria-hidden />{t('本轮结束')} · {t('回答 {count} 题', { count: turns.filter(turn => turn.answer).length })}</div>
     <h3 tabIndex={-1}>{t('练习复盘')}</h3>
     <p>{t('按回答中的字面线索整理，供你核实。这里不评价能力或预测面试结果。')}</p>
-    {review.map(({ index, advice, signal }) => {
+    {review.map(({ index, advice, signal, retestKind }) => {
       const turn = turns[index];
       return <details key={index} open={index === Math.max(0, active)}>
         <summary><span>{index + 1}. {names[turn.kind]}</span><small>{signal}</small><RightOutlined aria-hidden /></summary>
@@ -85,6 +89,11 @@ function Review({ row, session, turns, replay, reset }: {
           {turn.answer && <p>{turn.answer}</p>}
           <div>{advice}</div>
           <Button type="link" icon={<RedoOutlined />} onClick={() => replay(index)}>{t('从这题重练')}</Button>
+          {turn.answer && <Button type="link" onClick={() => {
+            const focus = focusFor(retestKind);
+            setMessage(undefined);
+            setPick({ focus, archive: row.id, question: turn.question, first: turn.answer!, nextQuestion: retestQuestion(focus) });
+          }}>{t('留作下次复测')}</Button>}
         </div>
       </details>;
     })}
@@ -96,6 +105,26 @@ function Review({ row, session, turns, replay, reset }: {
       }}>{t('复制本次复盘')}</Button>
     </div>
     <span role="status">{copied === 'ok' ? t('已复制') : copied === 'failed' ? t('复制失败，请手动选择文字复制。') : ''}</span>
+    {message === 'saved' && <p role="status">{t('已保存。可在「自主练习」中继续。')}</p>}
+    {!!pick && <Modal open centered maskClosable={false} title={t('把这题留作下次复测？')}
+      okText={t('保存这一题')} cancelText={t('取消')} confirmLoading={saving}
+      onCancel={() => { if (!saving) { setPick(undefined); setMessage(undefined); } }}
+      onOk={async () => {
+        if (saving) return;
+        setSaving(true); setMessage(undefined);
+        try {
+          if (await saveRetest(pick)) { setPick(undefined); setMessage('saved'); }
+          else setMessage('existing');
+        } catch { setMessage('error'); }
+        finally { setSaving(false); }
+      }}>
+      <p>{t('只在当前浏览器和工作区保存这道题及其回答，不保存其他问答或写入面试记录。')}</p>
+      <p><strong>{focusLabel(pick.focus)}</strong></p>
+      <p>{pick.question}</p>
+      <blockquote className={css.retestAnswer}>{pick.first}</blockquote>
+      {message === 'existing' && <p role="alert">{t('已有一项复测。请先到「自主练习」查看，或移除后再保存。')}</p>}
+      {message === 'error' && <p role="alert">{t('保存失败，原回答仍在本窗口。')}</p>}
+    </Modal>}
   </section>;
 }
 

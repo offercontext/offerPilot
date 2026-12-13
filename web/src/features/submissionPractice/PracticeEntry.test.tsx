@@ -4,6 +4,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ApplicationSubmissionSnapshot } from '@/types/applicationOutcome';
 import PracticeEntry from './PracticeEntry';
+import InterviewPracticeHome from '@/components/InterviewPracticeHome';
+
+vi.mock('@/services/applications', () => ({ getApplicationCreationScope: vi.fn(async () => 'synthetic-workspace') }));
+vi.mock('@/services/adaptiveInterviewPractice', () => ({ listAdaptivePracticePlans: vi.fn(async () => []) }));
 
 const snapshot = {
   id: 11, application_id: 12, jd_version_id: 17, resume_id: 21, jd_version_number: 1,
@@ -20,6 +24,7 @@ const network = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addListener: vi.fn(), removeListener: vi.fn() });
   const getStyle = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation(node => getStyle(node));
@@ -118,4 +123,44 @@ it('does not let missing frozen evidence fall back to a current version', () => 
   render({ ...snapshot, resume_snapshot: { skills: ['Redis'], raw_text: '项目经历' } });
   expect(button('用投递版练习')).toBeUndefined();
   expect(body()).toContain('缺少可追问的项目或工作经历');
+});
+
+
+it('saves exactly the confirmed answer and resumes a new scenario from independent practice after remount', async () => {
+  render();
+  await click('用投递版练习');
+  await click('开始追问');
+  input('原答：我们组优化了查询');
+  await click('回答并继续');
+  input('另一题的答案：延迟 70ms');
+  await click('回答并继续');
+  for (let i = 0; i < 3; i++) await click('跳过这题');
+  expect(body()).toContain('练习复盘');
+  expect(localStorage.length).toBe(0);
+  const answered = Array.from(document.querySelectorAll('details')).filter(node => node.querySelector('button'));
+  await act(async () => { answered[0].open = true; });
+  const selected = Array.from(answered[0].querySelectorAll('button')).find(el => el.textContent === '留作下次复测');
+  expect(selected).toBeDefined();
+  await act(async () => selected!.click());
+  expect(body()).toContain('把这题留作下次复测？');
+  expect(localStorage.length).toBe(0);
+  await click('保存这一题');
+  expect(body()).toContain('已保存。可在「自主练习」中继续。');
+  expect(JSON.stringify(localStorage)).toContain('原答：我们组优化了查询');
+  expect(JSON.stringify(localStorage)).not.toMatch(/另一题的答案|私人姓名|不可用于练习|草稿|不可引用/);
+
+  await act(async () => root.unmount());
+  document.body.replaceChildren();
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+  await act(async () => root.render(<InterviewPracticeHome />));
+  await click('打开复测');
+  expect(body()).toContain('先独立回答');
+  expect(body()).not.toContain('原答：我们组优化了查询');
+  expect(body()).not.toContain('使用 Redis 降低延迟');
+  input('新答：我负责记录基线，每天核对一轮');
+  await click('保存复测并对照');
+  expect(body()).toContain('上次原答');
+  expect(body()).toContain('原答：我们组优化了查询');
+  expect(body()).toContain('新答：我负责记录基线，每天核对一轮');
+  expect(network).not.toHaveBeenCalled();
 });
