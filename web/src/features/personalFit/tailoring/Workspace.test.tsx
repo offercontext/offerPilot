@@ -221,3 +221,18 @@ it('can compare and edit a literal JD term that is an object prototype name', as
   await appear('实现 constructor 入参校验');
   expect(api.save).not.toHaveBeenCalled();
 });
+
+it('shows the other option under alternatives rather than preparation after a review', async () => {
+  const jd = '需要 Java，或 Python 任意一种。另需 Kafka、Redis。';
+  api.read.mockResolvedValue({ ...source, jd });
+  await render(jd);
+  await appear('订单查询');
+  await click('采纳这条修改');
+  await click('核对修改');
+  await appear('修改后预览');
+  const outcome = (heading: string) => [...document.querySelectorAll('p > strong')]
+    .find(item => item.textContent === heading)?.parentElement?.textContent;
+  expect(outcome('仍需准备')).toBe('仍需准备Kafka');
+  expect(outcome('加分或备选')).toBe('加分或备选Python');
+  expect(api.save).not.toHaveBeenCalled();
+});
