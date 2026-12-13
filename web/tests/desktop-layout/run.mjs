@@ -65,13 +65,32 @@ try {
           stage = 'filter-list';
           if (count > 10) {
             const search = page.getByPlaceholder('搜索公司、岗位、备注');
+            if (mascot === 'normal') {
+              await page.locator('[data-sidebar-docked="true"]').waitFor();
+              // Without the sidebar a single filtered row fits above Haru in a taller window.
+              // Verify that filtering actually releases the table lane, then restore the shell.
+              stage = 'fallback-list-lane';
+              await page.setViewportSize({ width, height: 860 });
+              const noDock = await page.addStyleTag({ content: '[data-pilot-mascot-sidebar-dock] { display: none !important; }' });
+              const lane = page.locator('[data-pilot-list-character]');
+              await lane.waitFor();
+              await search.fill(`layout-row-${count}`);
+              await page.waitForFunction(() => document.querySelectorAll('tr[data-row-key]').length === 1);
+              await lane.waitFor({ state: 'detached' });
+              await search.fill('');
+              await lane.waitFor();
+              await noDock.evaluate(node => node.remove());
+              await page.setViewportSize({ width, height: 689 });
+              await page.locator('[data-sidebar-docked="true"]').waitFor();
+              stage = 'filter-list';
+            }
             await search.fill(`layout-row-${count}`);
             await page.waitForFunction(() => document.querySelectorAll('tr[data-row-key]').length === 1);
             if (mascot === 'normal') await page.waitForFunction(() => !document.querySelector('[data-pilot-list-character]'));
             await page.screenshot({ path: path.join(output, `${name}-filtered-one.png`), animations: 'disabled' });
             await search.fill('');
             await page.waitForFunction(() => document.querySelectorAll('tr[data-row-key]').length === 10);
-            if (mascot === 'normal') await page.waitForFunction(() => document.querySelector('[data-pilot-list-character]'));
+            if (mascot === 'normal') await page.locator('[data-sidebar-docked="true"][data-runtime-ready="true"]').waitFor();
           }
           if (count) {
             stage = 'open-detail';
@@ -165,9 +184,9 @@ try {
           return rect.top >= 0 && rect.bottom <= innerHeight;
         });
         assert.equal(bubbleVisible, true, 'global status bubble must remain inside the viewport');
-        for (const label of ['快速打开', '设置', '添加投递']) {
-          await page.locator('.op-topbar').getByRole('button', { name: label, exact: true }).click({ trial: true });
-        }
+        await page.locator('.op-topbar').getByRole('button', { name: '快速打开', exact: true }).click({ trial: true });
+        await page.getByRole('button', { name: '设置', exact: true }).and(page.locator('[data-navigation-tier="utility"]')).click({ trial: true });
+        await page.locator('.op-page-heading').getByRole('button', { name: '添加投递', exact: true }).click({ trial: true });
         const fallback = page.locator('[data-pilot-mascot-global-dock]').getByRole('button');
         await fallback.click();
         await page.getByRole('dialog').waitFor();

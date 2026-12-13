@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { App as AntApp } from 'antd';
 import { describe, expect, it } from 'vitest';
 import source from './InterviewV01View.tsx?raw';
+import { readFileSync } from 'node:fs';
 import InterviewV01View, { projectInterviewEventCards } from './InterviewV01View';
 import type { InterviewIndexItem } from '@/types/interviewIndex';
 
@@ -119,25 +120,22 @@ describe('InterviewV01View', () => {
     expect(source).not.toContain('onOpenStudio');
   });
 
-  it('keeps the free-practice tab available without a readiness form on the event tab', () => {
+  it('keeps independent practice beside the event list without a readiness form', () => {
     const markup = renderToStaticMarkup(
       <AntApp>
         <InterviewV01View />
       </AntApp>,
     );
-    expect(markup).toContain('现在练习');
+    expect(markup).toContain('data-testid="free-practice-workspace"');
+    expect(markup).toContain('自主练习');
+    expect(markup).toContain('快速模拟');
     expect(markup).not.toContain('选择投递');
     expect(markup).not.toContain('选择面试事件');
   });
 
-  it('keeps interview row content inset from the Ant list item border', async () => {
-    const fsModule = 'node:fs';
-    const { readFileSync } = (await import(fsModule)) as {
-      readFileSync: (path: URL, encoding: string) => string;
-    };
-    const workflowCss = readFileSync(new URL('./ui/WorkflowSurface.module.css', import.meta.url), 'utf8');
-
-    expect(source).toContain('className={workflowStyles.listRow}');
-    expect(workflowCss).toMatch(/\.listRow\.listRow\s*\{[^}]*padding:\s*13px 14px;/s);
+  it('keeps interview row content inset from the Ant list item border', () => {
+    expect(source).toMatch(/<List\.Item\s+className=\{[^}]*styles\.eventCard/);
+    const interviewCss = readFileSync(new URL('./InterviewV01View.module.css', import.meta.url), 'utf8');
+    expect(interviewCss).toMatch(/\.eventCard\s*\{[^}]*padding:\s*22px\s*!important;/s);
   });
 });
