@@ -11,6 +11,7 @@
 
 ### 简历与材料
 
+- [ADR-0024 分开保存岗位简历选择与实际投递档案](0024-bind-reviewed-resumes-to-applications.md) — Implementation candidate
 - [ADR-0023 用户逐条核对岗位简历并原子另存](0023-tailor-resumes-from-reviewed-evidence.md) — Implementation candidate
 - [ADR-0018: 导出已保存的简历文档](0018-export-saved-resume-documents.md) — Implementation candidate
 

@@ -10,7 +10,11 @@ import FitDialog from '../FitDialog';
 import { TailoringHost } from './TailoringHost';
 
 const api = vi.hoisted(() => ({
-  read: vi.fn(), save: vi.fn(), close: vi.fn(),
+  read: vi.fn(), save: vi.fn(), close: vi.fn(), readPlan: vi.fn(), writePlan: vi.fn(),
+}));
+vi.mock('@/services/submissionPlan', async importOriginal => ({
+  ...await importOriginal<typeof import('@/services/submissionPlan')>(),
+  readPlan: api.readPlan, writePlan: api.writePlan,
 }));
 vi.mock('@/services/resumeTailoring', async importOriginal => ({
   ...await importOriginal<typeof import('@/services/resumeTailoring')>(),
@@ -48,6 +52,7 @@ let client: QueryClient;
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 beforeEach(() => {
+  sessionStorage.clear();
   vi.resetAllMocks();
   api.read.mockResolvedValue(source);
   api.save.mockResolvedValue(saved);
@@ -123,6 +128,28 @@ it('reviews the exact selected source and exports only a confirmed new version',
   await click('预览与导出');
   await appear('导出副本 9');
   expect(original.content_json.additional_text).toBeUndefined();
+});
+
+it('uses only the saved child for the job and requires a separate click after saving', async () => {
+  const candidate = {
+    resume_id: saved.id, resume_title: saved.title, content: saved.content_json, jd_version_id: 8,
+    jd_text: source.jd, review_hash: 'a'.repeat(64),
+  };
+  const plan = { application_id: 4, company: source.company, position: source.position, candidate, selection: null };
+  api.readPlan.mockResolvedValueOnce(plan).mockResolvedValueOnce({ ...plan, selection: { id: 6 } });
+  api.writePlan.mockResolvedValue({ selection_id: 6 });
+  await ready();
+  await click('保存为新版本');
+  await appear('用于本次投递');
+  expect(api.readPlan).not.toHaveBeenCalled();
+  expect(api.writePlan).not.toHaveBeenCalled();
+  await click('用于本次投递');
+  await appear('已用于本次投递');
+  expect(api.readPlan.mock.calls[0]).toEqual([4, 9]);
+  expect(api.writePlan).toHaveBeenCalledTimes(1);
+  expect(api.writePlan).toHaveBeenCalledWith(4, { action: 'select', body: {
+    resume_id: 9, jd_version_id: 8, confirmed: true, review_hash: candidate.review_hash, idempotency_key: expect.any(String),
+  } });
 });
 
 it('reuses one confirmed request on timeout and prevents edits while unresolved', async () => {

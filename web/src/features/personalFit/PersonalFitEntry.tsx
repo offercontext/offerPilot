@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { t, useLocale } from '@/i18n';
 import type { Application } from '@/types/application';
 import type { Resume } from '@/types/resume';
+import { visibleResumes } from '@/lib/visibleResumes';
 import type { ReviewCitations } from './reviewCitations';
 import styles from './PersonalFitEntry.module.css';
 
@@ -23,13 +24,7 @@ export default function PersonalFitEntry(props: FitInputs) {
   useLocale();
   const [open, setOpen] = useState(false);
   // A selection and any later handoff must identify exactly one visible CV.
-  const counts = new Map<number, number>();
-  for (const row of props.resumes) {
-    if (row) counts.set(row.id, (counts.get(row.id) ?? 0) + 1);
-  }
-  const resumes = props.resumes.filter((row: Resume & { deleted?: boolean; hidden?: boolean; visible?: boolean }) =>
-    row && Number.isSafeInteger(row.id) && row.id > 0 && counts.get(row.id) === 1
-    && row.deleted_at == null && !row.deleted && !row.hidden && row.visible !== false && row.content_json);
+  const resumes = visibleResumes(props.resumes).filter(row => row.content_json);
   const ready = resumes.length > 0;
   return <div className={styles.entry}>
     <svg viewBox="0 0 48 48" aria-hidden="true">

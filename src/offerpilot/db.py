@@ -121,6 +121,10 @@ def init_database(db_path: Path) -> SessionFactory:
     _reset_knowledge_legacy_tables(engine, db_path.parent)
     Base.metadata.create_all(engine)
     _record_migration(
+        engine, "0047_application_submission_plans",
+        "Track reviewed application resume selections and their submission archives",
+    )
+    _record_migration(
         engine, "0046_resume_tailoring_receipts",
         "Add content-free replay receipts for confirmed tailored resume copies",
     )

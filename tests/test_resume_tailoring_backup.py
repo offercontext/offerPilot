@@ -31,6 +31,8 @@ def test_tailoring_backup_and_additive_startup_preserve_data(tmp_path, era):
         zipped.extractall(extracted)
     with closing(sqlite3.connect(extracted / "data.db")) as db:
         if era == "previous":
+            db.execute("DROP TABLE application_submission_plans")
+            db.execute("DELETE FROM schema_migrations WHERE version='0047_application_submission_plans'")
             db.execute("DROP TABLE resume_tailoring_receipts")
             db.execute("DELETE FROM schema_migrations WHERE version='0046_resume_tailoring_receipts'")
             assert sha256(json.dumps(_schema(db)).encode()).hexdigest() == _PRE_TAILORING_SCHEMA
@@ -47,7 +49,7 @@ def test_tailoring_backup_and_additive_startup_preserve_data(tmp_path, era):
         return
     result = stage_archive(archive, stage, live / "data.db")
     assert workspace_files(live) == before
-    assert result["schema_upgrade"] == ("resume_tailoring_v1" if era == "previous" else None)
+    assert result["schema_upgrade"] == ("resume_tailoring_v1+submission_plans_v1" if era == "previous" else None)
     for root in (stage, extracted):
         sessions = init_database(root / "data.db")
         try:

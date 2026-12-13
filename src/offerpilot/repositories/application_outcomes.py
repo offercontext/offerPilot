@@ -21,6 +21,7 @@ from offerpilot.models import (
     ApplicationJDVersion,
     ApplicationMaterialKit,
     ApplicationOutcome,
+    ApplicationSubmissionPlan,
     ApplicationSubmissionSnapshot,
     Resume,
 )
@@ -105,7 +106,7 @@ class ApplicationOutcomesRepository:
         return ApplicationOutcomesRepository(self._session_factory, session)
 
     def create_snapshot(
-        self, data: SubmissionSnapshotCreate
+        self, data: SubmissionSnapshotCreate, *, export_only: bool = False,
     ) -> WriteResult[ApplicationSubmissionSnapshot]:
         # 同 key/请求先恢复原归档；新建才校验简历可用和 JD/材料包归属。
         # 正文与摘要一并冻结，后续编辑或删除来源不应重写这份历史材料。
@@ -119,6 +120,7 @@ class ApplicationOutcomesRepository:
                 "submitted_at": _utc_iso(data.submitted_at),
                 "note": data.note,
                 "source_kind": data.source_kind,
+                **({"export_only": True} if export_only else {}),
             }
         )
         with repository_session(self._session_factory, self._session) as session:
@@ -158,7 +160,13 @@ class ApplicationOutcomesRepository:
                         "material kit does not belong to application",
                     )
 
-            resume_json = _canonical_json(_json_value(resume.content_json))
+            # Only SubmissionPlan's bound write has already validated the export
+            # projection. Historical manual and Pilot archives keep their contract.
+            if export_only:
+                from offerpilot.resume_export import exportable_content
+                resume_json = _canonical_json(exportable_content(resume))
+            else:
+                resume_json = _canonical_json(_json_value(resume.content_json))
             material_json = _canonical_json(_json_value(kit.content_json)) if kit is not None else None
             snapshot = ApplicationSubmissionSnapshot(
                 application_id=data.application_id,
@@ -309,10 +317,18 @@ class ApplicationOutcomesRepository:
         )
         kit = session.get(ApplicationMaterialKit, snapshot.material_kit_id) if snapshot.material_kit_id else None
 
+        plan = session.scalar(select(ApplicationSubmissionPlan).where(
+            ApplicationSubmissionPlan.application_id == snapshot.application_id,
+            ApplicationSubmissionPlan.snapshot_id == snapshot.id,
+        ))
         resume_state: SourceState = "missing"
         if resume is not None and resume.deleted_at is None:
-            current_resume_json = _canonical_json(_json_value(resume.content_json))
-            resume_state = "current" if _hash_text(current_resume_json) == snapshot.resume_snapshot_hash else "changed"
+            title_matches = not plan or plan.resume_title == resume.title
+            content = _json_value(resume.content_json)
+            if plan and isinstance(content, dict):
+                from offerpilot.resume_export import IGNORED
+                content = {k: v for k, v in content.items() if k not in IGNORED}
+            resume_state = "current" if title_matches and _hash_json(content) == snapshot.resume_snapshot_hash else "changed"
         jd_state: SourceState = "missing" if jd is None else ("current" if current_jd_id == snapshot.jd_version_id else "changed")
         material_state: SourceState = "current"
         if snapshot.material_kit_id is not None:
@@ -324,7 +340,7 @@ class ApplicationOutcomesRepository:
         return SubmissionSnapshotView(
             value=snapshot,
             source_states={"resume": resume_state, "jd": jd_state, "material": material_state},
-            resume_title=(resume.title or resume.name) if resume is not None else "",
+            resume_title=plan.resume_title if plan else ((resume.title or resume.name) if resume is not None else ""),
             jd_version_number=jd.version_number if jd is not None else 0,
         )
 

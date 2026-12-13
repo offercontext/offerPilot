@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { t, useLocale, getLocale } from '@/i18n';
+import { t, useLocale } from '@/i18n';
+import { applicationEvidenceTime } from '@/lib/applicationCommunicationDraft';
 import { listSubmissionSnapshots } from '@/services/applicationOutcomes';
 import type { ApplicationSubmissionSnapshot } from '@/types/applicationOutcome';
+import SubmissionComparison, { type ComparisonInputs } from './SubmissionComparison';
 import styles from './InterviewReadinessCenter.module.css';
 
 type Row = ApplicationSubmissionSnapshot;
@@ -19,7 +21,7 @@ function isObject(value: unknown): value is ArchiveObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function visibleRows(input: unknown, applicationId: number): Row[] {
+export function visibleRows(input: unknown, applicationId: number): Row[] {
   if (!Array.isArray(input)) throw new Error('Invalid submission archives');
   const ids = new Set<number>();
   const conflicts = new Set<number>();
@@ -41,12 +43,42 @@ function hasContent(value: unknown): boolean {
 
 // Render archived JSON as text only. Don't resolve live resume fields/URLs or
 // discard unfamiliar fields merely because today's editor doesn't know them.
-function ArchivedValue({ value }: { value: unknown }) {
-  if (Array.isArray(value)) return <ul>{value.filter(hasContent).map((item, index) => <li key={index}><ArchivedValue value={item} /></li>)}</ul>;
-  if (isObject(value)) return <dl>{Object.entries(value).filter(([, item]) => hasContent(item)).map(([field, item]) => (
-    <div key={field}><dt>{sectionLabels[field] ? t(sectionLabels[field]) : field}</dt><dd><ArchivedValue value={item} /></dd></div>
-  ))}</dl>;
+function ArchivedValue({ value, materialLabels, field }: {
+  value: unknown; materialLabels?: Record<string, string>; field?: string;
+}) {
+  if (Array.isArray(value)) return <ul>{value.filter(hasContent).map((item, index) =>
+    <li key={index}><ArchivedValue value={item} materialLabels={materialLabels} /></li>)}</ul>;
+  if (isObject(value)) {
+    const labels = materialLabels ?? sectionLabels;
+    return <dl>{Object.entries(value).filter(([, item]) => hasContent(item)).map(([key, item]) => (
+      <div key={key}><dt>{Object.prototype.hasOwnProperty.call(labels, key) ? (materialLabels ? labels[key] : t(labels[key])) : key}</dt>
+        <dd><ArchivedValue value={item} materialLabels={materialLabels} field={key} /></dd></div>
+    ))}</dl>;
+  }
+  if (materialLabels && field === 'done' && typeof value === 'boolean') {
+    return <span>{value ? t('已完成') : t('未完成')}</span>;
+  }
+  if (materialLabels && field === 'type') {
+    if (value === 'application_note') return <span>{t('投递备注')}</span>;
+    if (value === 'recruiter_email') return <span>{t('HR 邮件')}</span>;
+    if (value === 'referral_message') return <span>{t('内推私信')}</span>;
+  }
   return <span className={styles.archiveText}>{String(value)}</span>;
+}
+
+export function ArchivedMaterial({ value }: { value: unknown }) {
+  const labels: Record<string, string> = {
+    resume_advice: t('简历建议'), summary: t('概述'), highlights: t('亮点'),
+    rewrite_bullets: t('改写建议'), gaps: t('待补充'), notes: t('备注'),
+    messages: t('沟通话术'), type: t('类型'), title: t('标题'), body: t('正文'),
+    checklist: t('检查清单'), id: t('编号'), label: t('检查项'), done: t('完成状态'),
+  };
+  if (!isObject(value)) return <ArchivedValue value={value} materialLabels={labels} />;
+  return <>{Object.entries(value).filter(([, item]) => hasContent(item)).map(([name, item]) =>
+    <section key={name}>
+      <h5>{Object.prototype.hasOwnProperty.call(labels, name) ? labels[name] : name}</h5>
+      <ArchivedValue value={item} materialLabels={labels} field={name} />
+    </section>)}</>;
 }
 
 function isStructuredSection(key: string, value: unknown): boolean {
@@ -59,8 +91,7 @@ function isStructuredSection(key: string, value: unknown): boolean {
   return typeof value === 'string' || Array.isArray(value) || isObject(value); // Skills has used all three representations.
 }
 
-function ArchiveContent({ row }: { row: Row }) {
-  const resume = row.resume_snapshot;
+export function ArchivedResume({ resume }: { resume: Row['resume_snapshot'] }) {
   const structured = [
     ['career_intent', t("求职意向")], ['contact', t("联系方式")], ['education', t("教育经历")],
     ['experience', t("工作经历")], ['projects', t("项目经历")], ['skills', t("技能")], ['additional_text', t("简历补充内容")],
@@ -69,23 +100,32 @@ function ArchiveContent({ row }: { row: Row }) {
   const extra = isObject(resume) ? Object.fromEntries(Object.entries(resume).filter(([key, value]) =>
     key !== 'raw_text' && !fields.some(([section]) => section === key) && hasContent(value))) : resume;
   const raw = isObject(resume) ? resume.raw_text : undefined;
-  return <article data-testid="submission-archive-record">
-    <h4>{t("已保存的结构化简历")}</h4>
+  return <>
     {isObject(resume) && fields.map(([key, label]) => (
       <section key={key}><h5>{label}</h5><ArchivedValue value={resume[key]} /></section>
     ))}
     {fields.length === 0 && <p>{t("此记录没有可展示的结构化简历内容。")}</p>}
     {hasContent(extra) && <details><summary>{t("其他历史简历字段（只读）")}</summary><ArchivedValue value={extra} /></details>}
     {hasContent(raw) && <details><summary>{t("简历原始提取文本（非结构化）")}</summary><ArchivedValue value={raw} /></details>}
+  </>;
+}
+
+export function ArchiveContent({ row }: { row: Row }) {
+  return <article data-testid="submission-archive-record">
+    <h4>{t("已保存的结构化简历")}</h4>
+    <ArchivedResume resume={row.resume_snapshot} />
     <h4>{t("已保存的岗位描述（完整归档）")}</h4>
     {typeof row.jd_snapshot === 'string' && row.jd_snapshot.trim()
       ? <pre className={styles.archiveText}>{row.jd_snapshot}</pre>
       : <p>{t("此记录未保存岗位描述。")}</p>}
+    {row.material_snapshot && <details><summary>{t("已归档的材料包")}</summary>
+      <ArchivedMaterial value={row.material_snapshot} /></details>}
   </article>;
 }
 
-export default function SavedSubmissionMaterials({ applicationId }: { applicationId: number }) {
+export default function SavedSubmissionMaterials({ applicationId, current, currentJd }: { applicationId: number } & ComparisonInputs) {
   useLocale();
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const panel = useId();
   const [view, setView] = useState<View>({ kind: 'closed' });
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -133,11 +173,15 @@ export default function SavedSubmissionMaterials({ applicationId }: { applicatio
             }}>
               <option value="">{t("请选择一条记录")}</option>
               {view.rows.map((row) => <option value={row.id} key={row.id}>
-                {[row.submitted_at && !Number.isNaN(new Date(row.submitted_at).valueOf()) ? new Date(row.submitted_at).toLocaleString(getLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : row.submitted_at, `#${row.id}`].filter((value) => typeof value === 'string' && value.trim()).join(' · ')}
+                {[applicationEvidenceTime(row.submitted_at, timeZone, 'archive_utc') ?? t("时间不可用"),
+                  t("简历 #{id}", { id: row.resume_id }), 'JD v' + row.jd_version_number, t("档案 #") + row.id].join(' · ')}
               </option>)}
             </select>
           </label>
-          {selected && <ArchiveContent key={selected.id} row={selected} />}
+          {selected && <>
+            <SubmissionComparison key={'comparison-' + selected.id} row={selected} current={current} currentJd={currentJd} />
+            <ArchiveContent key={selected.id} row={selected} />
+          </>}
         </>)}
       </>}
     </div>

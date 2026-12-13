@@ -25,6 +25,8 @@
 
 ## 2. 准备建议
 
+2026-12-13 以 `54318c53` 加本次改动核对。[面试前对照](../../../web/src/features/interviewReadiness/SubmissionComparison.tsx) 只对显式选中的历史档案和当前准备所选简历计算经历与技能差异。按投递时的 JD 提醒已移除的经历依据，岗位描述变化另行提示。无可比内容时仍可看原档案。入口见[本次投递材料](materials.md#23-本次投递材料)，验证见[真实面试准备测试](../../../web/src/features/interviewReadiness/InterviewReadinessCenter.test.tsx)。
+
 | 层 | 位置与符号 | 本层需要确认的事实 |
 |---|---|---|
 | 页面入口 | [InterviewReadinessCenter](../../../web/src/features/interviewReadiness/InterviewReadinessCenter.tsx)、[InterviewPreparationProposalDrawer](../../../web/src/components/InterviewPreparationProposalDrawer.tsx) | 用户选择的事件、简历、JD 和可选资料，以及被禁用的真实原因 |

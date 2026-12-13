@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import source from './InterviewReadinessCenter.tsx?raw';
 import InterviewReadinessCenter from './InterviewReadinessCenter';
+import SubmissionComparison from './SubmissionComparison';
 import { createResumeSelectionLease } from '@/features/interviewEvents/resumeSelectionLease';
 import { getCurrentApplicationJd } from '@/services/applicationJdVersions';
 import { listSubmissionSnapshots } from '@/services/applicationOutcomes';
@@ -341,6 +342,16 @@ Archived final line`;
   const open = '查看已保存的投递材料';
   const close = '收起已保存的投递材料';
 
+  it('notices a changed job title even if the bullets match and ignores bullet order', () => {
+    const experience = { company: '星河', title: '后端工程师', highlights: ['负责服务开发', '参与项目验收'] };
+    const changes = (title: string) => renderToStaticMarkup(<SubmissionComparison
+      row={record({ resume_snapshot: { experience: [experience] } })}
+      current={{ id: 8, content_json: { experience: [{ ...experience, title, highlights: [...experience.highlights].reverse() }] } }} />);
+    expect(changes('后端工程师')).toContain('经历和技能表述一致');
+    expect(changes('技术负责人')).toContain('后端工程师');
+    expect(changes('技术负责人')).toContain('技术负责人');
+  });
+
   function mount() {
     const host = document.createElement('div');
     document.body.append(host);
@@ -355,6 +366,57 @@ Archived final line`;
     ));
     return { host, render, launch, unmount: () => act(() => root.unmount()) };
   }
+
+  it('compares only the chosen archive with the live preparation resume, separating removed claims from private text', async () => {
+    snapshots.mockResolvedValue([record(), record({
+      id: 53, resume_id: 10, jd_snapshot: '熟悉 Redis 和 Java。', jd_version_id: 1,
+      resume_snapshot: { projects: [{ name: '订单平台', highlights: ['使用 Redis 优化订单读取'] }] },
+    })]);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const launch = vi.fn();
+    const render = (text: string) => act(() => root.render(
+      <InterviewReadinessCenter lockedEvent={{ applicationId: 7, eventId: 8 }} fixedMode="real" selectedResumeId={11}
+        jdSource={{ status: 'ready', id: 3, text: 'Live current JD' }} onLaunchTask={launch}
+        resumes={[{ id: 11, title: '新版', deleted_at: null, content_json: {
+          projects: [{ name: '订单平台', highlights: [text] }], raw_text: '私人原文 Redis', contact: { name: '隐私姓名' },
+        } }]} />));
+    render('使用 Java 优化订单读取');
+    await click(host, open);
+    choose(host, '53');
+    const diff = () => archive(host).querySelector('[data-testid="submission-comparison"]')?.textContent;
+    expect(diff()).toContain('Redis');
+    expect(diff()).toContain('使用 Java 优化订单读取');
+    expect(diff()).toContain('岗位描述已更新');
+    expect(diff()).not.toMatch(/私人原文|隐私姓名|Frozen employer/);
+    render('使用 Redis 优化订单读取');
+    expect(diff()).toContain('经历和技能表述一致');
+    expect(diff()).not.toContain('使用 Java 优化订单读取');
+    await click(host, '开始准备↗');
+    expect(launch.mock.calls[0][0].hints.suggestedResumeId).toBe(11);
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it('labels bare UTC archive times in the same time zone as the application history', async () => {
+    snapshots.mockResolvedValue([record({ submitted_at: '2026-12-09T17:32:00' })]);
+    const { host, render, unmount } = mount();
+    const local = new Intl.DateTimeFormat().resolvedOptions();
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+    try {
+      zone.mockReturnValue({ ...local, timeZone: 'Asia/Shanghai' });
+      render();
+      await click(host, open);
+      const label = archive(host).querySelectorAll('option')[1].textContent;
+      expect(label).toContain('2026-12-10 01:32');
+      expect(label).toContain('简历 #50');
+      expect(label).toContain('档案 #52');
+    } finally {
+      zone.mockRestore();
+      unmount();
+    }
+  });
 
   it('reads only after opening; even a singleton needs explicit selection, and full frozen inputs never become current inputs', async () => {
     snapshots.mockResolvedValue([record()]);

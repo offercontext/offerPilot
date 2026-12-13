@@ -6,7 +6,7 @@ import { t, useLocale } from '@/i18n';
 import type { Resume } from '@/types/resume';
 import { downloadResumeExport, previewResumeExport, ResumeExportError, saveExportBlob, type ExportFormat } from '@/services/resumeExport';
 
-export default function ResumeExportModal({ resume, blocked, onClose }: { resume: Resume; blocked: boolean; onClose: () => void }) {
+export default function ResumeExportModal({ resume, blocked, onClose }: { resume: Pick<Resume, 'id'>; blocked: boolean; onClose: () => void }) {
   const locale = useLocale();
   const [preview, setPreview] = useState<{ blob: Blob; fingerprint: string; title: string } | null>(null);
   const [reviewed, setReviewed] = useState(false);

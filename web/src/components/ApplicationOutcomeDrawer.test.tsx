@@ -168,6 +168,27 @@ describe('ApplicationOutcomeDrawer', () => {
     expect(state.createOutcome).not.toHaveBeenCalled();
   });
 
+  it('requires a deliberate selection among same-title resumes and never opts in to an unrelated kit', async () => {
+    state.getMaterialKit.mockResolvedValue({ application_id: 7, id: 12, resume_id: 88, jd_version_id: 3, status: 'ready' });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const pilot = vi.fn();
+    act(() => root?.render(<QueryClientProvider client={client}><AntApp>
+      <ApplicationOutcomeDrawer application={application} open onClose={vi.fn()} resumes={[resume, {
+        id: 4, title: '筱哲 · AI 应用工程师版', deleted_at: null,
+      } as never]} currentJd={currentJd} events={[]} onAskPilot={pilot} />
+    </AntApp></QueryClientProvider>));
+    await settle();
+    const panel = document.querySelector('#application-archive-snapshot')!;
+    expect(panel.textContent).toContain('仅冻结简历与 JD');
+    expect(panel.textContent).not.toContain('筱哲 · AI 应用工程师版');
+    const button = [...panel.querySelectorAll('button')].find(b => b.textContent?.includes('交给 Pilot 确认'))!;
+    await act(async () => button.click());
+    await settle();
+    expect(panel.querySelector('.ant-form-item-has-error')?.textContent).toContain('请选择简历');
+    expect(pilot).not.toHaveBeenCalled();
+    expect(state.createSnapshot).not.toHaveBeenCalled();
+  });
+
   it('renders the frozen archive and sends a deterministic Pilot action without writing', async () => {
     const onAskPilot = vi.fn();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -188,7 +209,8 @@ describe('ApplicationOutcomeDrawer', () => {
     ));
     await settle();
 
-    expect(document.body.textContent).toContain('云栖智能 · 投递事实与结果');
+    expect(document.querySelector('.ant-drawer-title')?.textContent).toBe('投递事实与结果');
+    expect(document.querySelector('header h2')?.textContent).toBe('云栖智能');
     expect(document.body.textContent).toContain('筱哲 · AI 应用工程师版');
     expect(document.body.textContent).toContain('简历 · 当前');
     expect(document.body.textContent).toContain('材料 · 未包含');

@@ -147,7 +147,9 @@ def _additive_schema() -> tuple[tuple[str, dict[tuple[str, str, str, str], str]]
     from offerpilot.confirmed_memory.models import (
         ChatMemoryReceipt, ConfirmedMemoryVersionMetadata, ConfirmedMemoryVersionSource,
     )
-    from offerpilot.models import InterviewVoiceSession, MockInterviewAnswerAcceptance, ResumeTailoringReceipt
+    from offerpilot.models import (
+        ApplicationSubmissionPlan, InterviewVoiceSession, MockInterviewAnswerAcceptance, ResumeTailoringReceipt,
+    )
     from offerpilot.standalone_practice.models import (
         StandalonePracticeAttempt, StandalonePracticeReceipt,
     )
@@ -179,6 +181,7 @@ def _additive_schema() -> tuple[tuple[str, dict[tuple[str, str, str, str], str]]
         ("chat_memory_receipts_v1", entries(cast(Table, ChatMemoryReceipt.__table__))),
         ("memory_sources_v1", entries(cast(Table, ConfirmedMemoryVersionSource.__table__))),
         ("resume_tailoring_v1", entries(cast(Table, ResumeTailoringReceipt.__table__))),
+        ("submission_plans_v1", entries(cast(Table, ApplicationSubmissionPlan.__table__))),
     )
 
 

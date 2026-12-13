@@ -127,6 +127,11 @@ def source_fingerprint(resume: Any, locale: str) -> str:
     ).encode('utf-8')).hexdigest()
 
 
+def exportable_content(resume: Any) -> dict[str, Any]:
+    """Return saved fields eligible for export. Call snapshot to validate before freezing."""
+    return {k: v for k, v in json.loads(resume.content_json).items() if k not in IGNORED}
+
+
 def snapshot(resume: Any, locale: str) -> ExportSnapshot:
     """Validate full saved content; project only the editor's explicit user fields."""
     raw = resume.content_json

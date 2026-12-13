@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Checkbox, Modal, Spin } from 'antd';
-import { ArrowLeftOutlined, ArrowRightOutlined, FileDoneOutlined, FilePdfOutlined, FileTextOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, ArrowRightOutlined, FileDoneOutlined, FileTextOutlined } from '@ant-design/icons';
+import SavedHandoff from '@/features/submissionPlan/SavedHandoff';
 import { t, useLocale } from '@/i18n';
 import type { Resume } from '@/types/resume';
 import {
@@ -50,6 +51,7 @@ export default function Workspace(props: WorkspaceProps) {
   const [frozen, setFrozen] = useState<TailoringRequest>();
   const [saved, setSaved] = useState<Resume | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [selecting, setSelecting] = useState(false);
   const [exit, setExit] = useState<'back' | 'close'>();
   const inFlight = useRef(false);
   const reader = useRef<HTMLDivElement>(null);
@@ -99,7 +101,7 @@ export default function Workspace(props: WorkspaceProps) {
   }, [review, key, saved]);
 
   function leave(to: 'back' | 'close') {
-    if (inFlight.current) return;
+    if (inFlight.current || selecting) return;
     if (dirty) setExit(to);
     else (to === 'back' ? onBack : onClose)();
   }
@@ -132,11 +134,11 @@ export default function Workspace(props: WorkspaceProps) {
   }
 
   return <Modal open centered width={1080} className={fit.dialog} footer={null}
-    closable={!saving} keyboard={!saving && !exporting && !exit} maskClosable={!saving && !dirty}
+    closable={!saving && !selecting} keyboard={!saving && !selecting && !exporting && !exit} maskClosable={!saving && !selecting && !dirty}
     onCancel={() => leave('close')} title={<div className={fit.title}>{t('定制岗位简历')}<span>{company} · {position}</span></div>}>
     <div className={css.workspace}>
       <div className={css.bar}>
-        <button className={css.back} type="button" disabled={saving} onClick={() => leave('back')}>
+        <button className={css.back} type="button" disabled={saving || selecting} onClick={() => leave('back')}>
           <ArrowLeftOutlined aria-hidden />{t('返回图谱')}
         </button>
         {source && <span><FileTextOutlined aria-hidden />{source.title}</span>}
@@ -169,10 +171,8 @@ export default function Workspace(props: WorkspaceProps) {
               <Review rows={rows} source={source} choices={choices} extra={extra} saved={saved} />
             </div>
             {error && <Alert type="warning" role="alert" showIcon message={message(error)} />}
-            {saved ? <div className={css.footer}>
-              <p>{t('新版本已加入简历库，未自动关联投递。')}</p>
-              <Button type="primary" icon={<FilePdfOutlined aria-hidden />} onClick={() => setExporting(true)}>{t('预览与导出')}</Button>
-            </div> : <div className={css.footer}>
+            {saved ? <SavedHandoff job={{ appId, company, position, jdVersion, jd }} saved={saved}
+              lock={setSelecting} onExport={() => setExporting(true)} /> : <div className={css.footer}>
               <div className={css.confirm}>
                 <label>{t('新版本名称')}
                   <input disabled={locked} value={title} maxLength={120} onChange={e => {

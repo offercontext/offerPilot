@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   analyzeJD: vi.fn(),
   events: [] as unknown[],
   materialKit: null as unknown,
+  submissionPlan: null as unknown,
   fitHistory: [] as unknown[],
   jdCurrent: null as unknown,
   jdLoading: false,
@@ -47,6 +48,8 @@ vi.mock('@tanstack/react-query', () => ({
         ? state.jdHistory
         : options.queryKey?.[0] === 'application-jd-detail'
           ? state.jdDetail
+          : options.queryKey?.[0] === 'submission-plan'
+            ? state.submissionPlan
           : options.queryKey?.[0] === 'application-material-kit'
             ? state.materialKit
             : options.queryKey?.[0] === 'opportunity-fit-v2-reviews'
@@ -209,6 +212,7 @@ beforeEach(() => {
   state.analyzeJD.mockReset();
   state.events = [];
   state.materialKit = null;
+  state.submissionPlan = null;
   state.fitHistory = [];
   state.jdCurrent = null;
   state.jdLoading = false;
@@ -407,6 +411,26 @@ describe('ApplicationDetail opportunity fit handoff', () => {
     const materialKit = container?.querySelector('[data-testid="material-kit"]');
     expect(materialKit?.getAttribute('data-jd')).toBe('当前已确认的岗位资料');
     expect(materialKit?.getAttribute('data-jd-version-id')).toBe('41');
+  });
+
+  it.each([
+    ['ready', false, '12'], ['stale', false, null], ['archived', false, null], ['ready', true, null],
+  ] as const)('only suggests a reviewed version to a new material kit (%s, existing=%s)', (status, existing, expected) => {
+    const current = { id: 41, application_id: 7, jd_text: '当前岗位资料', version_number: 2 };
+    const chosen = { ...resume, id: 12, title: '投递版', content_json: { skills: ['Redis'] } };
+    const source = { resume_id: 12, resume_title: chosen.title, jd_version_id: 41, jd_version_number: 2 };
+    state.jdCurrent = { current };
+    state.submissionPlan = {
+      application_id: 7, company: application.company_name, position: application.position_name,
+      selection: { ...source, id: 20, state: status },
+      candidate: status === 'ready' ? { ...source, jd_text: current.jd_text, content: chosen.content_json, material: { state: 'none' } } : null,
+    };
+    if (existing) state.materialKit = { id: 2, application_id: 7, resume_id: 11, jd_version_id: 41, status: 'draft' };
+    act(() => root?.render(<ApplicationDetail application={{ ...application, status: 'applied' }}
+      resumes={[resume, chosen]} open onClose={vi.fn()} />));
+    const button = [...(container?.querySelectorAll('button') || [])].find(item => item.textContent === '查看投递材料');
+    act(() => button?.click());
+    expect(container?.querySelector('[data-testid="material-kit"]')?.getAttribute('data-resume-id')).toBe(expected);
   });
 
   it('passes historical frozen Resume and JD into Material Kit without opening a URL', () => {

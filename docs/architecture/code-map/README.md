@@ -24,6 +24,7 @@
 | 简历导入、PDF/DOCX 导出、体检、事实补充、版本比较、材料包、改写建议 | [简历与材料地图](materials.md) → 原文分类、派生版本、模型分析、改写与提交证据 | [结构化导入测试](../../../tests/test_resume_structured_import.py)、[改写测试](../../../tests/test_material_revision_proposals_api.py) |
 | 与你的匹配情况、岗位匹配图谱、个人偏好与能力缺口 | [个性化岗位决策](opportunity-offers.md#11-个性化岗位决策) → 当前 JD、简历经历和[记忆画像](knowledge-memory.md#3-note-与-memory-生命周期) | [判断规则](../../../web/src/features/personalFit/analysis.test.ts)、[图谱交互](../../../web/src/features/personalFit/FitDialog.test.tsx) |
 | 定制岗位简历、参考线索、采纳、另存后重新匹配 | [岗位简历定制](materials.md#22-岗位简历定制) → 逐条对照、核对修改、另存与导出 | [交互回归](../../../web/src/features/personalFit/tailoring/Workspace.test.tsx)、[原子另存与重试](../../../tests/test_resume_tailoring.py) |
+| 用于本次投递、核对版本、确认已投递、面试前差异 | [本次投递材料](materials.md#23-本次投递材料) → [归档与结果](applications.md#4-归档反馈与沟通草稿) → [面试对照](interview.md#2-准备建议) | [确认与重试](../../../web/src/features/submissionPlan/PlanDialog.test.tsx)、[并发与回滚](../../../tests/test_submission_plan.py) |
 | 岗位匹配、初筛、深入分析、证据不足 | [匹配与 Offer 地图](opportunity-offers.md#2-岗位匹配-v2-执行与恢复) → 初筛生成、一次性确认、继承快照深入分析 | [匹配 API](../../../tests/test_opportunity_fit_reviews_api.py)、[AI 契约](../../../tests/test_opportunity_fit_reviews_ai.py) |
 | 日程、事件、日历、提醒 | [投递日程](applications.md#3-生命周期与关联写入)；有日历事项却无待办时进入[提醒地图](workbench-automation.md) | [事件测试](../../../tests/test_events_api.py)、[日历测试](../../../tests/test_calendar_api.py)；事件语义见 [AGENTS §6](../../../AGENTS.md#6-领域红线) |
 | 面试准备、模拟、追问、复盘、专项练习、经历故事 | [面试地图](interview.md) → 按功能和症状分流 | [模拟问答排查链](interview-mock.md) |

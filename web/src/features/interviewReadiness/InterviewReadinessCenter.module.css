@@ -99,11 +99,11 @@
 
 .savedSubmission { min-width: 0; padding: 12px 14px; border: 1px solid var(--op-border); border-radius: 10px; }
 .archiveButton { padding: 6px 9px; border: 1px solid var(--op-border); border-radius: 8px; background: var(--op-surface); color: var(--op-primary); cursor: pointer; font: inherit; }
-.archiveSelector { display: grid; gap: 6px; }
-.archiveSelector select { width: 100%; min-width: 0; padding: 7px; border: 1px solid var(--op-border); border-radius: 8px; background: var(--op-surface); color: var(--op-ink); }
+.archiveSelector { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.archiveSelector select { width: 100%; min-width: 0; padding: 7px; border: 1px solid var(--op-border); border-radius: 8px; background: var(--op-surface); color: var(--op-ink); text-overflow: ellipsis; }
 .savedSubmission article { overflow-wrap: anywhere; }
 .savedSubmission h4, .savedSubmission h5 { margin-block: 10px 4px; }
-.savedSubmission dd { margin-inline-start: 0; }
+.savedSubmission dd { margin-inline-start: 0; min-width: 0; overflow-wrap: anywhere; }
 .savedSubmission dl > div { display: grid; grid-template-columns: 95px minmax(0,1fr); gap: 8px; padding-block: 8px; border-bottom: 1px solid var(--op-border); }
 .savedSubmission dl { margin: 8px 0; }
 .savedSubmission dl > div dt { color: var(--op-muted); font-size: 13px; }
@@ -114,4 +114,8 @@
 .savedSubmission dl dl > div { grid-template-columns: 70px minmax(0,1fr); }
 @media (max-width:600px) { .savedSubmission dl > div { grid-template-columns: minmax(0,1fr); gap: 5px; } .savedSubmission dl dl > div { grid-template-columns: minmax(0,1fr); } }
 .savedSubmission summary { cursor: pointer; }
+.savedSubmission section > ul:has(> li > dl) { list-style: none; padding-left: 0; }
+.savedSubmission section > ul > li > dl { margin-block: 0; }
+.savedSubmission section dd > ul { padding-left: 16px; }
+.savedSubmission section dd > ul > li + li { margin-top: 5px; }
 .archiveText { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--op-ink); font: inherit; }
