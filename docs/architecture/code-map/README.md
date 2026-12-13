@@ -30,6 +30,7 @@
 | 岗位匹配、初筛、深入分析、证据不足 | [匹配与 Offer 地图](opportunity-offers.md#2-岗位匹配-v2-执行与恢复) → 初筛生成、一次性确认、继承快照深入分析 | [匹配 API](../../../tests/test_opportunity_fit_reviews_api.py)、[AI 契约](../../../tests/test_opportunity_fit_reviews_ai.py) |
 | 日程、事件、日历、提醒 | [投递日程](applications.md#3-生命周期与关联写入)；有日历事项却无待办时进入[提醒地图](workbench-automation.md) | [事件测试](../../../tests/test_events_api.py)、[日历测试](../../../tests/test_calendar_api.py)；事件语义见 [AGENTS §6](../../../AGENTS.md#6-领域红线) |
 | 面试准备、模拟、追问、复盘、专项练习、经历故事 | [面试地图](interview.md) → 按功能和症状分流 | [模拟问答排查链](interview-mock.md) |
+| 投递版模拟面试、历史简历、指标口径、从这题重练 | [投递版练习](interview.md#21-投递版模拟面试) → [本地追问规则](../../../web/src/features/submissionPractice/practice.ts) | [切换与重练](../../../web/src/features/submissionPractice/PracticeEntry.test.tsx) |
 | 刷题、题库、复习 | [题库地图](questions.md) → 笔记生成、文本去重、评分和复习统计 | [题库 API](../../../tests/test_questions_api.py)；不要按模拟面试 Attempt 排查 |
 | Offer、比较、谈薪 | [Offer 与谈薪地图](opportunity-offers.md#3-offer-比较与谈薪) → 维度、缺失值、提案生成与本地提纲确认 | [Offer API](../../../tests/test_offers_api.py)、[谈薪 API](../../../tests/test_offer_negotiation_api.py) |
 | 知识资料、Evidence、知识笔记、记忆 | [Knowledge 与 Memory 地图](knowledge-memory.md) → 导入、抽取、生命周期、检索与上下文消费 | [Knowledge 架构](../knowledge-system.md)是领域事实源；产品知识功能与本代码地图职责不同 |

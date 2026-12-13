@@ -93,13 +93,17 @@ it('requires explicit confirmation, resets consent on kit edits and recovers an 
   api.write.mockResolvedValue({ selection_id: 15, snapshot_id: 18 });
   api.archives.mockResolvedValue([
     { ...identity, application_id: 5, id: 19, resume_snapshot: { skills: ['另一份档案'] } },
-    { ...identity, application_id: 5, id: 18, resume_snapshot: { skills: ['已投递版本'] }, jd_snapshot: '投递时原文' },
+    { ...identity, application_id: 5, id: 18, resume_snapshot: { projects: [{ highlights: ['已投递版本'] }] }, jd_snapshot: '投递时原文' },
   ]);
   await click('用原请求重试');
   expect(api.write.mock.calls[1]).toEqual([5, intent]);
   expect(readPending(5)).toBeUndefined();
   expect(document.body.textContent).toContain('已投递版本');
   expect(document.body.textContent).not.toContain('另一份档案');
+  await click('用投递版练习');
+  expect(document.querySelector('select')?.textContent).toContain('已投递版本');
+  expect(document.querySelector('select')?.textContent).not.toContain('使用 Java 实现对账');
+  expect(api.write).toHaveBeenCalledTimes(2);
 });
 
 it('does not select a sibling with the same title and requires a new review if the source changes', async () => {

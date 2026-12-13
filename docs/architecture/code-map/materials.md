@@ -56,6 +56,8 @@ HTTP 装配在 [api.py](../../../src/offerpilot/api.py)：`upload_resume` 负责
 2. [useSubmissionPlan](../../../web/src/features/submissionPlan/useSubmissionPlan.ts) 仅把显式选用、仍匹配的版本提示给新打开的图谱和空白材料包，不替换已有草稿或明确指定的版本。[Checks](../../../web/src/features/submissionPlan/Checks.tsx) 调用 [reviewRows](../../../web/src/features/submissionPlan/review.ts) 对照岗位要求。材料包须同岗位、同简历、同版本和 JD 正文且状态为 `ready`。只有明确勾选才随档案冻结。上传原文、未采纳线索和练习内容不进入简历归档。
 3. [服务](../../../web/src/services/submissionPlan.ts) → [路由](../../../src/offerpilot/submission_plan_routes.py) → [SubmissionPlanRepository](../../../src/offerpilot/repositories/submission_plans.py)。`_selection` 判断来源变化，`_candidate` 构造核对摘要，`write` 在同事务完成选用或[实际投递归档](applications.md#4-归档反馈与沟通草稿)。遇到 409 重新核对，结果不明查 [usePlanWriter](../../../web/src/features/submissionPlan/usePlanWriter.ts) 的原请求与回执。
 
+4. 归档后从「查看档案」进入[投递版模拟面试](interview.md#21-投递版模拟面试)。只练已经选定的历史版本，未确认的核对页不提供入口。
+
 回归见[身份校验](../../../web/src/features/submissionPlan/plan.test.ts)、[恢复与错配](../../../web/src/features/submissionPlan/PlanDialog.test.tsx)、[事务和认证](../../../tests/test_submission_plan.py)、[旧备份升级](../../../tests/test_submission_plan_backup.py)。
 
 ## 3. 不经过独立模型接口的前端业务

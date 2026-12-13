@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { ask, jobLines, linkedRequirement, metrics, notes, topics, transcript, type Session, type Turn } from './practice';
+
+const line = '使用 Redis 改造商品缓存，订单查询 P95 从 240ms 降至 90ms。';
+const frozen = {
+  id: 7, application_id: 9, resume_id: 21, jd_version_id: 11, jd_version_number: 2,
+  jd_snapshot: '参与结算。熟悉 MySQL 和 Redis。', resume_snapshot: {
+    projects: [{ name: '订单平台', highlights: [line, line, '优化履约查询'], url: '私有链接', contact: '保密' }],
+    experience: [{ company: '样例', responsibilities: ['设计支付回调'] }],
+    raw_text: '入职其他企业', skills: ['Kafka'], contact: { email: 'private@example.com' }, additional_text: '其他备注',
+  },
+};
+const exercise = (): Session => ({ topic: topics(frozen)[0], jd: jobLines(frozen)[1] });
+const play = (...answers: (string | null)[]) => {
+  const turns: Turn[] = [];
+  for (const answer of answers) turns.push({ ...ask(exercise(), turns)!, answer });
+  return turns;
+};
+
+describe('practice with the exact submitted version', () => {
+  it('isolates archived accomplishments from contacts, raw uploads, metadata, notes and unrelated skills', () => {
+    const sources = topics(frozen);
+    expect(sources.map(topic => topic.line)).toEqual([line, '优化履约查询', '设计支付回调']);
+    expect(sources[0].title).toContain('订单平台');
+    expect(JSON.stringify(sources)).not.toMatch(/保密|私有|入职|Kafka|private|备注/);
+    expect(linkedRequirement(sources[0], jobLines(frozen))).toBe('熟悉 MySQL 和 Redis');
+    expect(linkedRequirement(sources[2], jobLines(frozen))).toBe('');
+    expect(topics({ ...frozen, resume_snapshot: { projects: [null, { title: '名称', skills: ['Java'] }] } })).toEqual([]);
+    expect(topics({ ...frozen, resume_id: -3 })).toEqual([]);
+    expect(jobLines({ ...frozen, jd_snapshot: '  ' })).toEqual([]);
+  });
+  it('keeps separate projects distinct, leaving out contact lines and unrelated fields', () => {
+    const rows = topics({ ...frozen, resume_snapshot: { projects: [
+      { name: '东区', description: '优化履约查询\n邮箱 hi@example.com' },
+      { name: '西区', description: '优化履约查询', detail: '电话 13512345678' },
+    ] } });
+    expect(rows.map(item => item.title)).toEqual(['东区', '西区']);
+    expect(rows.every(item => item.line === '优化履约查询')).toBe(true);
+  });
+  it('does not quote versions, percentiles, calendar years or phone numbers as results', () => {
+    expect(metrics('2025年使用 Vue 3.0 和 MySQL 8，P95 从 240ms 降至 90ms，留存提升 3.5%。')).toEqual(['240ms', '90ms', '3.5%']);
+    expect(metrics('2026-07-01 P99 18500000000')).toEqual([]);
+  });
+  it('changes the next question for a team claim, a personal contribution and a disagreement over the metric', () => {
+    const next = (a: string | null) => ask(exercise(), play(a))!;
+    expect(next('我们团队做了缓存。').kind).toBe('ownership');
+    expect(next('我设计了随机过期机制。').kind).toBe('measurement');
+    expect(next('我上线后是 70ms。')).toMatchObject({ kind: 'reconcile', quote: '我上线后是 70ms。' });
+    expect(next('我上线后是 70ms。').question).toContain('90ms');
+    expect(next('我上线后是 70ms。').question).toContain('70ms');
+    expect(next('这段不是我负责的').kind).toBe('boundary');
+    expect(next(null).kind).toBe('boundary');
+  });
+  it('asks about an alternative after a full comparison and probes a new discrepancy before moving on', () => {
+    const turns = play('我实现了缓存，把查询延迟从 240ms 降到 90ms，用相同流量回放一周进行对照。');
+    expect(ask(exercise(), turns)?.kind).toBe('tradeoff');
+    expect(ask(exercise(), play('我们小组一起交付。', '我接手后把 p95 改善到了 45ms。'))?.kind).toBe('reconcile');
+    expect(ask(exercise(), play('我开发了缓存', '只记得大概，记不清数据来源'))?.kind).toBe('boundary');
+  });
+  it('uses a contextual failure scenario then the exact archived requirement, and stops after five exchanges', () => {
+    const turns = play('我设计了缓存。', '我用同等流量压测一周并对照基线。', '我选择这个方案是因为读多写少。', '我会用限流降级。', '我会先确认一致性要求。');
+    expect(turns.map(turn => turn.kind)).toEqual(['opening', 'measurement', 'tradeoff', 'pressure', 'transfer']);
+    expect(turns[3].question).toMatch(/缓存|Redis/);
+    expect(turns[4].question).toContain('熟悉 MySQL 和 Redis');
+    expect(ask(exercise(), turns)).toBeNull();
+    expect(transcript(frozen, exercise(), turns)).toContain(line);
+    expect(transcript(frozen, exercise(), turns)).toContain('#21');
+    expect(transcript(frozen, exercise(), turns)).not.toMatch(/private|入职|Kafka/);
+  });
+  it('offers actionable review for skips and uncertainty without rating ability', () => {
+    const turns = play(null, '我们团队完成了', '我只记得大概是 65ms。', null, null);
+    const review = notes(exercise(), turns);
+    expect(review.map(row => row.index)).toEqual([0, 1, 2, 3, 4]);
+    expect(review[2].advice).toMatch(/口径|核实/);
+    expect(review[0].advice).not.toBe(review[4].advice);
+    expect(transcript(frozen, exercise(), turns)).not.toMatch(/技能不足|掌握度|通过率/);
+  });
+  it('avoids inventing metrics or technologies in a qualitative example', () => {
+    const topic = topics({ ...frozen, resume_snapshot: { projects: [{ name: '社群活动', highlights: ['策划线下活动并访谈用户'] }] } })[0];
+    const input = { topic, jd: '独立负责用户运营' };
+    const first = ask(input, [])!;
+    const next = ask(input, [{ ...first, answer: '我邀请用户并主持活动。' }])!;
+    expect(next.kind).toBe('impact');
+    expect(next.question).not.toMatch(/Redis|ms|百分比/);
+  });
+  it('does not repeat a question when the first answer already covers the measurement', () => {
+    const turns = play('我做了对照，从 240ms 降至 90ms。', '我按成本取舍。', '我查看日志。', '我先回退。', null);
+    expect(new Set(turns.map(turn => turn.question)).size).toBe(5);
+  });
+  it('links a clarification to the original reply rather than flagging the same figure twice', () => {
+    const turns = play('我们一起改造缓存。', '我负责回放，P95 是 70ms。', '70 ms 来自回放，90ms 是线上监控。');
+    const review = notes(exercise(), turns);
+    expect(review.filter(item => item.revisit).map(item => item.index)).toEqual([1]);
+    expect(review[0].signal).toContain('第 2 问');
+    expect(review[1].advice).toContain('第 3 问');
+    expect(review[2].signal).toContain('验证线索');
+    expect(review[1].advice).not.toBe(review[2].advice);
+  });
+});

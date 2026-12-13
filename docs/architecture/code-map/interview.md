@@ -41,6 +41,13 @@
 
 回归入口：[API](../../../tests/test_interview_preparation_api.py)、[Repository](../../../tests/test_interview_preparation_repository.py)、[AI 契约](../../../tests/test_interview_preparation_ai.py)、[前端交互](../../../web/src/components/InterviewPreparationProposalDrawer.interaction.test.tsx)。若是跨领域资料消费，继续查 [readiness 来源门控](../../../tests/test_review_to_readiness_source_gates.py)。
 
+### 2.1 投递版模拟面试
+
+2026-12-13 基于 `14b1c538` 核对。[本次投递档案](../../../web/src/features/submissionPlan/PlanDialog.tsx)和面试准备里显式选中的记录都经 [visibleRows → ArchiveContent](../../../web/src/features/interviewReadiness/SavedSubmissionMaterials.tsx) → [PracticeEntry](../../../web/src/features/submissionPractice/PracticeEntry.tsx)。换档案按投递、快照、简历及 JD 身份隔离。没有可用的工作或项目原文、岗位原文时不回退到当前版本。
+
+- [topics / jobLines / ask / notes](../../../web/src/features/submissionPractice/practice.ts) 只取该档案内选中的经历和 JD 片段，结合本轮回答做五轮本地追问。数字差异仅提示核对，跳过或不确定时允许重新说明。标签基于字面线索，不做能力评分。
+- 不读取记忆、联系方式字段、上传原文、备注或材料包，不写入真实面试和模拟 Attempt。重练需确认清除后续问答。回答留在当前窗口，用户可主动复制复盘。回归见[追问分支](../../../web/src/features/submissionPractice/practice.test.ts)与[窗口交互](../../../web/src/features/submissionPractice/PracticeEntry.test.tsx)。
+
 ## 3. 模拟问答
 
 两种入口共享 [InterviewStudio](../../../web/src/features/interviewStudio/InterviewStudio.tsx) 和 [MockInterviewExecutionService](../../../src/offerpilot/mock_interview_execution.py)，来源准入分别保留：
