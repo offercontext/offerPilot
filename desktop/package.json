@@ -16,10 +16,10 @@
   },
   "devDependencies": {
     "electron": "44.10.2",
-    "electron-builder": "26.15.3"
+    "electron-builder": "26.18.0"
   },
   "overrides": {
-    "minimatch@>=7 <11": "11.0.4"
+    "minimatch@>=7 <11": "11.0.13"
   },
   "build": {
     "appId": "org.offerpilot.desktop",

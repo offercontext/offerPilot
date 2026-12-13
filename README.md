@@ -14,7 +14,7 @@ OfferPilot 把岗位描述（JD）、简历版本、面试日程和 Offer 放在
 |---|---|---|
 | [Windows x64](#windows-x64) | 未签名测试版，先用测试数据 | `%APPDATA%\OfferPilot Desktop\data` |
 | [Docker](#docker) | Git、Docker | `offerpilot-data` 卷，挂载到 `/data` |
-| [从源码启动](#从源码启动) | Git、uv、Python 3.10+、Node.js 和 npm | `~/.offerpilot`，可用 `OFFERPILOT_DATA` 更改 |
+| [从源码启动](#从源码启动) | Git、uv、Python 3.11+、Node.js 和 npm | `~/.offerpilot`，可用 `OFFERPILOT_DATA` 更改 |
 
 ### Windows x64
 

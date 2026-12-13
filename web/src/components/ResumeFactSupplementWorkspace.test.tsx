@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { App as AntApp } from 'antd';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { Resume } from '@/types/resume';
 import type { ResumeAuditFinding } from '@/lib/resumeEvidenceAudit';
 
@@ -55,12 +55,12 @@ const finding: ResumeAuditFinding = {
 
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
-let onClose: ReturnType<typeof vi.fn>;
-let onCompleted: ReturnType<typeof vi.fn>;
-let onCopyCreated: ReturnType<typeof vi.fn>;
-let onContinueInCopy: ReturnType<typeof vi.fn>;
-let onExitToLibrary: ReturnType<typeof vi.fn>;
-let onCopyResultUnknown: ReturnType<typeof vi.fn>;
+let onClose: Mock<() => void>;
+let onCompleted: Mock<(resume: Resume) => void>;
+let onCopyCreated: Mock<(resume: Resume) => void>;
+let onContinueInCopy: Mock<(resume: Resume) => void>;
+let onExitToLibrary: Mock<() => void>;
+let onCopyResultUnknown: Mock<() => void>;
 
 function renderWorkspace(options: { source?: Resume; finding?: ResumeAuditFinding } = {}) {
   container = document.createElement('div');

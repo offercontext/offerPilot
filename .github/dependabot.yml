@@ -1,0 +1,33 @@
+version: 2
+
+# Keep security updates enabled without scheduling routine version PRs.
+# Group compatible patches and minor updates. Review major upgrades separately.
+updates:
+  - package-ecosystem: uv
+    directories:
+      - /
+      - /voice-runtime
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directories:
+      - /web
+      - /desktop
+      - /desktop/installed-ui
+      - /desktop/real-ai-validation
+      - /plugins/dsh-offerpilot
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      javascript-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]

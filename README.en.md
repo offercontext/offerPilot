@@ -14,7 +14,7 @@ Choose one option. Once the app is running, add a company, role and job descript
 |---|---|---|
 | [Windows x64](#windows-x64) | Unsigned test build. Start with test data. | `%APPDATA%\OfferPilot Desktop\data` |
 | [Docker](#docker) | Git and Docker | `offerpilot-data` volume mounted at `/data` |
-| [From source](#from-source) | Git, uv, Python 3.10+, Node.js and npm | `~/.offerpilot`, configurable via `OFFERPILOT_DATA` |
+| [From source](#from-source) | Git, uv, Python 3.11+, Node.js and npm | `~/.offerpilot`, configurable via `OFFERPILOT_DATA` |
 
 ### Windows x64
 

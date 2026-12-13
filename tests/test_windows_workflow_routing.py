@@ -641,7 +641,7 @@ def test_frontend_command_omits_only_exact_complete_catalog_filters(tmp_path):
     argv = frontend_command(value, report, windows=True)
     assert argv[:3] == ['npm.cmd', 'test', '--']
     assert len(argv) == 8 and argv[-1] == '--outputFile=' + str(report.resolve())
-    assert '--maxWorkers=1' in argv and '--minWorkers=1' in argv and '--reporter=json' in argv
+    assert '--maxWorkers=1' in argv and '--no-file-parallelism' in argv and '--reporter=json' in argv
     assert len(subprocess.list2cmdline(argv).encode('utf-16-le')) // 2 < WINDOWS_NPM_COMMAND_BUDGET
     assert len(subprocess.list2cmdline(argv + [p.removeprefix('web/') for p in names])) > 8191
     subset = frontend_command(_command_plan(names[:2], names), report, windows=True)

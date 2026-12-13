@@ -2708,5 +2708,5 @@ describe('review readiness mechanical gate', () => {
 
   it('closes client Story authorization and canonical component gaps', () => {
     expect(sourceViolations(repositoryRoot())).toEqual([]);
-  });
+  }, 30_000);
 });

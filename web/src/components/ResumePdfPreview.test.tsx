@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest';
 const pdf = vi.hoisted(() => ({ getDocument: vi.fn(), options: { workerSrc: '' } }));
 vi.mock('pdfjs-dist', () => ({ getDocument: pdf.getDocument, GlobalWorkerOptions: pdf.options }));
-import ResumePdfPreview from './ResumePdfPreview';
+import ResumePdfPreview, { type PdfPreviewStatus } from './ResumePdfPreview';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root; let host: HTMLDivElement;
-let status: ReturnType<typeof vi.fn>;
+let status: Mock<(status: PdfPreviewStatus) => void>;
 const pending = <T,>() => { let resolve!: (value: T) => void; let reject!: (reason: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 const blob = () => ({ arrayBuffer: vi.fn(async () => new ArrayBuffer(12)) }) as unknown as Blob;
 const render = async (source: Blob) => { await act(async () => root.render(<ResumePdfPreview blob={source} onStatus={status} />)); };

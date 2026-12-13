@@ -20,7 +20,7 @@ def test_install_script_installs_python_tool_not_go_binary():
     script = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
 
     assert "uv tool install" in script
-    assert "requires Python 3.10+" in script
+    assert "requires Python 3.11+" in script
     assert "go build" not in script
     assert "Go is required" not in script
 

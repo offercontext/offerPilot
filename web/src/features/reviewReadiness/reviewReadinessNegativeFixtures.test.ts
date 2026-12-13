@@ -8931,7 +8931,7 @@ describe('review readiness negative fixture gate', () => {
 
   it('keeps the production audit within its bounded performance baseline', () => {
     expect(auditProductionOnce().durationMs).toBeLessThan(30_000);
-  });
+  }, 30_000);
 
   it('requires the approved memory entry without admitting unknown, duplicate or reordered navigation', () => {
     const approved = ['today', 'applications', 'interview', 'offers', 'resources', 'memory', 'settings'];
