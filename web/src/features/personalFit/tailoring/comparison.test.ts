@@ -65,6 +65,31 @@ describe('job tailoring', () => {
     expect(raw.verdict).toBe('wait');
   });
 
+  it.each([
+    '熟悉 Java 或 Python 任意一种',
+    '熟悉 Java，或 Python 任意一种',
+    'Experience with Java or Python',
+    'Experience with Java, or Python',
+  ])('keeps a fulfilled alternative from becoming a required résumé edit: %s', jd => {
+    const rows = compareRequirements({ ...source, jd });
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: 'Java', state: 'covered' }),
+      expect.objectContaining({ label: 'Python', state: 'missing', optional: true }),
+    ]));
+  });
+
+  it.each([
+    '熟悉 Java，或 Python 任意一种。另需 Python',
+    'Experience with Java, or Python. Python is required',
+    '熟悉 Java，Python',
+    'Experience with Java, Python',
+    'Experience with Java, Oracle',
+  ])('does not drop an independent requirement: %s', jd => {
+    const uncovered = compareRequirements({ ...source, jd }).filter(row => row.state === 'missing');
+    expect(uncovered).toHaveLength(1);
+    expect(uncovered[0]).toMatchObject({ label: jd.includes('Oracle') ? 'Oracle' : 'Python', optional: false });
+  });
+
   it('keeps unsupported job terms visible via explicit selections from the JD', () => {
     const special = { ...source, jd: '负责跨境选品。', content: { additional_text: '负责跨境选品，落地供应商评估。' } };
     expect(compareRequirements(special, ['跨境选品'])).toMatchObject([{ label: '跨境选品', state: 'covered' }]);
