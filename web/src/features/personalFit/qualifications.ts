@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import type { ResumeContent } from '@/types/resume';
-import { clauses } from './evidence';
+import { requirementClauses, requirementOptional } from './evidence';
 
 type Kind = 'years' | 'degree' | 'major' | 'industry' | 'certificate' | 'intake' | 'alternative';
 export type Condition = {
@@ -23,7 +23,6 @@ const credential = /资格证|执业证|从业证|证书|持证|持有.{1,14}证
 const major = /(?:[\p{Script=Han}]{2,14}类?|相关)专业(?:背景|毕业|优先|出身|学位|$|[，,、（）() ])|major(?:ing)? in\b|degree in\b/iu;
 const domain = /(?:游戏|金融|银行|电商|物流|支付|医疗|教育|制造|零售|保险|汽车|证券|互联网|跨境|行业|领域).{0,14}(?:经验|经历|背景)|(?:industry|domain) experience/i;
 const optional = /优先|加分|更佳|可选|preferred|nice[- ]to[- ]have|a plus|bonus|optional/i;
-const required = /必须|至少|不得少于|硬性|务必|强制|仅限|只招|\b(?:must|required|mandatory|minimum)\b/i;
 const alternatives = /或(?:者)?|等效|同等(?:经验|实践|能力|学力)|可放宽|亦可|也可|\b(?:or|equivalent|alternatively)\b/i;
 const degrees = [
   /大专|专科|associate['’]?s? degree/i,
@@ -66,16 +65,20 @@ export function assessConditions(jd: string, content: ResumeContent): Condition[
   };
   const copy = messages();
   const results: Condition[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, number>();
   function add(kind: Kind, source: string, preferred: boolean, supported = false) {
     const key = kind + '/' + source;
-    if (seen.has(key)) return;
-    seen.add(key);
+    const index = seen.get(key);
+    if (index !== undefined) {
+      if (!preferred) results[index].optional = false;
+      return;
+    }
+    seen.set(key, results.length);
     const [label, question] = copy[kind];
     results.push({ kind, label, source, optional: preferred, supported, question,
       evidence: [...new Set(evidence[kind])].slice(0, 4) });
   }
-  for (const clause of clauses(jd)) {
+  for (const { text: clause, preferredSection } of requirementClauses(jd)) {
     const pieces = clause.split(/[,，]/).map(v => v.trim()).filter(Boolean);
     for (const piece of pieces) {
       const source = piece.replace(/^\s*(?:[-*•]|\d{1,2}[、)）.])\s*/, '').trim();
@@ -87,7 +90,7 @@ export function assessConditions(jd: string, content: ResumeContent): Condition[
       const fieldOfStudy = major.test(source) && !/专业(?:知识|能力|技能|素养|服务)/.test(source);
       const industry = !needsYears && domain.test(source);
       if (!needsYears && !intake && !cert && !fieldOfStudy && !industry && level < 0) continue;
-      const preferred = optional.test(source) && !required.test(source);
+      const preferred = requirementOptional(source, preferredSection, optional);
       // Alternative credentials and relaxed entry routes require interpretation.
       // A language list such as "5 years of Java or Python" still has one tenure condition.
       if (alternatives.test(source) && (level >= 0 || cert || intake || /放宽|亦可|也可|equivalent/i.test(source))) {

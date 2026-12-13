@@ -29,6 +29,35 @@ export function clauses(text: string) {
   return text.split(/[\r\n。；;！？!?]|\.(?=\s|$)/).map(line => line.trim()).filter(Boolean);
 }
 
+const preferredHeading = /^(?:(?:preferred|desired|optional) (?:qualifications?|requirements?|skills?)|nice[- ]to[- ]haves?|bonuses|bonus(?: points?| skills?)?|加分(?:项|条件|要求)|优先(?:项|条件|要求|资格)|优先考虑|优先考虑条件|可选(?:项|条件|要求))$/i;
+const otherHeading = /^(?:(?:minimum|basic|required|essential|mandatory) (?:qualifications?|requirements?|skills?)|qualifications?|requirements?|responsibilities|job duties|what you(?:['’]ll| will) do|about (?:the (?:job|role)|us)|benefits|任职要求|任职资格|岗位要求|任职条件|基本(?:要求|资格|条件)|最低(?:要求|资格|条件)|必备(?:要求|资格|条件|技能)|硬性(?:要求|条件)|岗位职责|工作职责|工作内容|薪资福利)$/i;
+const explicitRequirement = /必须|至少|不得少于|硬性|务必|强制|仅限|只招|\b(?:must|required|mandatory|minimum)\b/i;
+
+export function requirementOptional(text: string, preferredSection: boolean, inline: RegExp) {
+  return (preferredSection || inline.test(text)) && !explicitRequirement.test(text);
+}
+
+// Match only standalone headings. Track one section across bullets and blank
+// lines, but never append the heading to a citation or change résumé parsing.
+export function* requirementClauses(jd: string) {
+  let preferredSection = false;
+  for (const raw of jd.split(/\r\n?|\n/)) {
+    const line = raw.trim();
+    const heading = line.replace(/^#{1,6}\s+/, '').replace(/^[*_]{1,2}|[*_]{1,2}$/g, '')
+      .replace(/[:：.]\s*$/, '').replace(/[*_]{1,2}$/, '').trim();
+    if (preferredHeading.test(heading)) {
+      preferredSection = true;
+      continue;
+    }
+    if (otherHeading.test(heading)) {
+      preferredSection = false;
+      continue;
+    }
+    if (/^#{1,6}\s+/.test(line)) preferredSection = false;
+    for (const text of clauses(line)) yield { text, preferredSection };
+  }
+}
+
 export function termKey(text: string) {
   return text.toLowerCase().replace(/[\s.-]/g, '').replace(/^golang$/, 'go').replace(/^k8s$/, 'kubernetes')
     .replace(/^postgres$/, 'postgresql').replace(/^(vue|react)js$/, '$1');
@@ -181,7 +210,7 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
   }));
   const requirements = new Map<string, Term & { optional: boolean; choice?: string }>();
   const hasExample = ({ key }: Term) => proof.has(key) && proof.get(key)?.source !== 'raw_text';
-  for (const line of clauses(jd)) {
+  for (const { text: line, preferredSection } of requirementClauses(jd)) {
     for (const part of skillClauses(line, pattern)) {
       const hits = scan(part, 'jd', pattern);
       const stack = stackChoice(part, pattern, hasExample);
@@ -190,7 +219,7 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
       const choice = primary ? [...new Set(hits.map(hit => hit.label))].join(' / ') : stack?.choice;
       for (const hit of hits) {
         const optional = !!primary && hit.key !== primary.key || !!stack && !stack.keys.has(hit.key)
-          || /加分|优先|可选|更佳|preferred|bonus|nice to have/i.test(part);
+          || requirementOptional(part, preferredSection, /加分|优先|可选|更佳|preferred|bonus|nice[- ]to[- ]have/i);
         // A review badge belongs to the exact clause, not to every occurrence
         // of the same skill in the job description.
         if (cited.some(ref => ref.keys.has(hit.key)

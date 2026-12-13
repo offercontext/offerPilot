@@ -40,6 +40,36 @@ describe('role requirements beyond skill hits', () => {
     ] }).verdict).toBe('wait');
     expect(analyze('Java。硕士学历。', { ...cv, education: [], raw_text: '硕士', contact: { notes: '硕士' } }).verdict).toBe('wait');
   });
+  it.each([
+    ['要求 Java。', '加分项：', '3 年游戏行业经验', '3 年游戏行业经验者优先'],
+    ['Experience with Java.', 'Preferred qualifications:', '3 years of leadership experience', '3 years of leadership experience preferred'],
+  ])('treats a standalone preferred heading like an inline preference: %s', (base, heading, requirement, inline) => {
+    const standalone = analyze([base, heading, '', '- ' + requirement].join('\n'));
+    expect(standalone.conditions).toMatchObject([{ kind: 'years', source: requirement, supported: false, optional: true }]);
+    expect(standalone.verdict).toBe('advance');
+    expect(analyze(base + ' ' + inline + '。').conditions[0].optional).toBe(true);
+  });
+  it('keeps explicit requirements blocking inside or after a preferred section', () => {
+    const result = analyze('Java\n### Preferred qualifications\n- PMP certification\n- Must hold a master’s degree\n' +
+      '### Minimum qualifications\n- 3 years of leadership experience');
+    expect(result.conditions.map(row => [row.kind, row.optional])).toEqual([
+      ['certificate', true], ['degree', false], ['years', false],
+    ]);
+    expect(result.verdict).toBe('wait');
+  });
+  it('retains a repeated requirement when it is also stated as a minimum', () => {
+    const result = analyze('Java\nPreferred qualifications\n- 3 years of leadership experience\nMinimum qualifications\n- 3 years of leadership experience');
+    expect(result.conditions).toMatchObject([{ kind: 'years', optional: false, supported: false }]);
+    expect(result.verdict).toBe('wait');
+  });
+  it('does not make skills under a preferred heading into missing minimum skills', () => {
+    const jd = '**任职要求：**\n- Java\n**优先条件：**\n- Redis\n- 必须掌握 Python\n基本要求：\n- Docker';
+    const rows = compareRequirements({ title: '示例', content: cv, hints: [], jd });
+    expect(rows.find(x => x.label === 'Redis')?.optional).toBe(true);
+    expect(analyze(jd).nodes.gaps.find(x => x.label === 'Redis')?.blocking).toBe(false);
+    for (const name of ['Java', 'Python', 'Docker']) expect(rows.find(x => x.label === name)?.optional).toBe(false);
+    expect(reviewRows({ content: cv, jd_text: jd } as Candidate)).toEqual(rows);
+  });
   it.each(['至少掌握 Java，C++，Python，C# 或 Go 中的一种。','至少掌握 Java、C++、Python、C# 或 Go 中的一种。',
     'Experience programming in Java, C++, Python, C# or Go.'])('treats alternatives consistently across surfaces %s', jd => {
     const result = analyze(jd);
