@@ -1,5 +1,6 @@
 """Synthetic QA harness contract; no browsers, keys or provider requests."""
 import json
+import os
 import socket
 from uuid import uuid4
 
@@ -29,14 +30,35 @@ def test_requires_explicit_empty_directories_and_valid_port(tmp_path, static):
     with pytest.raises(ValueError, match="refusing existing data"):
         build_app(data, tmp_path / "evidence", static)
     assert (data / "data.db").read_text() == "must not touch"
-    link = tmp_path / "link"
-    link.symlink_to(data, target_is_directory=True)
-    with pytest.raises(ValueError, match="symlink"):
-        build_app(link, tmp_path / "evidence", static)
     with pytest.raises(ValueError, match="separate"):
         build_app(tmp_path / "empty", tmp_path / "empty", static)
     with pytest.raises(ValueError, match="frontend missing"):
         build_app(tmp_path / "empty", tmp_path / "evidence", tmp_path / "missing")
+
+
+@pytest.mark.parametrize("kind", ["symlink", "junction"] if os.name == "nt" else ["symlink"])
+def test_rejects_linked_qa_directories_before_creating_data(tmp_path, static, kind):
+    target = tmp_path / "target"
+    target.mkdir()
+    link = tmp_path / "link"
+    if kind == "junction":
+        # A real NTFS junction also works on Windows without Developer Mode.
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        from tests.conftest import symlink_or_skip
+
+        symlink_or_skip(link, target, target_is_directory=True)
+    assert link.samefile(target)
+    for alias in (link, link / "nested"):
+        with pytest.raises(ValueError, match="symlink"):
+            build_app(alias, tmp_path / "evidence", static)
+        with pytest.raises(ValueError, match="symlink"):
+            build_app(tmp_path / "data", alias, static)
+    assert not list(target.iterdir())
+    assert not (tmp_path / "data").exists()
+    assert not (tmp_path / "evidence").exists()
 
 
 def test_fake_model_never_dispatches_tools_and_records_counts_only(tmp_path):
