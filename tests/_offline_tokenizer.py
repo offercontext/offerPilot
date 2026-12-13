@@ -1,5 +1,6 @@
 """A verified temporary tokenizer cache for tests, including archived OfferPilot builds."""
 import hashlib
+import os
 from importlib.metadata import distribution
 from pathlib import Path
 
@@ -16,3 +17,11 @@ def verified_tokenizer_cache(tmp_path: Path) -> Path:
     destination.mkdir()
     (destination / KEY).write_bytes(canonical)
     return destination
+
+
+def cold_bundled_tokenizer_env() -> dict[str, str]:
+    """Start a cold-product probe without inheriting the parent SDK's cache alias."""
+    env = os.environ.copy()
+    for variable in ("TIKTOKEN_CACHE_DIR", "DATA_GYM_CACHE_DIR", "CUSTOM_TIKTOKEN_CACHE_DIR"):
+        env.pop(variable, None)
+    return env
