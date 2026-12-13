@@ -137,7 +137,9 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
   const requirements = new Map<string, Term & { optional: boolean }>();
   const hasExample = ({ key }: Term) => proof.has(key) && proof.get(key)?.source !== 'raw_text';
   for (const line of clauses(jd)) {
-    for (const part of line.split(/[，,]/)) {
+    // Keep a comma immediately before an explicit alternative connector in
+    // the same clause. Preserve the exact JD text for evidence citations.
+    for (const part of line.split(/[，,](?!\s*(?:或|or\b))/i)) {
       const hits = scan(part, 'jd', pattern);
       const alternative = /或|任选|至少(?:掌握|熟悉)?一种|任意一|\bor\b/i.test(part) && hits.some(hasExample);
       for (const hit of hits) {
