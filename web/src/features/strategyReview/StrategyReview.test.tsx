@@ -162,3 +162,50 @@ it('keeps the selected role across periods and hides conclusions on failure or w
   act(() => { roles.value = ''; roles.dispatchEvent(new Event('change', { bubbles: true })); });
   expect(body()).toContain('逐条核实未通过记录');
 });
+
+it('opens practice only from an explicitly selected supporting archive and rejects lookalikes', async () => {
+  const other = {
+    ...record, id: 8, application_id: 4,
+    outcomes: [{ ...record.outcomes[0], id: 11 }, { ...record.outcomes[0], id: 12 }],
+  };
+  api.review.mockResolvedValue({ ...report, archives: [record, other] });
+  await render();
+  await click('选一份投递版练习');
+  expect(api.histories).not.toHaveBeenCalled();
+  expect(api.results).not.toHaveBeenCalled();
+  const choices = Array.from(document.querySelectorAll('article')).filter(node => node.textContent?.includes('选这份档案'));
+  expect(choices).toHaveLength(2);
+  const target = choices.find(node => node.textContent?.includes('档案 #8'))!;
+  const select = () => Array.from(document.querySelectorAll('article')).find(node =>
+    node.textContent?.includes('档案 #8') && node.textContent?.includes('选这份档案'))!
+    .querySelector('button')!;
+  expect(target.textContent).toContain('云端');
+  await act(async () => select().click());
+  expect(api.histories).toHaveBeenCalledWith(4, expect.any(AbortSignal));
+  expect(body()).toContain('这条来源暂时无法核实');
+  expect(button('用投递版练习')).toBeUndefined();
+
+  await click('返回选择档案');
+  api.histories.mockResolvedValue([archive, { ...archive, ...other, jd_snapshot: '熟悉 Redis。',
+    resume_snapshot: { projects: [{ highlights: ['使用 Redis 减少查询开销'] }] } },
+  ]);
+  await act(async () => select().click());
+  expect(button('开始追问')).toBeUndefined();
+  await click('用投递版练习');
+  expect(body()).toContain('使用 Redis 减少查询开销');
+  expect(body()).not.toContain('使用 Java 开发订单查询服务');
+  expect(api.results).not.toHaveBeenCalled();
+  expect(api.open).not.toHaveBeenCalled();
+});
+
+it('does not offer interview practice for screening-stage or single outcome suggestions', async () => {
+  await render();
+  expect(button('选一份投递版练习')).toBeUndefined();
+  const rejected = { ...record.outcomes[0], stage: 'screening' };
+  api.review.mockResolvedValue({ ...report, archives: [{ ...record, outcomes: [rejected] },
+    { ...record, id: 8, application_id: 4, outcomes: [{ ...rejected, id: 10 }] }] });
+  await click('刷新复盘');
+  await waitFor('先核对「技术深度」相关反馈');
+  expect(button('选一份投递版练习')).toBeUndefined();
+  expect(api.histories).not.toHaveBeenCalled();
+});

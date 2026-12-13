@@ -10,12 +10,12 @@ import { RESULT_LABELS } from '@/lib/applicationCommunicationDraft';
 import { readStrategyReview, type ReviewData, type ReviewPeriod } from '@/services/strategyReview';
 import type { Application } from '@/types/application';
 import type { ApplicationOutcomeResult } from '@/types/applicationOutcome';
-import { deriveReview, directions, type Fact } from './review';
+import { deriveReview, directions, rehearsalSources, type Fact } from './review';
 import EvidenceDialog, { momentLabel } from './EvidenceDialog';
 import css from './Review.module.css';
 
 type Props = { apps: Application[]; openJob: (id: number) => void };
-type Group = 'basis' | 'submissions' | 'interviews' | 'outcomes' | 'missing' | ApplicationOutcomeResult;
+type Group = 'basis' | 'practice' | 'submissions' | 'interviews' | 'outcomes' | 'missing' | ApplicationOutcomeResult;
 const periods: ReviewPeriod[] = ['30d', '90d', 'all'];
 const outcomes: ApplicationOutcomeResult[] = ['advanced', 'offer_received', 'rejected', 'no_response', 'withdrawn', 'other'];
 
@@ -40,8 +40,10 @@ function Report({ apps, data, direction, openJob }: Props & { data: ReviewData; 
   const groups = outcomes.map(key => ({
     key, title: RESULT_LABELS[key], rows: report.outcomes.filter(row => row.result.result === key),
   })).filter(group => group.rows.length);
+  const practice = rehearsalSources(step);
   const all: { key: Group; title: string; rows: Fact[] }[] = [
     ...counters, ...groups, { key: 'basis', title: t('复盘依据'), rows: step.facts },
+    { key: 'practice', title: t('选择一份投递版练习'), rows: practice },
     { key: 'missing', title: t('未记录结果的档案'), rows: missing },
   ];
   const current = all.find(group => group.key === show && group.rows.length);
@@ -64,6 +66,8 @@ function Report({ apps, data, direction, openJob }: Props & { data: ReviewData; 
         <button type="button" className={css.open} aria-haspopup="dialog" onClick={() => setShow('basis')}>
           {t('核对 {n} 条依据', { n: step.facts.length })} <ArrowRightOutlined aria-hidden />
         </button>
+        {!!practice.length && <button type="button" className={css.open} aria-haspopup="dialog"
+          onClick={() => setShow('practice')}>{t('选一份投递版练习')} <ArrowRightOutlined aria-hidden /></button>}
       </section>
       <section className={css.results}>
         <h3>{t('已记录的结果')}</h3>
@@ -81,7 +85,7 @@ function Report({ apps, data, direction, openJob }: Props & { data: ReviewData; 
         </button>}
       </section>
     </div>
-    {current && <EvidenceDialog title={current.title} facts={current.rows} close={() => setShow(undefined)} openJob={openJob} />}
+    {current && <EvidenceDialog key={current.key} title={current.title} facts={current.rows} practice={current.key === 'practice'} close={() => setShow(undefined)} openJob={openJob} />}
   </>;
 }
 

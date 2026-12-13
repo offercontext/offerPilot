@@ -137,6 +137,20 @@ function suggest(outcomes: Outcome[], interviews: Interview[], missing: Submissi
   };
 }
 
+// This is a navigation choice, not a diagnosis or an automatic practice
+// source. Only recommendations supported by recorded interview-stage outcomes qualify.
+export function rehearsalSources(step: Step | undefined): Fact[] {
+  if (!step || !['theme', 'stage'].includes(step.kind) || jobCount(step.facts) < 2
+    || !step.facts.every(fact => fact.kind === 'outcome' && fact.result.stage === 'interview')) return [];
+  const archives = new Map<string, Fact>();
+  for (const fact of step.facts) {
+    if (fact.kind !== 'outcome') continue;
+    const key = fact.app.id + '/' + fact.archive.id;
+    if (!archives.has(key)) archives.set(key, { kind: 'submission', app: fact.app, archive: fact.archive });
+  }
+  return [...archives.values()];
+}
+
 function owners(apps: Application[]) {
   return new Map(apps.filter(app => !app.deleted_at).map(app => [app.id, app]));
 }

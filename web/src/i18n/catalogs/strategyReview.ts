@@ -1,4 +1,9 @@
 export default {
+  "选择一份投递版练习": "Choose a submitted version to practice with",
+  "选一份投递版练习": "Choose a version to practice with",
+  "选这份档案": "Choose this archive",
+  "返回选择档案": "Back to archive selection",
+  "只列出支撑这条建议的历史档案。先选一份，再由你决定是否开始练习。": "Only archives supporting this suggestion appear here. Choose one, then decide whether to start practicing.",
   "这条来源暂时无法核实，请重试或刷新复盘。": "This source could not be verified. Try again or refresh the review.",
   "已关联面试笔记": "Interview note linked",
   "未关联面试笔记": "No interview note linked",
