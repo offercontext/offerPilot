@@ -37,6 +37,25 @@ export function requirementOptional(text: string, preferredSection: boolean, inl
   return (preferredSection || inline.test(text)) && !explicitRequirement.test(text);
 }
 
+const waiver = /^(?:[-*•]\s*)?(?:(?:学历|专业|经验|年限)不限|不限(?:学历|专业|经验|年限)|无[需须]|不(?:要求|强制)|no\s+[^,，]{1,80}\s+required\b)|\b(?:is|are)\s+not\s+required$/i;
+const affirmative = /^(?:[-*•]\s*)?(?:必须(?!不|无)|务必(?!不|无)|至少|must\s+(?!not\b)\b|(?:you|applicants?|candidates?)\s+must\s+(?!not\b)\b)|\b(?:is|are)\s+(?:mandatory|required)$/i;
+
+// Only an explicit waiver contrasted with an independent positive requirement
+// creates a new boundary. Preserve untouched source fragments, ordinary OR
+// groups, and all negation rules outside JD analysis.
+function contrastedRequirements(text: string): string[] {
+  const joins = [...text.matchAll(/(?<!不)但是?|\bbut\b/gi)];
+  if (joins.length !== 1) return [text];
+  const [{ 0: join, index }] = joins;
+  const left = text.slice(0, index).replace(/[,，]\s*$/, '').trim();
+  const right = text.slice(index + join.length).trim();
+  const leftEdge = left.split(/[,，]/).pop()!.trim();
+  const rightEdge = right.split(/[,，]/)[0].trim();
+  const positive = (fragment: string) => affirmative.test(fragment) && !waiver.test(fragment);
+  return waiver.test(leftEdge) && positive(rightEdge) || positive(leftEdge) && waiver.test(rightEdge)
+    ? [left, right] : [text];
+}
+
 // Match only standalone headings. Track one section across bullets and blank
 // lines, but never append the heading to a citation or change résumé parsing.
 export function* requirementClauses(jd: string) {
@@ -54,7 +73,9 @@ export function* requirementClauses(jd: string) {
       continue;
     }
     if (/^#{1,6}\s+/.test(line)) preferredSection = false;
-    for (const text of clauses(line)) yield { text, preferredSection };
+    for (const clause of clauses(line)) {
+      for (const text of contrastedRequirements(clause)) yield { text, preferredSection };
+    }
   }
 }
 
@@ -206,7 +227,7 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
   const pattern = vocabulary(names, selected);
   const { proof, mentions } = savedTerms(content, names, pattern);
   const cited = (citations?.excerpts ?? []).filter(text => jd.includes(text)).map(text => ({
-    text, keys: new Set(scan(text, 'jd', pattern).map(hit => hit.key)),
+    text, keys: new Set([...requirementClauses(text)].flatMap(clause => scan(clause.text, 'jd', pattern).map(hit => hit.key))),
   }));
   const requirements = new Map<string, Term & { optional: boolean; choice?: string }>();
   const hasExample = ({ key }: Term) => proof.has(key) && proof.get(key)?.source !== 'raw_text';

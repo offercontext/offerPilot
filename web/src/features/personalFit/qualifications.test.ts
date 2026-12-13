@@ -102,3 +102,59 @@ describe('role requirements beyond skill hits', () => {
     expect(analyze('Java 开发。要求英语六级。').verdict).toBe('wait');
   });
 });
+
+describe('contrasted job requirements', () => {
+  it.each([
+    ['专业不限', '但', '必须持有基金从业资格证'],
+    ['No degree required', ' but ', 'a valid teaching license is mandatory'],
+  ])('keeps a separate certificate mandatory after %s with or without a comma', (waiver, join, required) => {
+    for (const clause of [waiver + join + required, waiver + '，' + join + required, required + join + waiver]) {
+      const result = analyze('熟悉 Java。' + clause + '。');
+      expect(result.verdict).toBe('wait');
+      expect(result.conditions).toMatchObject([{ kind: 'certificate', source: required, optional: false, supported: false }]);
+    }
+  });
+
+  it.each([
+    ['无需掌握 Redis', ' 但', '必须掌握 Python'],
+    ['Redis is not required', ' but ', 'Python is mandatory'],
+  ])('keeps a separate skill mandatory after %s across all skill surfaces', (waiver, join, required) => {
+    const content: ResumeContent = { ...cv, projects: [{ highlights: ['未使用 Python'] }] };
+    for (const clause of [waiver + join + required, waiver + '，' + join + required, required + join + waiver]) {
+      const jd = '熟悉 Java。' + clause + '。';
+      const result = analyze(jd, content);
+      expect(result.verdict).toBe('wait');
+      expect(result.nodes.gaps).toMatchObject([{ label: 'Python', blocking: true, evidence: [{ source: 'jd', text: required }] }]);
+      const rows = compareRequirements({ title: '示例', content, hints: [], jd });
+      expect(rows.find(row => row.label === 'Python')).toMatchObject({ jd: required, state: 'missing', optional: false });
+      expect(rows.some(row => row.label === 'Redis')).toBe(false);
+      expect(reviewRows({ content, jd_text: jd } as Candidate)).toEqual(rows);
+    }
+  });
+
+  it('keeps minimum education and tenure while a section preference applies only to optional lines', () => {
+    const result = analyze('熟悉 Java。\n加分项：\n- 专业不限但必须具备硕士学位\n- 学历不限但是至少 3 年销售行业经验');
+    expect(result.conditions).toMatchObject([
+      { kind: 'degree', source: '必须具备硕士学位', optional: false, supported: false },
+      { kind: 'years', source: '至少 3 年销售行业经验', optional: false, supported: false },
+    ]);
+    expect(result.verdict).toBe('wait');
+  });
+
+  it('keeps the review badge on the exact mandatory fragment, without citing the waived skill', () => {
+    const requirement = '无需掌握 Redis 但必须掌握 Python';
+    const result = analyzeFit({ jd: '熟悉 Java。' + requirement, position: '开发',
+      content: cv, memories: [], now: 0, citations: { resumeId: 1, excerpts: [requirement], stage: 'triage' } });
+    expect(result.nodes.gaps).toMatchObject([{ label: 'Python',
+      evidence: [{ source: 'jd', text: '必须掌握 Python', review: 'triage' }] }]);
+  });
+
+  it('does not turn a waiver, a negated must, or an alternative into a second requirement', () => {
+    const cases = ['无须持有基金从业资格证。', 'No degree required but a valid teaching license is not mandatory.',
+      'No degree required but you must not hold a suspended license.'];
+    for (const clause of cases) expect(analyze('熟悉 Java。' + clause).conditions).toEqual([]);
+    expect(analyze('熟悉 Java。本科或同等实践经验。').conditions).toMatchObject([
+      { kind: 'alternative', source: '本科或同等实践经验', supported: false },
+    ]);
+  });
+});
