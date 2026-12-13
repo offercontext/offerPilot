@@ -7,7 +7,15 @@ const path = require('node:path');
 function assertBoundedMinimatch({ Minimatch }) {
   // GHSA-g3hv-75wg-m249: the old optimizer grows 128 rows despite this limit.
   const pattern = Array.from({ length: 8 }, (_, i) => `a${i}/**/../`).join('') + 'target';
-  const matcher = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 32 });
+  let matcher;
+  try {
+    matcher = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 32 });
+  } catch (error) {
+    // Newer releases reject optimizer expansion before producing an oversized set.
+    assert.ok(error instanceof RangeError);
+    assert.match(error.message, /too many patterns from '\*\*\/\.\.'/);
+    return;
+  }
   assert.ok(matcher.globParts.length <= 32, `unbounded globparts: ${matcher.globParts.length}`);
 }
 
@@ -31,7 +39,8 @@ async function assertAsarRoundTrip(t, asar) {
   }
   await asar.createPackageWithOptions(source, archive, {
     unpack: '**/*.node', unpackDir: '**/unpacked',
-    globOptions: { ignore: ['**/ignored', '**/ignored/**'] },
+    // Glob resolves relative ignore patterns against cwd, including absolute input patterns.
+    globOptions: { cwd: source, ignore: ['**/ignored', '**/ignored/**'] },
   });
   const entries = asar.listPackage(archive).map(value => value.replace(/\\/g, '/'));
   assert.ok(!entries.some(value => value.includes('ignored')));

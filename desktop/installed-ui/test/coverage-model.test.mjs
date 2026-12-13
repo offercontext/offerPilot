@@ -39,11 +39,7 @@ test('coverage inventory exactly matches production navigation routes, module la
   // translations or duplicate the production navigation in a test fixture.
   const webRoot = fileURLToPath(new URL('../../../web/', import.meta.url));
   const requireWeb = createRequire(new URL('../../../web/package.json', import.meta.url));
-  const loadWeb = name => import(pathToFileURL(requireWeb.resolve(name)).href);
-  const [{ createServer }, { ViteNodeServer }, { ViteNodeRunner }] = await Promise.all([
-    import(new URL('./dist/node/index.js', pathToFileURL(requireWeb.resolve('vite/package.json'))).href),
-    loadWeb('vite-node/server'), loadWeb('vite-node/client'),
-  ]);
+  const { createServer } = await import(new URL('./dist/node/index.js', pathToFileURL(requireWeb.resolve('vite/package.json'))).href);
   // This helper disables discovery; its partial optimized set must never seed browser QA.
   const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'offerpilot-coverage-vite-'));
   let server;
@@ -53,15 +49,11 @@ test('coverage inventory exactly matches production navigation routes, module la
       optimizeDeps: { noDiscovery: true, include: [] },
     });
     await server.pluginContainer.buildStart({});
-    const node = new ViteNodeServer(server);
-    const runner = new ViteNodeRunner({ root: server.config.root, base: server.config.base,
-      fetchModule: id => node.fetchModule(id), resolveId: (id, importer) => node.resolveId(id, importer),
-    });
-    const i18n = await runner.executeFile(fileURLToPath(new URL('../../../web/src/i18n/index.ts', import.meta.url)));
+    const i18n = await server.ssrLoadModule(fileURLToPath(new URL('../../../web/src/i18n/index.ts', import.meta.url)));
     await i18n.setLocale('zh-CN'); // This installed-UI inventory targets the Chinese baseline.
     assert.equal(i18n.getLocale(), 'zh-CN');
     const { MODULE_NAV, MODULE_TABS, resolveModuleForView, defaultViewForModule, moduleTabsForView } =
-      await runner.executeFile(fileURLToPath(navigationUrl));
+      await server.ssrLoadModule(fileURLToPath(navigationUrl));
     const production = { nav: MODULE_NAV, tabs: MODULE_TABS, routes: views.map(view => ({
       view, module: resolveModuleForView(view), defaultView: defaultViewForModule(resolveModuleForView(view)), tabs: moduleTabsForView(view),
     })) };

@@ -6,5 +6,5 @@ export default {
   esbuild: { jsx: 'automatic' },
   resolve: { alias: { '@': `${web}src`, 'react': `${web}node_modules/react`, 'react-dom': `${web}node_modules/react-dom`, 'vitest': `${web}node_modules/vitest` } },
   test: { include: ['../desktop/real-ai-validation/test-ui/*.test.tsx'], environment: 'jsdom',
-    pool: 'forks', minWorkers: 1, maxWorkers: 1 },
+    pool: 'forks', maxWorkers: 1 },
 };

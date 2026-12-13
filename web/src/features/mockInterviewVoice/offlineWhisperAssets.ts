@@ -4,7 +4,7 @@ import standardModuleUrl from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url';
 import standardWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import type { env as transformersEnv } from '@huggingface/transformers';
 
-// Match Transformers.js 4.2's Safari selection without importing its private API.
+// Use standard WASM on Safari without importing Transformers' private API.
 function isSafari(): boolean {
   return typeof navigator !== 'undefined'
     && (navigator.vendor ?? '').includes('Apple')
