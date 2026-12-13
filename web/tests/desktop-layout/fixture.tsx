@@ -8,7 +8,7 @@ import ApplicationListView from '../../src/components/ApplicationListView';
 import PilotMascot, { type PilotMascotRuntime } from '../../src/features/pilotMascot/PilotMascot';
 import { live2dPilotMascotRuntime } from '../../src/features/pilotMascot/live2dRuntime';
 import Sidebar from '../../src/layout/Sidebar';
-import TopBar from '../../src/layout/TopBar';
+import TopBar, { PageAction } from '../../src/layout/TopBar';
 import { ThemeProvider } from '../../src/theme/ThemeContext';
 import { darkTheme, lightTheme } from '../../src/theme/antdTheme';
 import type { Application } from '../../src/types/application';
@@ -81,8 +81,9 @@ function Fixture() {
     <Layout className="op-app-shell" style={{ minHeight: '100dvh', background: 'var(--op-layout-bg)' }} hasSider>
       <Sidebar view="applications-list" onChange={() => {}} reminderCount={1} />
       <Layout className="op-app-main" style={{ background: 'var(--op-layout-bg)', minWidth: 0, width: '100%' }}>
-        <TopBar onSearch={() => {}} onOpenSettings={() => {}} primaryAction={{ label: '添加投递', onClick: () => {} }} />
+        <TopBar onSearch={() => {}} onOpenSettings={() => {}} />
         <Layout.Content className="op-app-content" style={{ padding: '0 24px 24px' }}>
+          <header className="op-page-heading"><div><h1>我的投递</h1><small>{count} 个职位</small></div><PageAction primaryAction={{ label: '添加投递', onClick: () => {} }} /></header>
           <Tabs activeKey="list" items={[{ key: 'board', label: '看板' }, { key: 'list', label: '列表' }]} />
           {globalHeader ? <div data-global-controls>{Array.from({ length: 10 }, (_, index) => <div key={index} style={{ display: 'flex', justifyContent: 'flex-end', margin: '18px 0' }}><button type="button" onClick={() => setPilot(true)}>全局操作 {index + 1}</button></div>)}</div> : <ApplicationListView applications={records} events={[]} onOpenDetail={setDetail} onAskPilot={() => setPilot(true)} />}
           <output data-layout-result={checks} aria-label="布局回归结果" style={{ fontSize: 11, color: 'var(--op-muted)' }}>{checks}</output>
