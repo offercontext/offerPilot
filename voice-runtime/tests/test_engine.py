@@ -141,6 +141,16 @@ async def test_five_minute_limit_and_supplement_are_manual_only():
     await engine.close()
 
 
+@pytest.mark.parametrize("spoken_request", [
+    "请再重复一遍题目。",
+    "能请您再重复一遍题目吗？",
+    "Could you repeat the question?",
+    "Could you please repeat the question?",
+])
+def test_recognizes_explicit_repeat_variants(spoken_request):
+    assert control_intent(spoken_request) == "repeat"
+
+
 def test_controls_do_not_turn_ordinary_repetition_discussion_into_commands():
     assert control_intent("我会重复一次实验来确认结果") is None
 
@@ -202,6 +212,20 @@ async def test_mixed_wait_keeps_the_entire_final_chunk_for_manual_review():
             "我先核对订单号和回调。然后我还会检查订单有没有被重复扣款",
         ),
         (
+            "我先核对订单号和回调。",
+            "不好意思，能请您再重复一遍题目吗？",
+            "repeat",
+            "然后我还会检查订单有没有被重复扣款",
+            "我先核对订单号和回调。然后我还会检查订单有没有被重复扣款",
+        ),
+        (
+            "I would inspect the logs",
+            "Sorry, could you please repeat the question?",
+            "repeat",
+            "then check for a duplicate charge",
+            "I would inspect the logs then check for a duplicate charge",
+        ),
+        (
             "I would inspect the logs",
             "repeat the question",
             "repeat",
@@ -240,6 +264,23 @@ async def test_isolated_control_preserves_answer_finalized_before_speech_resumed
         assert [e["text"] for e in events if e["type"] == "transcript"][-1] == answer
         await audio(engine, 1.0)
         assert [e["text"] for e in events if e["type"] == "candidate"] == [answer]
+    finally:
+        await engine.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer", [
+    "我听见用户说‘不好意思，能请您再重复一遍题目吗？’，所以我让他再试了一次。",
+    'The client asked "Sorry, could you please repeat the question?" so I checked our call logs.',
+    "我检查了麦克风，不好意思，能请您再重复一遍题目吗，这句话也出现在日志里。",
+])
+async def test_quoted_repeat_request_is_kept_in_real_answer(answer):
+    engine, events = setup(Models(answer))
+    try:
+        await audio(engine, 0.08, speaking=True)
+        await audio(engine, 1.0)
+        assert [e["text"] for e in events if e["type"] == "candidate"] == [answer]
+        assert not any(e["type"] == "control" for e in events)
     finally:
         await engine.close()
 

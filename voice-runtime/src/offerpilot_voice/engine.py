@@ -10,7 +10,14 @@ from collections import deque
 import numpy as np
 
 WAIT_PHRASES = ("让我想一下", "等一下", "等一等", "letmethink")
-REPEAT_PHRASES = {"请重复题目", "再说一遍", "重复一下", "repeat", "repeatthequestion"}
+# Keep normalized requests exact. A quoted request embedded in an answer
+# must not become a replay command.
+REPEAT_PHRASES = {
+    "请重复题目", "再说一遍", "重复一下",
+    "请再重复一遍题目", "能请您再重复一遍题目吗", "不好意思能请您再重复一遍题目吗",
+    "repeat", "repeatthequestion",
+    "couldyourepeatthequestion", "couldyoupleaserepeatthequestion", "sorrycouldyoupleaserepeatthequestion",
+}
 
 
 def normalize_control(text: str) -> str:
