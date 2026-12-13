@@ -39,6 +39,9 @@
 .headerActions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 620px) { .headerActions { width: 100%; } .headerActions > button { flex: 1; } }
 .analyticsBody { display: grid; gap: 16px; }
+.boardSummary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-top: 6px; }
+.boardSummary h2 { margin: 0; font-size: 18px; color: var(--op-ink); }
+.boardSummary span { color: var(--op-muted); font-size: 13px; }
 .kpiRow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .row2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; }
 .row2b { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

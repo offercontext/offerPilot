@@ -8,7 +8,7 @@ export interface Kpis {
   total: number;
   interviewing: number;
   offers: number;
-  responseRate: number; // 0..1
+  progressedOrClosedShare: number; // 0..1
   weeklyDelta: number; // 近 7 天新增投递数
 }
 
@@ -16,7 +16,7 @@ export interface FunnelStage {
   key: string;
   label: string;
   count: number;
-  ratio: number; // 相对总投递
+  ratio: number; // 相对看板全部岗位
 }
 
 export interface MomentumBucket {
@@ -47,24 +47,34 @@ export const STALE_RED_DAYS = 14;
 export const INTERVIEW_SOON_HOURS = 72;
 export const OFFER_SOON_DAYS = 7;
 
-// 表示"已收到回音"的状态。
-const RESPONDED: ApplicationStatus[] = ['written_test', 'interview', 'offer', 'closed'];
+// 结束可能是用户主动关闭，不能由看板阶段推断收到过回复。
+const PROGRESSED_OR_CLOSED: ApplicationStatus[] = ['written_test', 'interview', 'offer', 'closed'];
 // 仍在等待对方回复的状态（用于停滞检测）
 const WAITING: ApplicationStatus[] = ['pending', 'applied', 'written_test'];
+
+// The application API returns SQLite UTC timestamps without the Z.
+// A calendar date alone still denotes a local day.
+function boardTime(value: string) {
+  const bareUtc = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?$/.test(value);
+  return dayjs(bareUtc ? value + 'Z' : value);
+}
 
 export function computeKpis(apps: Application[], now = dayjs()): Kpis {
   const total = apps.length;
   const interviewing = apps.filter((a) => a.status === 'interview').length;
   const offers = apps.filter((a) => a.status === 'offer').length;
-  const responded = apps.filter((a) => RESPONDED.includes(a.status)).length;
-  const weeklyDelta = apps.filter(
-    (a) => a.applied_at && now.diff(dayjs(a.applied_at), 'day') < 7
-  ).length;
+  const progressedOrClosed = apps.filter((a) => PROGRESSED_OR_CLOSED.includes(a.status)).length;
+  const start = now.subtract(7, 'day');
+  const weeklyDelta = apps.filter((a) => {
+    if (!a.applied_at) return false;
+    const at = boardTime(a.applied_at);
+    return at.isAfter(start) && !at.isAfter(now);
+  }).length;
   return {
     total,
     interviewing,
     offers,
-    responseRate: total === 0 ? 0 : responded / total,
+    progressedOrClosedShare: total === 0 ? 0 : progressedOrClosed / total,
     weeklyDelta,
   };
 }
@@ -78,8 +88,8 @@ export function computeFunnel(apps: Application[]): FunnelStage[] {
   const inOffer = apps.filter((a) => a.status === 'offer').length;
   const ratio = (n: number) => (total === 0 ? 0 : n / total);
   return [
-    { key: 'applied', label: t("投递"), count: total, ratio: 1 },
-    { key: 'screen', label: t("初筛"), count: inScreen, ratio: ratio(inScreen) },
+    { key: 'all', label: t("全部岗位"), count: total, ratio: ratio(total) },
+    { key: 'screen', label: t("笔试至 Offer"), count: inScreen, ratio: ratio(inScreen) },
     { key: 'interview', label: t("面试或 Offer"), count: inInterview, ratio: ratio(inInterview) },
     { key: 'offer', label: 'Offer', count: inOffer, ratio: ratio(inOffer) },
   ];
@@ -92,8 +102,8 @@ export function computeMomentum(apps: Application[], weeks = 4, now = dayjs()): 
     const end = start.add(1, 'week');
     const count = apps.filter((a) => {
       if (!a.applied_at) return false;
-      const d = dayjs(a.applied_at);
-      return (d.isAfter(start) || d.isSame(start)) && d.isBefore(end);
+      const d = boardTime(a.applied_at);
+      return (d.isAfter(start) || d.isSame(start)) && d.isBefore(end) && !d.isAfter(now);
     }).length;
     buckets.push({ label: start.format('M/D'), count });
   }

@@ -15,6 +15,8 @@
 
 ## 2. 展示候选与前端建议
 
+2026-12-13 基于 `3e7ca3ed` 核对。[DashboardView](../../../web/src/features/dashboard/DashboardView.tsx) 只在用户打开「数据分析」后挂载[求职策略复盘](applications.md#41-求职策略复盘)。时间与岗位筛选只影响复盘区。下方[看板概览](../../../web/src/lib/insights.ts)仍包含全部岗位，用当前阶段统计推进或结束占比。关闭岗位不能证明收到过回复。复盘不注册今日待办、提醒或自动化任务。
+
 工作台入口于 2026-12-12 按 `6f8b47cf` 基线及本轮界面改动核对。
 
 - [AppShell](../../../web/src/layout/AppShell.tsx) 的 `applicationViewState` 由[看板筛选](../../../web/src/layout/BoardFilters.tsx)和[投递列表](../../../web/src/components/ApplicationListView.tsx)共用。切换视图保留筛选，今日待办仍从完整集合计算。

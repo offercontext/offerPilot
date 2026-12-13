@@ -23,6 +23,7 @@
 | 用户说法 / 业务域 | 首个入口与下钻方向 | 规则、测试或深层地图 |
 |---|---|---|
 | 投递、岗位、JD、创建重复、历史材料、结果、沟通草稿 | [投递与日程地图](applications.md) → 创建回执、版本、生命周期、提交快照及结果 | [原子录入 ADR](../decisions/0006-reliable-single-application-intake.md)、[创建测试](../../../tests/test_application_creation.py) |
+| 求职策略复盘、跨岗位反馈、已完成面试、等待回复 | [复盘口径](applications.md#41-求职策略复盘) → [下一步建议](../../../web/src/features/strategyReview/review.ts) | [投递与时间边界](../../../tests/test_application_strategy_review.py)、[来源与重连](../../../web/src/features/strategyReview/StrategyReview.test.tsx) |
 | 简历导入、PDF/DOCX 导出、体检、事实补充、版本比较、材料包、改写建议 | [简历与材料地图](materials.md) → 原文分类、派生版本、模型分析、改写与提交证据 | [结构化导入测试](../../../tests/test_resume_structured_import.py)、[改写测试](../../../tests/test_material_revision_proposals_api.py) |
 | 与你的匹配情况、岗位匹配图谱、个人偏好与能力缺口 | [个性化岗位决策](opportunity-offers.md#11-个性化岗位决策) → 当前 JD、简历经历和[记忆画像](knowledge-memory.md#3-note-与-memory-生命周期) | [判断规则](../../../web/src/features/personalFit/analysis.test.ts)、[图谱交互](../../../web/src/features/personalFit/FitDialog.test.tsx) |
 | 定制岗位简历、参考线索、采纳、另存后重新匹配 | [岗位简历定制](materials.md#22-岗位简历定制) → 逐条对照、核对修改、另存与导出 | [交互回归](../../../web/src/features/personalFit/tailoring/Workspace.test.tsx)、[原子另存与重试](../../../tests/test_resume_tailoring.py) |

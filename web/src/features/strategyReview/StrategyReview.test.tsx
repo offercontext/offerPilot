@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Application } from '@/types/application';
+import StrategyReview from './StrategyReview';
+
+const api = vi.hoisted(() => ({ review: vi.fn(), histories: vi.fn(), results: vi.fn(), open: vi.fn() }));
+vi.mock('@/services/strategyReview', () => ({ readStrategyReview: api.review }));
+vi.mock('@/services/applicationOutcomes', () => ({
+  listSubmissionSnapshots: api.histories, listApplicationOutcomes: api.results,
+}));
+
+const apps = [
+  { id: 3, position_name: '后端工程师', company_name: '星河', status: 'interview' },
+  { id: 4, position_name: '平台研发', company_name: '云端', status: 'closed' },
+] as Application[];
+const stamp = '2026-12-09T01:00:00Z';
+const record = {
+  id: 6, application_id: 3, resume_id: 2, jd_version_id: 5, in_period: true, submitted_at: stamp,
+  outcomes: [{
+    id: 9, occurred_at: stamp, stage: 'interview', result: 'rejected', has_external_feedback: true, feedback_tags: ['technical_depth'],
+  }],
+};
+const archive = {
+  ...record, jd_version_number: 1, jd_snapshot: '使用 Java 实现对账服务。',
+  resume_snapshot: { projects: [{ highlights: ['使用 Java 开发订单查询服务'] }] },
+};
+const result = {
+  ...record.outcomes[0], application_id: 3, submission_snapshot_id: 6, feedback_text: '需要解释测量过程。',
+  next_action_text: '私人下一步', reflection_text: '个人复盘。',
+};
+const report = {
+  period: '30d', since: '2026-11-10T17:00:00Z', as_of: '2026-12-10T17:00:00Z',
+  interviews: [], archives: [record, { ...record, id: 8, application_id: 4, outcomes: [] }],
+};
+let root: Root;
+let client: QueryClient;
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+beforeEach(() => {
+  vi.resetAllMocks();
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addListener: vi.fn(), removeListener: vi.fn() });
+  const getStyle = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(node => getStyle(node));
+  client = new QueryClient();
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+  api.review.mockResolvedValue(report);
+  api.results.mockResolvedValue([result]);
+  api.histories.mockResolvedValue([archive]);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  onlineManager.setOnline(true);
+  client.clear();
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+const body = () => document.body.textContent!;
+const button = (text: string) => Array.from(document.querySelectorAll('button')).find(item =>
+  item.textContent?.replace(/\s+/g, '') === text.replace(/\s+/g, '') || item.getAttribute('aria-label')?.startsWith(text));
+async function click(text: string) {
+  expect(button(text), text).toBeDefined();
+  await act(async () => { button(text)!.click(); });
+}
+async function waitFor(text: string) {
+  for (let i = 0; i < 60 && !body().includes(text); i++) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 15)); });
+  }
+  expect(body()).toContain(text);
+}
+async function render(items = apps) {
+  await act(async () => root.render(<QueryClientProvider client={client}>
+    <StrategyReview apps={items} openJob={api.open} />
+  </QueryClientProvider>));
+  await waitFor('已归档投递');
+}
+
+it('reads only on drill-down, verifies the exact outcome and opens the right job', async () => {
+  await render();
+  expect(api.review.mock.calls.length).toBe(1);
+  expect(api.results).not.toHaveBeenCalled();
+  expect(api.histories).not.toHaveBeenCalled();
+  await click('核对 1 条依据');
+  expect(body()).toMatch(/结果 #9/);
+  await click('核对原始反馈');
+  expect(body()).toContain('需要解释测量过程。');
+  expect(body()).not.toMatch(/个人复盘|私人下一步/);
+  expect(api.results).toHaveBeenCalledWith(3, expect.any(AbortSignal));
+  await click('返回复盘依据');
+  await click('打开投递');
+  expect(api.open.mock.calls).toEqual([[3]]);
+});
+
+it('rejects a substituted archive or outcome and discards a late source after navigating back', async () => {
+  await render();
+  await click('核对 1 条依据');
+  api.histories.mockResolvedValueOnce([{ ...archive, resume_id: 33 }]);
+  await click('查看投递版');
+  expect(body()).toContain('这条来源暂时无法核实');
+  expect(body()).not.toContain('用投递版练习');
+  await click('返回复盘依据');
+  api.results.mockResolvedValueOnce([{ ...result, submission_snapshot_id: 8 }]);
+  await click('核对原始反馈');
+  expect(body()).toContain('这条来源暂时无法核实');
+  let finish!: (value: unknown) => void;
+  api.results.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  await click('重试');
+  await click('返回复盘依据');
+  expect(api.results.mock.calls[1][1].aborted).toBe(true);
+  await act(async () => { finish([result]); });
+  expect(body()).not.toContain('需要解释测量过程。');
+});
+
+it('does not lose a practice answer on network reconnect or a shell rerender', async () => {
+  await render();
+  await click('核对 1 条依据');
+  await click('查看投递版');
+  await click('用投递版练习');
+  await click('开始追问');
+  const area = document.querySelector('textarea')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(area, '未完成的回答');
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await render([...apps]);
+  api.review.mockReturnValueOnce(new Promise(() => {}));
+  await act(async () => {
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    await new Promise(resolve => setTimeout(resolve, 20));
+  });
+  expect(document.querySelector('textarea')?.value).toBe('未完成的回答');
+  expect(body()).toContain('第 1 / 5 问');
+  expect(api.histories).toHaveBeenCalledTimes(1);
+  expect(api.review).toHaveBeenCalledTimes(1);
+  await act(async () => area.closest('.ant-modal')!.querySelector<HTMLButtonElement>('.ant-modal-close')!.click());
+  expect(body()).toContain('结束这次练习');
+  await click('继续练习');
+  expect(document.querySelector('textarea')?.value).toBe('未完成的回答');
+});
+
+it('keeps the selected role across periods and hides conclusions on failure or when only other roles have data', async () => {
+  await render();
+  const select = document.querySelector('select')!;
+  act(() => { select.value = '平台研发'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(body()).toContain('核对投递档案的后续进展');
+  expect(body()).not.toContain('逐条核实未通过记录');
+  api.review.mockRejectedValueOnce(new Error('private'));
+  await click('刷新复盘');
+  await waitFor('暂时无法读取复盘依据');
+  expect(body()).not.toMatch(/核对投递档案的后续进展|private/);
+  await click('重试');
+  await waitFor('核对投递档案的后续进展');
+  api.review.mockResolvedValueOnce({ ...report, period: '90d', archives: [record] });
+  await click('近 90 天');
+  await waitFor('这个范围内还没有可复盘的记录');
+  expect(api.review).toHaveBeenLastCalledWith('90d', expect.any(AbortSignal));
+  const roles = document.querySelector('select')!;
+  expect(roles.value).toBe('平台研发');
+  expect(body()).not.toContain('逐条核实未通过记录');
+  act(() => { roles.value = ''; roles.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(body()).toContain('逐条核实未通过记录');
+});

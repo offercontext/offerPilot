@@ -54,6 +54,17 @@
 
 界面将保存档案、沟通草稿、记录结果、历史记录分成四个任务页。切换只控制已挂载内容的显示，仍由各自表单和原请求标识持有写入及恢复状态。
 
+### 4.1 求职策略复盘
+
+2026-12-13 基于 `3e7ca3ed` 加本次改动核对。今日 → 数据分析 → [StrategyReview](../../../web/src/features/strategyReview/StrategyReview.tsx) → [readStrategyReview](../../../web/src/services/strategyReview.ts) → [get_strategy_review](../../../src/offerpilot/application_strategy/api.py) → [read_review](../../../src/offerpilot/application_strategy/review.py)。这是跨岗位的只读复盘。已有单次初筛改法跟进继续通过上节的历史记录处理。
+
+- `GET /api/application-strategy/review` 使用全局认证和策略接口的同源检查。按请求时点向前 30 天、90 天或全部时间读取，两条批量查询共享 SQLite 读事务。只取必要编号、日期、结果分类、反馈标签和关联标记，不回传简历、JD、反馈、笔记或复盘正文。
+- 档案按实际投递时间计入。结果按发生时间计入，要求同投递同档案且不早于投递。早期投递本期有结果时保留来源，不增加本期投递数。结果为追加记录，未记录、暂无回复、主动退出和未通过分别展示。面试只计已到安排时间并标记完成的面试事件，笔记须同时匹配投递和事件，不根据时间猜测所用简历。
+- [deriveReview](../../../web/src/features/strategyReview/review.ts) 仅使用当前可见岗位，按当前岗位名称筛选，切换时段保留已选岗位。重复主题须同阶段至少两个不同投递编号的未通过记录有反馈原文及同一具体标签。同阶段有冲突记录时不计入该岗位。先按涉及的岗位数排序，并列时优先展示较新的反馈。标签仅供核对，不推断原因、录用概率或自动改状态。
+- [EvidenceDialog](../../../web/src/features/strategyReview/EvidenceDialog.tsx) 在用户点开后按所属投递读取档案或结果，核对原记录身份，切换时取消请求。仅确认匹配的档案可进入[投递版模拟面试](interview.md#21-投递版模拟面试)。复盘手动刷新，不因重连卸载进行中的回答。
+
+回归入口为[接口和归属](../../../tests/test_application_strategy_review.py)、[响应校验](../../../web/src/services/strategyReview.test.ts)、[统计规则](../../../web/src/features/strategyReview/review.test.ts)、[弹窗与重连](../../../web/src/features/strategyReview/StrategyReview.test.tsx)。
+
 ## 5. 症状与回归入口
 
 | 问题 | 最小定位证据 | 回归入口 |

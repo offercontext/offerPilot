@@ -21,6 +21,7 @@ from offerpilot.application_strategy.repository import (
     StrategyConflict,
     StrategyState,
 )
+from offerpilot.application_strategy.review import ReviewPeriod, read_review
 from offerpilot.models import ApplicationOutcome
 from offerpilot.repositories.application_strategy_evidence import StrategyEvidenceUnavailable
 
@@ -63,6 +64,12 @@ _COMMAND: TypeAdapter[_Proposal | _Confirmation | _Decision] = TypeAdapter(
 def register_application_strategy_routes(app: FastAPI, session_factory: sessionmaker[Session]) -> None:
     """UI-only API, behind the ordinary application auth middleware."""
     repository = ApplicationStrategyRepository(session_factory)
+
+    @app.get("/api/application-strategy/review")
+    def get_strategy_review(request: Request, period: ReviewPeriod = "30d") -> JSONResponse:
+        return _run(request, lambda: _response(asdict(
+            read_review(session_factory, period, now=datetime.now(timezone.utc))
+        )))
 
     @app.get(_ROUTE)
     def get_strategy(request: Request, app_id: int, outcome_id: int) -> JSONResponse:

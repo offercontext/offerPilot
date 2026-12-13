@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button, Modal, Spin } from 'antd';
+import { ArrowLeftOutlined, ArrowRightOutlined } from '@ant-design/icons';
+import { t } from '@/i18n';
+import { applicationEvidenceInstant, applicationEvidenceTime, RESULT_LABELS, STAGE_LABELS } from '@/lib/applicationCommunicationDraft';
+import { listApplicationOutcomes, listSubmissionSnapshots } from '@/services/applicationOutcomes';
+import type { ApplicationSubmissionSnapshot } from '@/types/applicationOutcome';
+import { ArchiveContent, visibleRows } from '../interviewReadiness/SavedSubmissionMaterials';
+import archiveStyles from '../interviewReadiness/InterviewReadinessCenter.module.css';
+import { tagNames, type Fact } from './review';
+import css from './Review.module.css';
+
+type ArchiveFact = Exclude<Fact, { kind: 'interview' }>;
+type Source = { kind: 'archive'; fact: ArchiveFact } | { kind: 'feedback'; fact: Extract<Fact, { kind: 'outcome' }> };
+type Read = { status: 'loading' | 'failed' } | { status: 'feedback'; text: string }
+  | { status: 'archive'; row: ApplicationSubmissionSnapshot };
+
+const keyFor = (fact: Fact) => fact.kind + '/' + fact.app.id + '/' +
+  (fact.kind === 'interview' ? fact.event.id : fact.kind === 'submission' ? fact.archive.id : fact.result.id);
+
+export function momentLabel(when: string) {
+  return applicationEvidenceTime(when, Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', 'archive_utc')
+    ?? t('时间不可用');
+}
+
+// Only the explicitly opened source is projected into the dialog. Never
+// substitute a newer archive or select by position in the history list.
+async function read(source: Source, signal: AbortSignal): Promise<Read> {
+  const { app, archive } = source.fact;
+  if (source.kind === 'archive') {
+    const data = await listSubmissionSnapshots(app.id, signal);
+    const row = visibleRows(data, app.id).find(item => item.id === archive.id);
+    if (row && row.resume_id === archive.resume_id && row.jd_version_id === archive.jd_version_id
+      && applicationEvidenceInstant(row.submitted_at, 'archive_utc') === Date.parse(archive.submitted_at)) {
+      return { status: 'archive', row };
+    }
+  } else {
+    const data = await listApplicationOutcomes(app.id, signal);
+    const { result } = source.fact;
+    const matches = data.filter(item => item?.id === result.id);
+    const row = matches[0];
+    if (matches.length === 1 && row.application_id === app.id && row.submission_snapshot_id === archive.id
+      && row.result === result.result && row.stage === result.stage
+      && applicationEvidenceInstant(row.occurred_at, 'archive_utc') === Date.parse(result.occurred_at)
+      && typeof row.feedback_text === 'string' && row.feedback_text.trim()) {
+      return { status: 'feedback', text: row.feedback_text };
+    }
+  }
+  return { status: 'failed' };
+}
+
+function Detail({ source }: { source: Source }) {
+  const [state, setState] = useState<Read>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setState({ status: 'loading' });
+    void read(source, controller.signal).then(value => {
+      if (!controller.signal.aborted) setState(value);
+    }).catch(() => { if (!controller.signal.aborted) setState({ status: 'failed' }); });
+    return () => controller.abort();
+  }, [source, attempt]);
+  const { app, archive } = source.fact;
+  return <>
+    <h3>{app.company_name} · {app.position_name}</h3>
+    <p>{t('档案 #')}{archive.id} · {t('简历 #{id}', { id: archive.resume_id })} · {momentLabel(archive.submitted_at)}</p>
+    {state.status === 'loading' && <Spin />}
+    {state.status === 'failed' && <div role="alert">
+      {t('这条来源暂时无法核实，请重试或刷新复盘。')}
+      <Button type="link" onClick={() => setAttempt(value => value + 1)}>{t('重试')}</Button>
+    </div>}
+    {state.status === 'feedback' && source.kind === 'feedback' && <>
+      <strong>{t('原始反馈')} · {t('结果 #')}{source.fact.result.id}</strong>
+      <blockquote>{state.text}</blockquote>
+    </>}
+    {state.status === 'archive' && <div className={archiveStyles.savedSubmission}>
+      <ArchiveContent row={state.row} />
+    </div>}
+  </>;
+}
+
+function Line({ fact, open, go }: { fact: Fact; open: (source: Source) => void; go: () => void }) {
+  const names = tagNames();
+  return <article className={css.fact}>
+    <strong>{fact.app.company_name} · {fact.app.position_name}</strong>
+    {fact.kind === 'interview' ? <>
+      <p>{momentLabel(fact.event.scheduled_at)} · {t('日程 #')}{fact.event.id}
+        {fact.event.round > 0 && ' · ' + t('第 {round} 轮面试', { round: fact.event.round })}</p>
+      <span>{fact.event.has_note ? t('已关联面试笔记') : t('未关联面试笔记')}</span>
+    </> : <>
+      <p>{momentLabel(fact.archive.submitted_at)} · {t('档案 #')}{fact.archive.id} · {t('简历 #{id}', { id: fact.archive.resume_id })}
+        {!fact.archive.in_period && ' · ' + t('更早投递')}</p>
+      {fact.kind === 'outcome' ? <>
+        <span>{momentLabel(fact.result.occurred_at)} · {t('结果 #')}{fact.result.id} · {STAGE_LABELS[fact.result.stage]} · {RESULT_LABELS[fact.result.result]}</span>
+        {fact.result.feedback_tags.length > 0 && <p>{fact.result.feedback_tags.map(tag => names[tag]).join(' · ')}</p>}
+      </> : <span>{fact.archive.outcomes.length ? t('已关联 {n} 条结果', { n: fact.archive.outcomes.length }) : t('未记录结果')}</span>}
+    </>}
+    <div className={css.factLinks}>
+      {fact.kind === 'outcome' && fact.result.has_external_feedback &&
+        <Button onClick={() => open({ kind: 'feedback', fact })}>{t('核对原始反馈')}</Button>}
+      {fact.kind !== 'interview' && <Button onClick={() => open({ kind: 'archive', fact })}>{t('查看投递版')}</Button>}
+      <Button type="link" onClick={go}>{t('打开投递')} <ArrowRightOutlined aria-hidden /></Button>
+    </div>
+  </article>;
+}
+
+export default function EvidenceDialog({ title, facts, close, openJob }: {
+  title: string; facts: Fact[]; close: () => void; openJob: (id: number) => void;
+}) {
+  const [active, setActive] = useState<Source>();
+  const [count, setCount] = useState(8);
+  const top = useRef<HTMLDivElement>(null);
+  const source = active && facts.some(item => item.kind !== 'interview' && keyFor(item) === keyFor(active.fact)
+    && item.archive.id === active.fact.archive.id && item.archive.resume_id === active.fact.archive.resume_id
+    && item.archive.jd_version_id === active.fact.archive.jd_version_id) ? active : null;
+  useEffect(() => { top.current?.scrollIntoView?.({ block: 'nearest' }); }, [active]);
+  return <Modal open centered width={760} footer={null} title={title} onCancel={close} maskClosable={!source}>
+    <div className={css.evidence}>
+      <div ref={top} />
+      {source ? <>
+        <Button type="link" icon={<ArrowLeftOutlined />} onClick={() => setActive(undefined)}>{t('返回复盘依据')}</Button>
+        <Detail key={keyFor(source.fact)} source={source} />
+      </> : <>
+        <p>{t('共 {n} 条，可逐条核对来源。', { n: facts.length })}</p>
+        {facts.slice(0, count).map(item => <Line key={keyFor(item)} fact={item}
+          open={setActive}
+          go={() => { close(); openJob(item.app.id); }} />)}
+        {count < facts.length && <Button onClick={() => setCount(count + 8)}>{t('查看更多记录')}</Button>}
+      </>}
+    </div>
+  </Modal>;
+}
