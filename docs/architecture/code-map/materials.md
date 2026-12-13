@@ -37,6 +37,8 @@ HTTP 装配在 [api.py](../../../src/offerpilot/api.py)：`upload_resume` 负责
 
 ### 2.2 岗位简历定制
 
+2026-12-13 基于 `e4e0837a` 补充[任职条件与组合要求](opportunity-offers.md#12-任职条件与组合要求)。定制编辑、预览、另存以及投递核对共用 [ConditionSummary](../../../web/src/features/personalFit/Conditions.tsx)，与技能经历计数分开，核对提醒不拦截保存或变更档案。
+
 2026-12-13 核对，基线 `bffb14a6` 加本次改动。范围与取舍见 [ADR-0023](../decisions/0023-tailor-resumes-from-reviewed-evidence.md)。
 
 1. [匹配图谱](opportunity-offers.md#11-个性化岗位决策) →「优化这份简历」或「能力缺口」→「定制岗位简历」。[TailoringHost](../../../web/src/features/personalFit/tailoring/TailoringHost.tsx) 在登录后持有会话，入口查询刷新或评估阶段切换不会销毁草稿与原重试请求。
@@ -53,6 +55,8 @@ HTTP 装配在 [api.py](../../../src/offerpilot/api.py)：`upload_resume` 负责
 1. [SavedHandoff](../../../web/src/features/submissionPlan/SavedHandoff.tsx) 单独核对定制副本、岗位和 JD 后选用。已有选择或需更换时进入 [PlanDialog](../../../web/src/features/submissionPlan/PlanDialog.tsx)。也可从岗位概览的 [SubmissionCard](../../../web/src/features/submissionPlan/SubmissionCard.tsx) 进入。
 2. [useSubmissionPlan](../../../web/src/features/submissionPlan/useSubmissionPlan.ts) 仅把显式选用、仍匹配的版本提示给新打开的图谱和空白材料包，不替换已有草稿或明确指定的版本。[Checks](../../../web/src/features/submissionPlan/Checks.tsx) 调用 [reviewRows](../../../web/src/features/submissionPlan/review.ts) 对照岗位要求。材料包须同岗位、同简历、同版本和 JD 正文且状态为 `ready`。只有明确勾选才随档案冻结。上传原文、未采纳线索和练习内容不进入简历归档。
 3. [服务](../../../web/src/services/submissionPlan.ts) → [路由](../../../src/offerpilot/submission_plan_routes.py) → [SubmissionPlanRepository](../../../src/offerpilot/repositories/submission_plans.py)。`_selection` 判断来源变化，`_candidate` 构造核对摘要，`write` 在同事务完成选用或[实际投递归档](applications.md#4-归档反馈与沟通草稿)。遇到 409 重新核对，结果不明查 [usePlanWriter](../../../web/src/features/submissionPlan/usePlanWriter.ts) 的原请求与回执。
+
+4. 归档后从「查看档案」进入[投递版模拟面试](interview.md#21-投递版模拟面试)。只练已经选定的历史版本，未确认的核对页不提供入口。
 
 回归见[身份校验](../../../web/src/features/submissionPlan/plan.test.ts)、[恢复与错配](../../../web/src/features/submissionPlan/PlanDialog.test.tsx)、[事务和认证](../../../tests/test_submission_plan.py)、[旧备份升级](../../../tests/test_submission_plan_backup.py)。
 

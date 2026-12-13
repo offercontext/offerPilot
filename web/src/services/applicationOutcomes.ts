@@ -22,8 +22,11 @@ export async function createSubmissionSnapshot(applicationId: number, input: Cre
   return data;
 }
 
-export async function listApplicationOutcomes(applicationId: number): Promise<ApplicationOutcome[]> {
-  const { data } = await http.get<ApplicationOutcome[]>(`/applications/${applicationId}/outcomes`);
+export async function listApplicationOutcomes(applicationId: number, signal?: AbortSignal): Promise<ApplicationOutcome[]> {
+  const path = '/applications/' + applicationId + '/outcomes';
+  const { data } = signal
+    ? await http.get<ApplicationOutcome[]>(path, { signal })
+    : await http.get<ApplicationOutcome[]>(path);
   return data;
 }
 

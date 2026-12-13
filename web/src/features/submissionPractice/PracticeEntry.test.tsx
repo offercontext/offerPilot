@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ApplicationSubmissionSnapshot } from '@/types/applicationOutcome';
+import PracticeEntry from './PracticeEntry';
+
+const snapshot = {
+  id: 11, application_id: 12, jd_version_id: 17, resume_id: 21, jd_version_number: 1,
+  jd_snapshot: '管理销售渠道。熟悉 Redis。',
+  resume_snapshot: {
+    projects: [{ name: '投递版项目', highlights: ['使用 Redis 降低延迟至 90ms。', '走访客户并收集意见'] }],
+    raw_text: '不可用于练习', contact: { name: '私人姓名' },
+  }, note: '不可引用的笔记', material_snapshot: { messages: [{ body: '不应带入的草稿' }] },
+} as unknown as ApplicationSubmissionSnapshot;
+let root: Root;
+const write = vi.fn();
+const network = vi.fn();
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addListener: vi.fn(), removeListener: vi.fn() });
+  const getStyle = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(node => getStyle(node));
+  vi.stubGlobal('fetch', network);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true });
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+});
+afterEach(() => {
+  act(() => root.unmount());
+  document.body.replaceChildren();
+  Reflect.deleteProperty(navigator, 'clipboard');
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const body = () => document.body.textContent!;
+function render(row = snapshot) {
+  act(() => root.render(<PracticeEntry key={row.id} row={row} />));
+}
+const button = (name: string) => Array.from(document.querySelectorAll('button')).find(node => node.textContent?.trim() === name);
+async function click(name: string) {
+  expect(button(name), name).toBeDefined();
+  await act(async () => button(name)!.click());
+}
+function input(text: string) {
+  const element = document.querySelector('textarea')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(element, text);
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+it('runs a five-question exchange entirely in memory and replays from the selected answer only after confirmation', async () => {
+  render();
+  await click('用投递版练习');
+  expect(body()).toContain('投递版项目');
+  expect(body()).not.toMatch(/不可用于|私人姓名|草稿|不可引用/);
+  await click('开始追问');
+  expect(button('回答并继续')!.disabled).toBe(true);
+  input('我们组优化了查询');
+  await click('回答并继续');
+  expect(body()).toContain('团队成果拆开');
+  input('我把延迟降到了 70ms');
+  await click('回答并继续');
+  expect(body()).toContain('口径分别是什么');
+  await click('跳过这题');
+  expect(body()).toContain('缓存集中失效');
+  await click('跳过这题');
+  expect(body()).toContain('这份岗位要求「熟悉 Redis」');
+  input('我会重新做压力测试');
+  await click('查看练习复盘');
+  expect(body()).toContain('数字口径待核对');
+  expect(write).not.toHaveBeenCalled();
+  await click('复制本次复盘');
+  expect(write.mock.calls[0][0]).toContain('我把延迟降到了 70ms');
+  expect(write.mock.calls[0][0]).not.toMatch(/不可用于|私人姓名|不应带入|不可引用/);
+  act(() => { document.querySelector<HTMLElement>('details summary')!.click(); });
+  await click('从这题重练');
+  await click('确认重练');
+  expect(document.querySelector('textarea')!.value).toBe('我们组优化了查询');
+  expect(body()).not.toContain('我把延迟降到了 70ms');
+  expect(network).not.toHaveBeenCalled();
+  expect(JSON.stringify(localStorage) + JSON.stringify(sessionStorage)).not.toContain('我们组');
+});
+
+it('requires a job clause for an unrelated example, protects replies on close and clears them across archives', async () => {
+  render();
+  await click('用投递版练习');
+  const topic = document.querySelector('select')!;
+  act(() => {
+    topic.selectedIndex = 1;
+    topic.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(button('开始追问')!.disabled).toBe(true);
+  const requirement = document.querySelectorAll('select')[1];
+  act(() => {
+    requirement.selectedIndex = 1;
+    requirement.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await click('开始追问');
+  input('只属于第一份档案');
+  await act(async () => document.querySelector<HTMLButtonElement>('.ant-modal-close')!.click());
+  expect(body()).toContain('结束这次练习');
+  await click('继续练习');
+  expect(document.querySelector('textarea')!.value).toBe('只属于第一份档案');
+  render({ ...snapshot, id: 28, jd_snapshot: '另一份 JD' });
+  expect(document.querySelector('textarea')).toBeNull();
+  await click('用投递版练习');
+  expect(body()).toContain('另一份 JD');
+  expect(body()).not.toContain('只属于第一份档案');
+});
+
+it('does not let missing frozen evidence fall back to a current version', () => {
+  render({ ...snapshot, jd_snapshot: ' ' });
+  expect(button('用投递版练习')).toBeUndefined();
+  render({ ...snapshot, resume_snapshot: { skills: ['Redis'], raw_text: '项目经历' } });
+  expect(button('用投递版练习')).toBeUndefined();
+  expect(body()).toContain('缺少可追问的项目或工作经历');
+});

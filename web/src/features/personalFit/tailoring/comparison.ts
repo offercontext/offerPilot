@@ -13,6 +13,7 @@ export interface Requirement {
   mention?: string;
   clues: Clue[];
   optional: boolean;
+  choice?: string;
 }
 
 export function sections(content: ResumeContent) {
@@ -67,7 +68,7 @@ export function compareRequirements(source: Pick<TailoringSource, 'title' | 'con
       ? { section: group.section, item: group.item, line, text: group.lines[line] } : undefined;
     const clues = lookup.get(key) ?? [];
     result.push({
-      key, label: requirement.label, jd: jd.text, optional: !!requirement.optional,
+      key, label: requirement.label, jd: jd.text, optional: !!requirement.optional, choice: requirement.choice,
       state: current ? 'covered' : clues.length ? 'clue' : example ? 'mention' : 'missing',
       current, clues, mention: !current ? example?.text : undefined,
     });

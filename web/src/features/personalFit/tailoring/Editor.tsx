@@ -143,6 +143,7 @@ export function Editor({ row, source, choices, onChange, next }: {
       {row.optional && <small>{t('加分或备选')}</small>}
     </header>
     <p className={css.quote}><span>{t('岗位原文')}</span>{row.jd}</p>
+    {row.choice && <p>{t('任选一项')} · {row.choice}</p>}
     <div className={css.prompt}>
       <FileSearchOutlined aria-hidden />
       <div><strong>{t('Pilot 追问')}</strong><p>{question(row, clue)}</p></div>

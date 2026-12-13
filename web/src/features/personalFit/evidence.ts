@@ -16,6 +16,7 @@ export type Finding = {
   evidence: Citation[];
   blocking?: boolean;
   optional?: boolean;
+  choice?: string;
   question?: string;
 };
 
@@ -127,6 +128,50 @@ export function clueMatcher(content: ResumeContent, selected: string[]) {
   ).proof.keys();
 }
 
+const either = /或|任选|至少(?:掌握|熟悉)?一种|任意一|其中一种|\bor\b/i;
+const together = /和|且|以及|同时|\band\b/i;
+// Keep comma-delimited enumerations together through their final "or".
+// Do not extend a choice to an independent clause such as "Kafka required".
+function skillClauses(line: string, pattern: RegExp[]) {
+  const parts = line.split(/[，,]/);
+  if (parts.length < 2 || !either.test(line)) return parts;
+  const result: string[] = [];
+  const offsets = [0, ...Array.from(line.matchAll(/[，,]/g), match => match.index! + 1)];
+  let end = parts.length;
+  for (let i = parts.length - 1; i > 0; i--) {
+    if (!either.test(parts[i]) || together.test(parts[i]) || !scan(parts[i], 'jd', pattern).length) continue;
+    let start = i;
+    while (start > 0) {
+      const part = parts[start - 1];
+      const hits = scan(part, 'jd', pattern);
+      if (!hits.length || together.test(part) || either.test(part) || /加分|优先|可选|preferred|bonus/i.test(part)) break;
+      const last = hits[hits.length - 1].label;
+      if (!part.trimEnd().endsWith(last)) break;
+      if (start === i && !/^\s*(?:或|or\b)/i.test(parts[i]) && /要求|必须|需|require/i.test(part)) break;
+      start--;
+    }
+    if (start < i) {
+      result.push(...parts.slice(i + 1, end).reverse(), line.slice(offsets[start], offsets[i] + parts[i].length));
+      end = start;
+      i = start;
+    }
+  }
+  return [...parts.slice(0, end), ...result.reverse()];
+}
+
+// Only explicit groups count as interchangeable stacks. Do not pool a hit
+// in one stack with another hit in a different stack.
+function stackChoice(part: string, pattern: RegExp[], hasExample: (term: Term) => boolean) {
+  if (!/[)）]\s*(?:或(?:者)?|or)\s*[(（]/i.test(part)) return;
+  const runs = part.split(/\s*(?:或者?|\bor\b)\s*/i).map(value => scan(value, 'jd', pattern));
+  if (runs.some(run => !run.length)) return;
+  const best = runs.find(run => run.every(hasExample)) ?? runs[0];
+  return {
+    keys: new Set(best.map(row => row.key)),
+    choice: runs.map(run => run.map(row => row.label).join(' + ')).join(' / '),
+  };
+}
+
 export function compareEvidence(jd: string, content: ResumeContent, citations?: ReviewCitations, selected: string[] = []) {
   const names = content.skills && typeof content.skills === 'object' ? Object.values(content.skills).flat() : [content.skills];
   const pattern = vocabulary(names, selected);
@@ -134,14 +179,18 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
   const cited = (citations?.excerpts ?? []).filter(text => jd.includes(text)).map(text => ({
     text, keys: new Set(scan(text, 'jd', pattern).map(hit => hit.key)),
   }));
-  const requirements = new Map<string, Term & { optional: boolean }>();
+  const requirements = new Map<string, Term & { optional: boolean; choice?: string }>();
   const hasExample = ({ key }: Term) => proof.has(key) && proof.get(key)?.source !== 'raw_text';
   for (const line of clauses(jd)) {
-    for (const part of line.split(/[，,]/)) {
+    for (const part of skillClauses(line, pattern)) {
       const hits = scan(part, 'jd', pattern);
-      const alternative = /或|任选|至少(?:掌握|熟悉)?一种|任意一|\bor\b/i.test(part) && hits.some(hasExample);
+      const stack = stackChoice(part, pattern, hasExample);
+      const alternative = !stack && hits.length > 1 && either.test(part) && !together.test(part);
+      const primary = alternative ? (hits.find(hasExample) ?? hits.find(hit => proof.has(hit.key) || mentions.has(hit.key)) ?? hits[0]) : null;
+      const choice = primary ? [...new Set(hits.map(hit => hit.label))].join(' / ') : stack?.choice;
       for (const hit of hits) {
-        const optional = alternative && !hasExample(hit) || /加分|优先|可选|更佳|preferred|bonus|nice to have/i.test(part);
+        const optional = !!primary && hit.key !== primary.key || !!stack && !stack.keys.has(hit.key)
+          || /加分|优先|可选|更佳|preferred|bonus|nice to have/i.test(part);
         // A review badge belongs to the exact clause, not to every occurrence
         // of the same skill in the job description.
         if (cited.some(ref => ref.keys.has(hit.key)
@@ -151,7 +200,7 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
         const previous = requirements.get(hit.key);
         if (previous && !previous.optional && optional) continue;
         if (previous?.optional === optional && (previous.evidence.review || !hit.evidence.review)) continue;
-        requirements.set(hit.key, { ...hit, optional });
+        requirements.set(hit.key, { ...hit, optional, choice: !optional ? choice : undefined });
       }
     }
   }
@@ -159,12 +208,12 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
   const gaps: Finding[] = [];
   const experience: Finding[] = [];
   const projects = new Map<string, Finding>();
-  for (const { key, label, evidence, optional } of requirements.values()) {
+  for (const { key, label, evidence, optional, choice } of requirements.values()) {
     const example = proof.get(key);
     const mention = mentions.get(key);
     if (example) {
       const raw = example.source === 'raw_text';
-      skills.push({ label, optional, state: raw ? 'check' : 'match',
+      skills.push({ label, optional, choice, state: raw ? 'check' : 'match',
         note: raw ? t('仅在上传原文中找到，尚未写入可导出内容。') : t('岗位要求和简历经历均有提及'), evidence: [evidence, example] });
       const existing = projects.get(example.text);
       if (existing) {
@@ -182,8 +231,9 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
       }
     } else {
       gaps.push({
-        state: 'check', label, optional, blocking: !optional, evidence: mention ? [evidence, mention] : [evidence],
+        state: 'check', label, optional, choice, blocking: !optional, evidence: mention ? [evidence, mention] : [evidence],
         note: optional ? t('加分项或备选项，有实际经历再补充')
+          : choice ? t('任选一项补充真实经历即可')
           : mention ? t('简历已提及，尚缺少具体经历') : t('简历经历中未找到对应片段'),
       });
     }

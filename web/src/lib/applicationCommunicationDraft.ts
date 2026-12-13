@@ -22,7 +22,7 @@ export interface ApplicationCommunicationDraft {
   evidenceLabels: string[];
 }
 
-const STAGE_LABELS: Record<ApplicationOutcome['stage'], string> = {
+export const STAGE_LABELS: Record<ApplicationOutcome['stage'], string> = {
   get applied() { return t("已投递"); },
   get screening() { return t("筛选沟通"); },
   get written_test() { return t("笔试"); },
@@ -31,7 +31,7 @@ const STAGE_LABELS: Record<ApplicationOutcome['stage'], string> = {
   get closed() { return t("流程结束"); },
 };
 
-const RESULT_LABELS: Record<ApplicationOutcome['result'], string> = {
+export const RESULT_LABELS: Record<ApplicationOutcome['result'], string> = {
   get advanced() { return t("进入下一阶段"); },
   get rejected() { return t("未通过"); },
   get withdrawn() { return t("主动退出"); },
@@ -44,7 +44,7 @@ export type CommunicationDateSource = 'archive_utc' | 'event_rfc3339';
 
 const TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|[+-]\d{2}:\d{2})?$/;
 
-function applicationEvidenceInstant(value: string, source: CommunicationDateSource): number | null {
+export function applicationEvidenceInstant(value: string, source: CommunicationDateSource): number | null {
   const match = typeof value === 'string' ? TIMESTAMP.exec(value) : null;
   if (!match || match[0] !== value) return null;
   const [, y, m, d, h, min, sec, offset] = match;

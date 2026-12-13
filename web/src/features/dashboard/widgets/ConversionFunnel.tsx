@@ -8,14 +8,14 @@ export default function ConversionFunnel({ stages }: { stages: FunnelStage[] }) 
   useLocale();
   return (
     <div className={styles.card}>
-      <div className={styles.cardTitle}>{t("转化漏斗")}</div>
+      <div className={styles.cardTitle}>{t("按当前阶段统计")}</div>
       {stages.map((s, i) => (
         <div key={s.key} className={styles.funnelRow}>
           <span className={styles.funnelLabel}>{s.label}</span>
           <div className={styles.funnelBarWrap}>
             <div
               className={styles.funnelBar}
-              style={{ width: `${Math.max(s.ratio * 100, 3)}%`, background: COLORS[i] }}
+              style={{ width: `${s.ratio * 100}%`, background: COLORS[i] }}
             />
           </div>
           <span className={`${styles.funnelCount} op-tnum`} style={{ color: COLORS[i] }}>

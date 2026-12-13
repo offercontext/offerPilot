@@ -4,7 +4,7 @@ import { Button, Modal, Select, Spin, Switch } from 'antd';
 import {
   AimOutlined, ArrowLeftOutlined, ArrowRightOutlined, AuditOutlined, BulbOutlined,
   CheckCircleOutlined, CodeOutlined, CopyOutlined, ExclamationCircleOutlined, FileTextOutlined,
-  HeartOutlined, MessageOutlined, ReadOutlined, RightOutlined, WarningOutlined,
+  HeartOutlined, MessageOutlined, ReadOutlined, RightOutlined, SafetyCertificateOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import { ProfileLens } from '@/components/ProfileLens';
 import { t, useLocale } from '@/i18n';
@@ -16,13 +16,15 @@ import type { FitInputs } from './PersonalFitEntry';
 import { analyzeFit, prepare, type Analysis, type Dimension, type Preparation } from './analysis';
 import { projectCitations } from './reviewCitations';
 import { currentPriorities } from './priorities';
+import { Conditions, conditionStatus } from './Conditions';
+import type { Marks } from './qualifications';
 import type { Citation, Finding } from './evidence';
 import { useTailoring } from './tailoring/TailoringHost';
 import styles from './FitDialog.module.css';
 
 const dimensions = ['goal', 'skills', 'preferences', 'experience', 'gaps'] as const;
 const actions = ['resume', 'interview', 'hr'] as const;
-type View = Dimension | Preparation | 'overview';
+type View = Dimension | Preparation | 'overview' | 'conditions';
 type Props = FitInputs & { onClose: () => void };
 const icons = {
   goal: AimOutlined, skills: CodeOutlined, preferences: HeartOutlined,
@@ -31,9 +33,14 @@ const icons = {
 };
 const stateIcons = { match: CheckCircleOutlined, check: ExclamationCircleOutlined, conflict: WarningOutlined };
 
-function titles() {
+function optionalOnly(items: Finding[]) {
+  return items.length > 0 && items.every(row => row.optional);
+}
+function titles(result: Analysis) {
   return {
-    goal: t('求职目标'), skills: t('技能匹配'), preferences: t('个人偏好'), experience: t('经历支撑'), gaps: t('能力缺口'),
+    goal: t('求职目标'), skills: t('技能匹配'), preferences: t('个人偏好'), experience: t('经历支撑'),
+    gaps: optionalOnly(result.nodes.gaps) ? t('加分或备选') : t('能力缺口'),
+    conditions: t('任职条件'),
     resume: t('优化这份简历'), interview: t('准备这场面试'), hr: t('帮我问 HR'), overview: t('匹配概览'),
   };
 }
@@ -46,7 +53,12 @@ function sourceLabel(source: Citation['source']) {
 function statusLabel(state: Finding['state']) {
   return { match: t('有依据'), check: t('待确认', undefined, 'personalFit.check'), conflict: t('有冲突') }[state];
 }
+function projected(key: Dimension, items: Finding[]) {
+  if (key !== 'gaps' || optionalOnly(items)) return items;
+  return items.filter(row => !row.optional);
+}
 function stateOf(rows: Finding[]) {
+  if (optionalOnly(rows) && rows.every(row => row.state === 'check')) return 'action';
   return rows.some(row => row.state === 'conflict') ? 'conflict'
     : !rows.length || rows.some(row => row.state === 'check') ? 'check' : 'match';
 }
@@ -64,14 +76,20 @@ function caption(key: Dimension, items: Finding[]) {
 function FitGraph({ result, position, view, change }: {
   result: Analysis; position: string; view: View; change: (view: View) => void;
 }) {
-  const names = titles();
+  const names = titles(result);
   const role = /^(\p{Script=Han}{2,6})(工程师|设计师|架构师|分析师|经理|专员|总监|主管)$/u.exec(position);
+  const hasConditions = result.conditions.length > 0;
+  const checks = conditionStatus(result.conditions, result.marks);
   const paths = {
-    goal: 'M50 53 V11', skills: 'M50 53 C34 53 38 35 16 35', preferences: 'M50 53 C66 53 62 35 84 35',
+    goal: hasConditions ? 'M50 53 Q50 26 32 12' : 'M50 53 V11', skills: 'M50 53 C34 53 38 35 16 35', preferences: 'M50 53 C66 53 62 35 84 35',
     experience: 'M50 53 C34 53 38 76 16 76', gaps: 'M50 53 C66 53 62 76 84 76',
   };
-  return <div className={styles.chart} role="group" aria-label={t('岗位匹配图谱')}>
+  return <div className={styles.chart} data-conditions={hasConditions} role="group" aria-label={t('岗位匹配图谱')}>
     <svg className={styles.lines} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {hasConditions && <g data-tone={checks.tone} data-active={view === 'conditions'}>
+        <path d="M50 53 Q50 26 68 12" vectorEffect="non-scaling-stroke" />
+        <path d="M50 53 Q50 26 68 12" className={styles.pulse} pathLength="100" vectorEffect="non-scaling-stroke" />
+      </g>}
       {dimensions.map(key => <g key={key} data-tone={stateOf(result.nodes[key])} data-active={view === key}>
         <path d={paths[key]} vectorEffect="non-scaling-stroke" />
         <path d={paths[key]} className={styles.pulse} pathLength="100" vectorEffect="non-scaling-stroke" />
@@ -85,15 +103,19 @@ function FitGraph({ result, position, view, change }: {
       </b>
       <small>{names.overview}</small>
     </button>
+    {hasConditions && <button type="button" data-node="conditions" data-tone={checks.tone} className={styles.node}
+      aria-pressed={view === 'conditions'} aria-label={names.conditions + ' · ' + checks.label} onClick={() => change('conditions')}>
+      <span><SafetyCertificateOutlined aria-hidden />{names.conditions}</span><small>{checks.label}</small>
+    </button>}
     {dimensions.map(key => {
       const Icon = icons[key];
-      const items = result.nodes[key];
+      const items = projected(key, result.nodes[key]);
       const state = stateOf(items);
       const detail = caption(key, items);
       const compact = (key === 'skills' || key === 'gaps') && items.length > 1
         ? items[0].label + ' +' + (items.length - 1) : undefined;
       return <button key={key} type="button" data-node={key} data-tone={state} aria-pressed={view === key}
-        aria-label={names[key] + ' · ' + statusLabel(state) + ' · ' + detail}
+        aria-label={names[key] + ' · ' + (state === 'action' ? '' : statusLabel(state) + ' · ') + detail}
         className={styles.node} onClick={() => change(key)}>
         <span><Icon aria-hidden />{names[key]}</span>
         <small title={detail}>{compact ? <><span>{detail}</span><span>{compact}</span></> : detail}</small>
@@ -108,19 +130,23 @@ function FitGraph({ result, position, view, change }: {
 }
 
 function Summary({ result, change, onReview }: { result: Analysis; change: (key: View) => void; onReview?: () => void }) {
+  const conditions = conditionStatus(result.conditions, result.marks);
   const { nodes, verdict, reason, hoursMissing } = result;
   const tone = verdict === 'caution' ? 'conflict' : verdict === 'advance' ? 'match' : 'check';
   const Icon = stateIcons[tone];
-  const names = titles();
+  const names = titles(result);
   return <>
     <div className={styles.verdict} data-tone={tone}>
       <h3><Icon aria-hidden />{verdict === 'advance' ? t('优先推进') : verdict === 'caution' ? t('谨慎考虑') : t('建议观望')}</h3>
       <p>{reason}</p>
     </div>
     <h4>{t('判断依据')}</h4>
+    {result.conditions.length > 0 && <button type="button" className={styles.fact} data-tone={conditions.tone} onClick={() => change('conditions')}>
+      <span>{names.conditions}</span><b>{conditions.label}</b><RightOutlined aria-hidden />
+    </button>}
     {dimensions.filter(key => nodes[key].length > 0).map(key =>
       <button key={key} className={styles.fact} data-tone={stateOf(nodes[key])} type="button" onClick={() => change(key)}>
-        <span>{names[key]}</span><b>{caption(key, nodes[key])}</b><RightOutlined aria-hidden />
+        <span>{names[key]}</span><b>{caption(key, projected(key, nodes[key]))}</b><RightOutlined aria-hidden />
       </button>)}
     {hoursMissing && <button className={styles.hint} type="button" onClick={() => change('hr')}>
       <MessageOutlined aria-hidden />{t('岗位描述未提到加班，问问 HR')}<RightOutlined aria-hidden />
@@ -140,10 +166,12 @@ function Evidence({ items, dimension, jd, change }: { items: Finding[]; dimensio
   };
   return <>
     {items.length === 0 && <p>{empty[dimension]}</p>}
-    {items.map(({ label, note, state, evidence, question }, index) => {
-      const Icon = stateIcons[state];
-      return <article key={index} className={styles.item} data-tone={state}>
-        <h4><Icon aria-hidden />{label}<small>{statusLabel(state)}</small></h4>
+    {items.map(({ label, note, state, evidence, question, choice, optional }, index) => {
+      const extra = optional && dimension === 'gaps';
+      const Icon = extra ? BulbOutlined : stateIcons[state];
+      return <article key={index} className={styles.item} data-tone={extra ? 'action' : state}>
+        <h4><Icon aria-hidden />{label}<small>{extra ? t('加分或备选') : statusLabel(state)}</small></h4>
+        {choice && <p>{t('任选一项')} · {choice}</p>}
         <p>{note}</p>
         {evidence.map((ref, i) => <blockquote key={i}>
           <cite>{sourceLabel(ref.source)}
@@ -185,6 +213,11 @@ function FitWorkspace({ inputs, resume, rows, tailor }: {
   const locale = useLocale();
   const { application, jd, citations, onClose, onReview, onInterview, onMaterials } = inputs;
   const [view, setView] = useState<View>('overview');
+  // Session decisions do not survive a different job, JD, or edited resume.
+  const [review, setReview] = useState({ jd, content: resume.content_json, marks: new Map() as Marks });
+  if (review.jd !== jd || review.content !== resume.content_json) {
+    setReview({ jd, content: resume.content_json, marks: new Map() });
+  }
   const panel = useRef<HTMLElement>(null);
   const [now, setNow] = useState(Date.now);
   // Invalidate the local projection even when the user keeps the dialog open.
@@ -197,8 +230,8 @@ function FitWorkspace({ inputs, resume, rows, tailor }: {
   }, [now, rows]);
   const result = useMemo(() => analyzeFit({
     position: application.position_name, jd, content: resume.content_json, memories: rows, now: Math.max(now, Date.now()),
-    citations: citations?.resumeId === resume.id ? citations : undefined,
-  }), [application.position_name, jd, resume, rows, now, locale, citations]);
+    citations: citations?.resumeId === resume.id ? citations : undefined, marks: review.marks,
+  }), [application.position_name, jd, resume, rows, now, locale, citations, review]);
 
   function change(next: View) {
     setView(next);
@@ -211,7 +244,11 @@ function FitWorkspace({ inputs, resume, rows, tailor }: {
   function launch(fn?: () => void) {
     return fn ? () => { onClose(); fn(); } : undefined;
   }
-  const names = titles();
+  const names = titles(result);
+  const tailorLink = tailor && <div className={styles.tailor}>
+    <Button type="primary" onClick={tailor}>{t('定制岗位简历')} <ArrowRightOutlined aria-hidden /></Button>
+    <span>{t('在本地查找历史简历和已确认故事，逐条核对后另存。')}</span>
+  </div>;
   const proceed = view === 'resume' ? onMaterials : view === 'interview' ? onInterview : undefined;
   return <>
     <div className={styles.body}>
@@ -220,13 +257,17 @@ function FitWorkspace({ inputs, resume, rows, tailor }: {
         {view === 'overview' ? <Summary result={result} change={change} onReview={launch(onReview)} /> : <>
           <button type="button" className={styles.back} onClick={() => change('overview')}><ArrowLeftOutlined /> {names.overview}</button>
           <h3>{names[view]}</h3>
-          {tailor && (view === 'resume' || view === 'gaps') && <div className={styles.tailor}>
-            <Button type="primary" onClick={tailor}>{t('定制岗位简历')} <ArrowRightOutlined aria-hidden /></Button>
-            <span>{t('在本地查找历史简历和已确认故事，逐条核对后另存。')}</span>
-          </div>}
-          {view === 'resume' || view === 'interview' || view === 'hr'
+          {(view === 'resume' || view === 'gaps') && tailorLink}
+          {view === 'conditions' ? <Conditions rows={result.conditions} marks={review.marks} ask={() => change('hr')}
+            change={(key, value) => {
+              const marks = new Map(review.marks);
+              if (value) marks.set(key, value);
+              else marks.delete(key);
+              setReview({ ...review, marks });
+            }} /> : view === 'resume' || view === 'interview' || view === 'hr'
             ? <Draft key={view} result={result} action={view} proceed={launch(proceed && (() => proceed(resume.id)))} />
             : <Evidence items={result.nodes[view]} dimension={view} jd={jd} change={change} />}
+          {view === 'conditions' && tailorLink}
         </>}
       </section>
     </div>
@@ -301,7 +342,7 @@ export default function FitDialog(props: Props) {
       </div> : !busy && !allowed && <div className={styles.notice}>{t('个人记忆已关闭，仅对照岗位和简历。')}</div>}
       {!resume ? <div className={styles.loading}>{t('选择一份简历，查看这份工作的匹配依据。')}</div>
         : busy ? <div className={styles.loading} role="status"><Spin />{t('正在核对目标与偏好')}</div>
-          : <FitWorkspace key={resume.id} inputs={{ ...props, citations }} resume={resume} rows={rows}
+          : <FitWorkspace key={[application.id, props.jdVersionId, resume.id].join('/')} inputs={{ ...props, citations }} resume={resume} rows={rows}
             tailor={tailoring ? () => tailoring.open({
               resumeId: resume.id, appId: application.id, jdVersion: props.jdVersionId, jd: props.jd,
               company: application.company_name, position: application.position_name, onClose,

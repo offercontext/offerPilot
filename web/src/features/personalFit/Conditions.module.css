@@ -1,0 +1,17 @@
+.summary { min-width: 0; padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 13px;
+  color: var(--op-text); background: color-mix(in srgb, var(--op-primary) 5%, var(--op-surface)); }
+.summary summary { cursor: pointer; color: var(--op-primary); font-weight: 600; }
+.rows { display: grid; gap: 17px; margin: 14px 0; overflow-wrap: anywhere; }
+.record { min-width: 0; padding-top: 14px; border-top: 1px solid var(--op-border); }
+.record h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.record h4 small { color: var(--tone); font-size: 12px; }
+.record .source { margin: 7px 0; font-size: 14px; line-height: 1.6; }
+.evidence { display: flex; gap: 6px; color: var(--op-muted); line-height: 1.6; font-size: 13px; }
+.record button { font: inherit; border: 0; background: transparent; color: var(--op-muted); cursor: pointer; }
+.marks { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 12px 0 6px; }
+.marks button { font-size: 13px; border-radius: 8px; padding: 7px 12px; border: 1px solid var(--op-border); }
+.marks button[aria-pressed=true] { background: color-mix(in srgb, var(--op-primary) 9%, transparent); border-color: var(--op-primary); }
+.record .ask, .marks button:is(:hover,[aria-pressed=true]) { color: var(--op-primary); }
+.record .ask { display: flex; align-items: center; text-align: left; gap: 4px; font-size: 13px; padding: 5px 0; }
+.record .ask:hover { text-decoration: underline; }
+.rows + p, p.help { font-size: 12px; color: var(--op-muted); margin: 4px 0; }

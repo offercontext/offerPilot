@@ -4,7 +4,7 @@ import { pipelineActionId } from '@/lib/pipelineInsights';
 import { t, useLocale, getLocale } from '@/i18n';
 import TodayInboxSummary from './TodayInboxSummary';
 import { useReminderCandidates } from '@/lib/useReminderCandidates';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Empty } from 'antd';
 import dayjs from 'dayjs';
@@ -49,6 +49,7 @@ type DetailInsight = PipelineInsight & {
 };
 
 const getActionId = pipelineActionId;
+const StrategyReview = lazy(() => import('../strategyReview/StrategyReview'));
 
 function findInsightAction(item: PipelineInsight, actionId: string): DetailAction {
   const detail = item as DetailInsight;
@@ -282,6 +283,13 @@ export default function DashboardView({
       </header>
       {analytics ? (
       <div className={styles.analyticsBody}>
+        <Suspense fallback={<div role="status">{t('正在整理复盘依据…')}</div>}>
+          <StrategyReview apps={apps} openJob={onOpenDetailById} />
+        </Suspense>
+        <div className={styles.boardSummary}>
+          <h2>{t('看板概览')}</h2>
+          <span>{t('包含全部岗位，不受上方复盘筛选影响。')}</span>
+        </div>
         <KpiCards kpis={kpis} />
         <div className={styles.row2b}>
           <ConversionFunnel stages={funnel} />
