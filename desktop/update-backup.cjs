@@ -9,7 +9,28 @@ async function restrictWindowsBackup(destination) {
   if (process.platform !== 'win32') return;
   const systemRoot = process.env.SystemRoot || 'C:\\Windows';
   const encoded = Buffer.from(destination, 'utf8').toString('base64');
-  const command = `$ErrorActionPreference='Stop'; $p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}')); $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; $acl=[System.Security.AccessControl.DirectorySecurity]::new(); $acl.SetAccessRuleProtection($true,$false); $acl.SetOwner($sid); $rule=[System.Security.AccessControl.FileSystemAccessRule]::new($sid,[System.Security.AccessControl.FileSystemRights]::FullControl,[System.Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit',[System.Security.AccessControl.PropagationFlags]::None,[System.Security.AccessControl.AccessControlType]::Allow); $acl.AddAccessRule($rule); Microsoft.PowerShell.Security\\Set-Acl -LiteralPath $p -AclObject $acl; $actual=Microsoft.PowerShell.Security\\Get-Acl -LiteralPath $p; if(-not $actual.AreAccessRulesProtected){throw 'Backup ACL not protected'}; foreach($r in $actual.Access){if($r.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -ne $sid.Value){throw 'Unexpected backup ACL'}}`;
+  // Use SID-native ACLs throughout. Set-Acl can try to translate the owner
+  // through an unavailable domain controller even for a local NTFS backup.
+  const command = `
+    $ErrorActionPreference='Stop'
+    $p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}'))
+    $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User
+    $acl=[System.Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetAccessRuleProtection($true,$false)
+    $acl.SetOwner($sid)
+    $inherit=[System.Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit'
+    $rule=[System.Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl',$inherit,'None','Allow')
+    $acl.AddAccessRule($rule)
+    [IO.Directory]::SetAccessControl($p,$acl)
+    $actual=[IO.Directory]::GetAccessControl($p)
+    $rules=$actual.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])
+    if (-not $actual.AreAccessRulesProtected -or
+        $actual.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne $sid.Value -or
+        $rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $sid.Value -or
+        $rules[0].AccessControlType -ne 'Allow' -or $rules[0].FileSystemRights -ne 'FullControl' -or
+        $rules[0].InheritanceFlags -ne $inherit -or $rules[0].PropagationFlags -ne 'None') {
+      throw 'Unexpected backup ACL'
+    }`;
   await execute(path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(command, 'utf16le').toString('base64')],
     {windowsHide: true, timeout: 15000, maxBuffer: 16384, env: { ...process.env, PSModulePath: path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules') }});

@@ -18,13 +18,13 @@ OfferPilot 把岗位描述（JD）、简历版本、面试日程和 Offer 放在
 
 ### Windows x64
 
-[下载实验性预发行版 v0.1.0-desktop.1](https://github.com/offercontext/offerPilot/releases/tag/v0.1.0-desktop.1)。在 Assets 中下载安装器和同名 `.sha256` 文件。安装前请核对来源和校验值。若系统或浏览器拦截，请停止并[反馈问题](https://github.com/offercontext/offerPilot/issues)，不要绕过安全提示。
+[下载实验性预发行版 v0.1.0-desktop.2](https://github.com/offercontext/offerPilot/releases/tag/v0.1.0-desktop.2)。在 Assets 中下载安装器和同名 `.sha256` 文件。安装前请核对来源和校验值。若系统或浏览器拦截，请停止并[反馈问题](https://github.com/offercontext/offerPilot/issues)，不要绕过安全提示。
 
 <details>
 <summary>展开查看 PowerShell 校验命令、安装和备份步骤</summary>
 
 ```powershell
-Get-FileHash .\OfferPilot-Desktop-0.1.0-desktop.1-win-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\OfferPilot-Desktop-0.1.0-desktop.2-win-x64-setup.exe -Algorithm SHA256
 ```
 
 将结果与 Release 和 `.sha256` 中的摘要核对。哈希只能校验文件完整性，不能替代发布者签名。核对后运行安装器，从桌面快捷方式启动，无需另装运行环境。
