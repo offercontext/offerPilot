@@ -34,6 +34,7 @@ document.documentElement.dataset.theme = theme;
 
 function Fixture() {
   const [detail, setDetail] = useState<Application>();
+  const [createOpen, setCreateOpen] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   return <ConfigProvider locale={zhCN} theme={theme === 'dark' ? darkTheme : lightTheme}><ThemeProvider>
     <QueryClientProvider client={client}><DndContext sensors={sensors}>
@@ -44,10 +45,11 @@ function Fixture() {
           <Layout.Content className="op-app-content" style={{ padding: '0 24px 24px' }}>
             <header className="op-page-heading"><div><h1>我的投递</h1><small>{records.length} 个职位</small></div>{records.length > 0 && <PageAction primaryAction={{ label: '添加投递', onClick: () => {} }} />}</header>
             <Tabs activeKey="board" items={[{ key: 'board', label: '看板' }, { key: 'list', label: '列表' }]} />
-            <div data-kanban-fixture><KanbanBoard applications={records} onOpenDetail={setDetail} /></div>
+            <div data-kanban-fixture><KanbanBoard applications={records} onOpenDetail={setDetail} onAddApplication={() => setCreateOpen(true)} /></div>
           </Layout.Content>
         </Layout>
       </Layout>
+      <Modal title="新建投递" open={createOpen} onCancel={() => setCreateOpen(false)} footer={null}>合成新增入口</Modal>
       <Modal title="投递详情" open={Boolean(detail)} onCancel={() => setDetail(undefined)} footer={null}>
         <p>{detail?.company_name}</p><p>{detail?.position_name}</p><p>{detail?.notes}</p>
       </Modal>

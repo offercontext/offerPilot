@@ -41,27 +41,43 @@ async function checkControls(page) {
   await detail.getByRole('button', { name: 'Close', exact: true }).click();
   await detail.waitFor({ state: 'hidden' });
 
-  // The Select and its portal remain usable after wrapping, without starting a drag.
-  await first.locator('.ant-select-selector').click();
-  await page.locator('.ant-select-item-option').filter({ hasText: '面试' }).click();
+  // The status and delete actions now live in the card's real popup.
+  const menuButton = first.getByRole('button', { name: '调整投递阶段' });
+  await menuButton.click();
+  const menu = page.locator('.ant-popover:visible').filter({ has: page.getByRole('combobox', { name: '调整投递阶段' }) });
+  await menu.locator('.ant-select-selector').click();
+  await page.locator('.ant-select-item-option:visible').filter({ hasText: '面试' }).click();
   const confirmation = page.getByRole('dialog', { name: '确认更新投递状态', exact: true });
   await confirmation.waitFor();
   await confirmation.getByRole('button', { name: /取\s*消/ }).click();
   await confirmation.waitFor({ state: 'hidden' });
-  assert.equal(await first.locator('.ant-select-selection-item').textContent(), '待投递');
+  if (!(await menu.isVisible())) await menuButton.click();
+  assert.equal(await menu.locator('.ant-select-selection-item').textContent(), '待投递');
 
-  await first.locator('[aria-label="delete"]').click();
-  await page.getByText('确定删除这条投递？', { exact: true }).waitFor();
-  await page.locator('.ant-popconfirm').getByRole('button', { name: /取\s*消/ }).click();
-  await page.locator('.ant-popconfirm').waitFor({ state: 'hidden' });
+  await menu.getByRole('button', { name: /删除$/ }).click();
+  const deletePrompt = page.locator('.ant-popconfirm:visible');
+  await deletePrompt.getByText('确定删除这条投递？', { exact: true }).waitFor();
+  await deletePrompt.getByRole('button', { name: /取\s*消/ }).click();
+  await deletePrompt.waitFor({ state: 'hidden' });
+  await page.getByRole('heading', { name: '我的投递', exact: true }).click();
+  await menu.waitFor({ state: 'hidden' });
 
-  // Drag the card itself to the neighboring lifecycle column, then cancel.
-  const card = await first.boundingBox();
-  const target = await page.locator(`${boardSelector} > div`).nth(1).boundingBox();
+  // The menu and modal may scroll their ancestors to focus a control. Start
+  // the next gesture from an actually visible, non-button part of the card.
+  await page.locator(boardSelector).evaluate(board => { board.scrollLeft = 0; });
+  await page.locator(bodySelector).evaluate(body => { body.scrollTop = 0; });
+  const dragSurface = first.getByText('合成岗位 12', { exact: true });
+  await dragSurface.hover();
+  const card = await dragSurface.boundingBox();
+  const target = await page.locator('[data-kanban-column="applied"] [data-kanban-column-body]').boundingBox();
   assert.ok(card && target);
-  await page.mouse.move(card.x + card.width / 2, card.y + 20);
+  const start = { x: card.x + card.width / 2, y: card.y + card.height / 2 };
+  assert.equal(await first.evaluate((node, point) => node.contains(document.elementFromPoint(point.x, point.y)), start),
+    true, 'pointer starts on the real card');
+  await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  await page.mouse.move(card.x + card.width / 2 + 8, card.y + 20, { steps: 3 });
+  await page.mouse.move(start.x + 8, start.y, { steps: 3 });
+  await first.and(page.locator('[aria-pressed="true"]')).waitFor();
   await page.mouse.move(target.x + target.width / 2, target.y + 100, { steps: 12 });
   await page.mouse.up();
   await confirmation.waitFor();
@@ -95,13 +111,29 @@ export async function runKanbanCases(browser, output, results) {
         let stage = 'load';
         try {
           await page.goto(`http://127.0.0.1:5174/tests/desktop-layout/kanban.html?theme=${theme}&count=${count}`);
+          if (count === 0) {
+            await page.getByText('还没有投递记录', { exact: true }).waitFor();
+            assert.equal(await page.locator(boardSelector).count(), 0, 'do not render an unusable empty board');
+            await page.getByRole('button', { name: '添加第一条投递', exact: true }).click();
+            const create = page.getByRole('dialog', { name: '新建投递', exact: true });
+            await create.waitFor();
+            await create.getByRole('button', { name: 'Close', exact: true }).click();
+            await create.waitFor({ state: 'hidden' });
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+            assert.deepEqual(requests, [], 'opening and cancelling first application must not write');
+            await page.screenshot({ path: path.join(output, `${name}.png`), animations: 'disabled' });
+            results.push({ name, status: 'passed' });
+            continue;
+          }
           await page.locator(`${boardSelector} > div`).nth(5).waitFor({ state: 'attached' });
           await page.screenshot({ path: path.join(output, `${name}.png`), animations: 'disabled' });
           stage = 'layout';
           geometry = await measure(page);
           assert.equal(geometry.pageFits, true, 'only the board, not the page, may scroll sideways');
           assert.equal(geometry.board.overflowX, 'auto', 'preserve horizontal access to all six status columns');
-          assert.ok(geometry.board.scrollWidth > geometry.board.width, 'desktop fixture must exercise board scrolling');
+          assert.equal(geometry.columns.length, 6, 'keep all six status columns available');
+          const needsSideScroll = geometry.board.scrollWidth > geometry.board.width;
+          if (width <= 1008) assert.equal(needsSideScroll, true, 'compact desktop must exercise board scrolling');
           for (const column of geometry.columns) assert.ok(column.scrollWidth <= column.width + 1, 'columns must not have an inner horizontal scrollbar');
           assert.equal(geometry.cards.length, count);
           for (const card of geometry.cards) {
@@ -123,10 +155,20 @@ export async function runKanbanCases(browser, output, results) {
             await page.screenshot({ path: path.join(output, `${name}-last-card.png`), animations: 'disabled' });
           }
           stage = 'board-scroll';
-          await page.locator(boardSelector).hover({ position: { x: 20, y: 20 } });
-          await page.mouse.wheel(1600, 0);
-          await page.waitForFunction(selector => document.querySelector(selector).scrollLeft > 0, boardSelector);
-          await page.screenshot({ path: path.join(output, `${name}-right.png`), animations: 'disabled' });
+          if (needsSideScroll) {
+            await page.locator(boardSelector).hover({ position: { x: 20, y: 20 } });
+            await page.mouse.wheel(1600, 0);
+            await page.waitForFunction(selector => document.querySelector(selector).scrollLeft > 0, boardSelector);
+            await page.screenshot({ path: path.join(output, `${name}-right.png`), animations: 'disabled' });
+          } else {
+            assert.equal(await page.locator(boardSelector).evaluate(board => {
+              const r = board.getBoundingClientRect();
+              return [...board.children].every(column => {
+                const c = column.getBoundingClientRect();
+                return c.left >= r.left - 1 && c.right <= r.right + 1;
+              });
+            }), true, 'all six columns must fit when the board does not scroll');
+          }
           assert.deepEqual(requests, [], 'cancelled controls and drag must not call the backend');
           results.push({ name, status: 'passed', geometry });
         } catch (error) {
