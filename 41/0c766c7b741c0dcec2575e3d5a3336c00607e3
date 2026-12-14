@@ -1,0 +1,19 @@
+web/src/layout/AppShell.tsx
+  s_7f2bc75bf7c269::t_4844b6b75dd72a 115-121,290,331
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "410c766c7b741c0dcec2575e3d5a3336c00607e3",
+  "prompts": {},
+  "sessions": {
+    "s_7f2bc75bf7c269": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f3fc9-102a-7c12-bd59-7b0c567c26b6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wuboxin <wuboxin@xiaohongshu.com>"
+    }
+  }
+}
