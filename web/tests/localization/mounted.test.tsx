@@ -143,8 +143,16 @@ describe('real AppShell localization with strict synthetic API fixtures', () => 
     expect(document.querySelector('[data-companion-life]')).toBeNull();
     expect(document.querySelector('section[aria-labelledby="proactive-settings-title"]')).not.toBeNull();
     expect(state.api.requests.filter((request: any) => request.path === '/api/proactive/jobs')).toEqual([]);
-    expect(document.getElementById('settings-ai-privacy')!.compareDocumentPosition(lifeSettings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(lifeSettings.compareDocumentPosition(document.getElementById('settings-connections')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const settingsNav = document.querySelector('nav[aria-label="设置分组"]');
+    expect(settingsNav).not.toBeNull();
+    const topics = [...settingsNav!.querySelectorAll<HTMLButtonElement>('button[data-topic]')];
+    const ordered = topics.map(button => button.dataset.topic);
+    for (const topic of ['privacy', 'companion', 'mail']) expect(ordered.filter(key => key === topic)).toHaveLength(1);
+    expect(ordered.indexOf('privacy')).toBeLessThan(ordered.indexOf('companion'));
+    expect(ordered.indexOf('companion')).toBeLessThan(ordered.indexOf('mail'));
+    expect(lifeSettings.closest('[hidden]')).not.toBeNull();
+    await uiAct(async () => topics.find(button => button.dataset.topic === 'companion')!.click());
+    expect(lifeSettings.closest('[hidden]')).toBeNull();
     await click('配置 AI');
     await waitForUi('AI settings return action', () => buttons('返回设置')[0]);
     expect(document.querySelector('section[aria-labelledby="companion-life-settings-title"]')).toBe(lifeSettings);
@@ -153,6 +161,7 @@ describe('real AppShell localization with strict synthetic API fixtures', () => 
     await click('Back to settings');
     expect(document.querySelector('section[aria-labelledby="companion-life-settings-title"]')).toBe(lifeSettings);
     expect(lifeSettings.closest('section[aria-hidden="true"]')).toBeNull();
+    expect(lifeSettings.closest('[hidden]')).toBeNull();
     expect(chineseUi()).toEqual([]);
     expect(document.querySelector('[aria-label="Enable proactive tasks"]')).not.toBeNull();
     expect(writes()).toHaveLength(0);

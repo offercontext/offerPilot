@@ -9,10 +9,15 @@ const adaptiveCss = readFileSync(join(process.cwd(), 'src/components/AdaptiveInt
 const reviewDrawerCss = readFileSync(join(process.cwd(), 'src/components/InterviewReviewProposalDrawer.module.css'), 'utf8');
 const themeCss = readFileSync(join(process.cwd(), 'src/theme/tokens.css'), 'utf8');
 
-function hexToken(block: string, token: string): string {
-  const value = block.match(new RegExp(`--${token}:\\s*(#[0-9a-f]{6})`, 'i'))?.[1];
-  if (!value) throw new Error(`missing --${token}`);
-  return value;
+function hexToken(block: string, token: string, seen = new Set<string>()): string {
+  if (seen.has(token)) throw new Error(`cyclic --${token}`);
+  seen.add(token);
+  const declarations = [...block.matchAll(new RegExp(`--${token}:\\s*([^;]+);`, 'gi'))];
+  const value = declarations.pop()?.[1].trim();
+  const alias = value?.match(/^var\(--([a-z0-9-]+)\)$/i)?.[1];
+  if (alias) return hexToken(block, alias, seen);
+  if (!value || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) throw new Error(`missing opaque --${token}`);
+  return value.length === 4 ? '#' + [...value.slice(1)].map(channel => channel.repeat(2)).join('') : value;
 }
 
 function contrastRatio(foreground: string, background: string): number {
@@ -87,14 +92,13 @@ describe('review readiness responsive and accessibility polish', () => {
     const dark = themeCss.slice(darkStart, themeCss.indexOf('\n}', darkStart) + 2);
     for (const block of [light, dark]) {
       for (const backgroundToken of ['op-surface', 'op-layout-bg', 'surface-sunken']) {
-        const background = hexToken(block, backgroundToken);
-        expect(contrastRatio(hexToken(block, 'op-muted'), background), `muted on ${backgroundToken}`).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(hexToken(block, 'op-muted-strong'), background), `muted-strong on ${backgroundToken}`).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(hexToken(block, 'op-focus-ring-color'), background), `focus on ${backgroundToken}`).toBeGreaterThanOrEqual(3);
+        const background = hexToken(block === dark ? light + dark : light, backgroundToken);
+        expect(contrastRatio(hexToken(block === dark ? light + dark : light, 'op-muted'), background), `muted on ${backgroundToken}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(hexToken(block === dark ? light + dark : light, 'op-muted-strong'), background), `muted-strong on ${backgroundToken}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(hexToken(block === dark ? light + dark : light, 'op-focus-ring-color'), background), `focus on ${backgroundToken}`).toBeGreaterThanOrEqual(3);
       }
     }
-    expect(light).toContain('--op-focus-ring: 0 0 0 3px var(--op-focus-ring-color)');
-    expect(dark).toContain('--op-focus-ring: 0 0 0 3px var(--op-focus-ring-color)');
+    expect(themeCss).toMatch(/:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--op-focus-ring-color\)/s);
   });
 
   it('parses the real adaptive summary and Review heading focus declarations at 3:1 in both themes', () => {
@@ -109,7 +113,7 @@ describe('review readiness responsive and accessibility polish', () => {
       const token = focusOutlineToken(declaration.css, declaration.selector);
       for (const block of [light, dark]) {
         expect(
-          contrastRatio(hexToken(block, token), hexToken(block, declaration.background)),
+          contrastRatio(hexToken(block === dark ? light + dark : light, token), hexToken(block === dark ? light + dark : light, declaration.background)),
           `${declaration.selector} in ${block === light ? 'light' : 'dark'}`,
         ).toBeGreaterThanOrEqual(3);
       }
@@ -131,7 +135,7 @@ describe('review readiness responsive and accessibility polish', () => {
     for (const block of [light, dark]) {
       for (const declaration of textDeclarations) {
         expect(
-          contrastRatio(hexToken(block, declaration.token), hexToken(block, historyBackground)),
+          contrastRatio(hexToken(block === dark ? light + dark : light, declaration.token), hexToken(block === dark ? light + dark : light, historyBackground)),
           `${declaration.selector} text in ${block === light ? 'light' : 'dark'}`,
         ).toBeGreaterThanOrEqual(4.5);
       }

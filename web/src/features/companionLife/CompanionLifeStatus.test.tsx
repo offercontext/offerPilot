@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { setLocale, t } from '@/i18n';
@@ -85,7 +86,8 @@ it('uses a localized destructive confirmation and never resets just for opening 
   await render(); await click('重置虚拟日常'); expect(life.reset).not.toHaveBeenCalled();
   expect(localizedModal).toHaveBeenCalledWith('confirm', expect.any(Function));
   const factory = vi.mocked(localizedModal).mock.calls[0][1]; const options = factory();
-  expect(options.content).toContain('无法撤销'); expect(options.content).toContain('不会删除对话、求职数据或已确认记忆');
+  const disclosure = renderToStaticMarkup(<>{options.content}</>);
+  expect(disclosure).toContain('无法撤销'); expect(disclosure).toContain('不会删除对话、求职数据或已确认记忆');
   await act(async () => { options.onOk?.(); }); expect(life.reset).toHaveBeenCalledTimes(1);
 });
 it('keeps explicit main-window controls reachable when the native owner status is hidden or quiet', async () => {

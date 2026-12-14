@@ -119,13 +119,13 @@ describe('InterviewV01View', () => {
     expect(source).not.toContain('onOpenStudio');
   });
 
-  it('keeps the free-practice tab available without a readiness form on the event tab', () => {
+  it('keeps the free-practice action available without a readiness form on the event page', () => {
     const markup = renderToStaticMarkup(
       <AntApp>
         <InterviewV01View />
       </AntApp>,
     );
-    expect(markup).toContain('现在练习');
+    expect(markup).toMatch(/<button[^>]*><span>快速模拟<\/span><\/button>/);
     expect(markup).not.toContain('选择投递');
     expect(markup).not.toContain('选择面试事件');
   });
@@ -135,9 +135,10 @@ describe('InterviewV01View', () => {
     const { readFileSync } = (await import(fsModule)) as {
       readFileSync: (path: URL, encoding: string) => string;
     };
-    const workflowCss = readFileSync(new URL('./ui/WorkflowSurface.module.css', import.meta.url), 'utf8');
+    const interviewCss = readFileSync(new URL('./InterviewV01View.module.css', import.meta.url), 'utf8');
 
-    expect(source).toContain('className={workflowStyles.listRow}');
-    expect(workflowCss).toMatch(/\.listRow\.listRow\s*\{[^}]*padding:\s*13px 14px;/s);
+    expect(source).toContain('className={`${styles.eventCard}');
+    expect(interviewCss).toMatch(/\.eventCard\s*\{[^}]*padding:\s*22px !important;/s);
+    expect(interviewCss).toMatch(/\.eventCard:global\(\.ant-list-item\)\s*\{[^}]*padding:\s*18px !important;/s);
   });
 });
