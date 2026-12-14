@@ -1,25 +1,19 @@
 src/offerpilot/api.py
-  s_00fff216c0c1ef::t_f2f9d6b1f37192 87-94,1408,1556,2168-2182,2275,2278,2288-2312
-  s_00fff216c0c1ef::t_bac9766b6c6d19 1437,1613
-  s_00fff216c0c1ef::t_fe042f3735332a 1555
-  s_00fff216c0c1ef::t_23715bbb9d1cf9 2276-2277
+  s_7f2bc75bf7c269::t_c0afac9f1c2952 87-94,1408,1437,1555-1556,1613,2168-2182,2275-2278,2288-2312
 tests/test_chat_api.py
-  s_00fff216c0c1ef::t_1cbc9cf175f3ec 12-13,1231-1252
-  s_00fff216c0c1ef::t_57303693dd2dad 1195-1230,1253-1292
-  s_00fff216c0c1ef::t_43027d23ad1723 3,10,77-97,118-139
-  s_00fff216c0c1ef::t_235f204d547732 140-141
+  s_7f2bc75bf7c269::t_314ebf14fdae46 3,10,12-13,77-97,118-141,1195-1292
 ---
 {
   "schema_version": "authorship/3.0.0",
-  "git_ai_version": "1.6.5",
+  "git_ai_version": "1.6.24",
   "base_commit_sha": "cbeb222d9552560619a6c38fcaabcec191214f52",
   "prompts": {},
   "sessions": {
-    "s_00fff216c0c1ef": {
+    "s_7f2bc75bf7c269": {
       "agent_id": {
         "tool": "codex",
-        "id": "019f49b7-4729-7983-91e1-31d35f2738f1",
-        "model": "gpt-5.6-luna"
+        "id": "019f3fc9-102a-7c12-bd59-7b0c567c26b6",
+        "model": "gpt-6.2-sol"
       },
       "human_author": "wuboxin <wuboxin@xiaohongshu.com>"
     }
