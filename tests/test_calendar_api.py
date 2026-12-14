@@ -29,6 +29,18 @@ def test_calendar_preserves_naive_utc_like_event_detail(tmp_path, monkeypatch):
     assert result.json()[0]["scheduled_at"] == "2026-09-08T06:00:00Z"
 
 
+def test_calendar_excludes_saved_jobs_until_applied(tmp_path):
+    client = TestClient(create_app(data_dir=tmp_path))
+    job = client.post("/api/applications", json={
+        "company_name": "Example", "position_name": "Dev", "status": "pending",
+    }).json()
+    calendar = "/api/calendar?month=" + job["applied_at"][:7]
+    assert client.get(calendar).json() == []
+    edited = client.put(f"/api/applications/{job['id']}", json={**job, "status": "applied"}).json()
+    month = edited["first_applied_at"][:7]
+    assert [row["app_id"] for row in client.get("/api/calendar?month=" + month).json()] == [job["id"]]
+
+
 def test_calendar_includes_applications_and_events(tmp_path):
     client = TestClient(create_app(data_dir=tmp_path))
     app = client.post(

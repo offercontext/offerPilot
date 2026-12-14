@@ -82,6 +82,15 @@ async function render(overrides: Partial<FitInputs> = {}, entry = false) {
   </QueryClientProvider>));
 }
 
+it('passes the displayed resume for review only after an explicit click', async () => {
+  const onReviewResume = vi.fn();
+  await render({ onReviewResume, resumes: [resume, { ...resume, id: 23 }], suggestedResumeId: 23 });
+  expect(onReviewResume).not.toHaveBeenCalled();
+  await click('核对这份简历');
+  expect(onReviewResume).toHaveBeenCalledWith(expect.objectContaining({ id: 23 }));
+  expect(props.onClose).toHaveBeenCalled();
+});
+
 it('only reads memory on explicit opening and refuses stale cached text when disabled', async () => {
   client.setQueryData(['context-policies'], policy(true));
   client.setQueryData(['confirmed-memory'], [preference]);

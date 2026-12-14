@@ -74,7 +74,7 @@ describe('next experiment based only on attributable history', () => {
     expect(focus.basis).toContain('2 个岗位');
     expect(focus.title).toContain('技术深度');
     expect(focus.facts).toHaveLength(3);
-    expect(focus.action).toContain('指标');
+    expect(focus.action).toContain('没有数据就说明还能查什么');
     expect(focus.check).not.toMatch(/能力不足|成功率|一定|导致/);
   });
   it('keeps separate archives without treating the same saved posting as independent evidence', () => {

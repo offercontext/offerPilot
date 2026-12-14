@@ -48,7 +48,13 @@ class TokenCount:
     fallback: bool
 
 
-def _encoding_resource() -> Path:
+def _bundled_resource() -> Path:
+    return Path(str(distribution("litellm").locate_file(
+        "litellm/litellm_core_utils/tokenizers/" + _ENCODING_CACHE_KEY
+    )))
+
+
+def _configured_resource() -> Path | None:
     for variable in ("TIKTOKEN_CACHE_DIR", "DATA_GYM_CACHE_DIR"):
         if variable in os.environ:
             configured = os.environ[variable]
@@ -58,16 +64,19 @@ def _encoding_resource() -> Path:
     custom = os.environ.get("CUSTOM_TIKTOKEN_CACHE_DIR")
     if custom:
         return Path(custom) / _ENCODING_CACHE_KEY
-    return Path(str(distribution("litellm").locate_file(
-        "litellm/litellm_core_utils/tokenizers/" + _ENCODING_CACHE_KEY
-    )))
+    return None
 
 
 @functools.lru_cache(maxsize=1)
 def _load_encoding() -> "tiktoken.Encoding | None":
     try:
         # 校验与解析同一次读取的 bytes，不再次打开文件，也不经过会删除/下载的缓存层。
-        data = _encoding_resource().read_bytes()
+        configured = _configured_resource()
+        data = (configured or _bundled_resource()).read_bytes()
+        # LiteLLM 的 Windows wheel 将 BPE 行尾打包为 CRLF。仅规范化包内资源，
+        # 显式缓存仍须逐字节匹配官方摘要。校验和解析使用同一份内存数据。
+        if configured is None:
+            data = data.replace(b"\r\n", b"\n")
         if hashlib.sha256(data).hexdigest() != _ENCODING_SHA256:
             return None
         ranks: dict[bytes, int] = {}
@@ -85,6 +94,23 @@ def _load_encoding() -> "tiktoken.Encoding | None":
         )
     except Exception:
         return None
+
+
+def prepare_sdk_encoding() -> None:
+    """在首次导入 LiteLLM 前保护 Windows wheel 内置的离线词表。"""
+    if os.name != "nt" or os.environ.get("CUSTOM_TIKTOKEN_CACHE_DIR"):
+        return
+    from tiktoken import registry
+
+    # tiktoken 的磁盘缓存层会删除摘要不匹配的文件并尝试下载。只预热其
+    # 进程内注册表，不改环境变量或文件，也不让 Knowledge 反向依赖该缓存。
+    with registry._lock:
+        if TOKENIZER_KIND in registry.ENCODINGS:
+            return
+        encoding = _load_encoding()
+        if encoding is None:
+            raise TokenizerUnavailableError("tokenizer_unavailable: cl100k_base 无法加载")
+        registry.ENCODINGS.setdefault(TOKENIZER_KIND, encoding)
 
 
 def tokenizer_status() -> tuple[str, bool]:

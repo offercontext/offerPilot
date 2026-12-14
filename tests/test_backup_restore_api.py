@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from _offline_tokenizer import cold_tokenizer_environment
 from offerpilot.api import create_app
 from offerpilot.backup_restore import status
 from offerpilot.config import Config, save_config
@@ -158,7 +159,7 @@ with TestClient(create_app(data_dir=root/'target')) as client:
 '''
     for code in (seed, read):
         result = subprocess.run([sys.executable, '-c', code, str(tmp_path)],
-                                capture_output=True, text=True, timeout=60)
+                                capture_output=True, text=True, timeout=60, env=cold_tokenizer_environment())
         assert result.returncode == 0, result.stdout + result.stderr
         if code == seed:
             (tmp_path / 'source').rename(tmp_path / 'source-unavailable')

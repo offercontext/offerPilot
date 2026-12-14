@@ -22,6 +22,7 @@ import zipfile
 from fastapi.testclient import TestClient
 
 from _offline_socketpair import socketpair_only_connect
+from _offline_tokenizer import verified_tokenizer_cache
 from offerpilot.api import create_app
 from offerpilot.config import Config, save_config
 from offerpilot.db import init_database
@@ -47,6 +48,10 @@ def _offline_mail_guard():
         attempted.append("network, credentials, or model")
         raise AssertionError("Desktop mail integration must remain offline and credential-free")
 
+    if "litellm" not in sys.modules:  # Archived master imports the SDK eagerly.
+        from offerpilot.knowledge.tokenizer import prepare_sdk_encoding
+
+        prepare_sdk_encoding()  # patch("litellm.completion") imports the SDK.
     with ExitStack() as stack:
         stack.enter_context(patch.object(socket.socket, "connect", socketpair_only_connect(forbidden)))
         for target in (
@@ -194,6 +199,7 @@ pathlib.Path(manifest).write_text(json.dumps(identity), encoding='utf-8')
 """
     env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "WINDIR") if key in os.environ}
     env.update(HOME=str(tmp_path), USERPROFILE=str(tmp_path), LITELLM_LOCAL_MODEL_COST_MAP="True")
+    env["CUSTOM_TIKTOKEN_CACHE_DIR"] = str(verified_tokenizer_cache(tmp_path))
     seed = subprocess.run(
         [sys.executable, "-I", "-c", bootstrap, str(baseline_dir / "src"),
          str(Path(__file__).resolve()), str(data_dir), str(manifest),

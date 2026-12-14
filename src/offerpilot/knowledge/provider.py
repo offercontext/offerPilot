@@ -4,6 +4,9 @@ from typing import Any
 
 def completion(*args: Any, **kwargs: Any) -> Any:
     """Defer SDK loading without changing the raw Knowledge-provider call boundary."""
+    from offerpilot.knowledge.tokenizer import prepare_sdk_encoding
+
+    prepare_sdk_encoding()
     from litellm import completion as sdk_completion
 
     return sdk_completion(*args, **kwargs)

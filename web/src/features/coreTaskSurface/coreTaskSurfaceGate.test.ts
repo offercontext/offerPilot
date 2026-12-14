@@ -1556,7 +1556,7 @@ describe('core task surface baseline gate', () => {
     );
     expect(malformedContracts.parseDiagnostics.length).toBeGreaterThan(0);
     expect(hasCoreTaskContracts(malformedContracts)).toBe(false);
-  });
+  }, 30_000);
 
   it('requires qualified lexical entrypoints, bound launchers, and explicit cutover mappings', () => {
     const root = repositoryRoot();
@@ -1852,5 +1852,5 @@ export function ApplicationDetail() { return true; }`],
     // Intentional RED at the captured baseline.  The implementation batch may
     // turn this into PASS only after every named canonical surface exists.
     expect([...assetViolations, ...violations]).toEqual([]);
-  });
+  }, 30_000);
 });

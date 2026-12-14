@@ -11,12 +11,13 @@ import threading
 from unittest.mock import patch
 
 import httpx
-from litellm import completion
 from openai import OpenAI
 import pytest
 
+from offerpilot.ai.client import _load_provider_sdk
 from scripts.real_ai_control.wire import WirePolicy, WirePolicyDenied
 
+completion = _load_provider_sdk().completion
 KEY = "sk-offline-wire-policy-fixture"
 NOW = datetime(2030, 1, 1, tzinfo=timezone.utc)
 

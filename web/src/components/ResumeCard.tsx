@@ -58,7 +58,7 @@ export default function ResumeCard({ resume, onEdit, onSetMaster, onCopy, onDele
     </div>
     <div className={styles.resumeActions}>
       {onCompare && <Button autoInsertSpace={false} icon={<SwapOutlined />} onClick={() => onCompare(resume.id)}>{t("对比版本")}</Button>}
-      <Button autoInsertSpace={false} type={resume.is_complete ? 'default' : 'primary'} icon={<EditOutlined />} onClick={() => onEdit(resume.id)}>{resume.is_complete ? t("编辑") : t("补全")}</Button>
+      <Button autoInsertSpace={false} type={resume.is_complete ? 'default' : 'primary'} icon={<EditOutlined aria-hidden="true" />} onClick={() => onEdit(resume.id)}>{resume.is_complete ? t("编辑") : t("补全")}</Button>
       <Dropdown trigger={['click']} menu={{ items: menu }}>
         <Tooltip title={t("更多操作")}><Button autoInsertSpace={false} type="text" icon={<MoreOutlined />} aria-label={t("更多操作")} /></Tooltip>
       </Dropdown>

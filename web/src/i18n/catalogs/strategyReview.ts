@@ -15,7 +15,7 @@ export default {
   "返回复盘依据": "Back to evidence",
   "共 {n} 条，可逐条核对来源。": "{n} records available to check.",
   "查看更多记录": "More records",
-  "选一条投递版项目指标，练习解释基线、测量窗口，以及你如何排除其他变化。": "Pick a metric from a submitted project. Explain the baseline, measurement window and how you controlled for other changes.",
+  "选一条投递版经历，练习解释用什么做对照、观察了多久、怎么区分其他变化。没有数据就说明还能查什么。": "Pick an example from the submitted resume. Explain the baseline, observation period, and how you separated other changes. If you do not have data, say what you would check.",
   "选一个项目，先用一句话讲结果，再用一分钟说明你的动作和依据。": "Pick one project. State the result in one sentence, then spend a minute on your actions and evidence.",
   "用投递版的一个系统画出关键路径，准备一个故障场景和回退条件。": "Map the critical path of a system on your submitted resume. Prepare one failure scenario and a rollback condition.",
   "把岗位的行业要求和你做过的相似流程并排，标清能迁移和需要补课的部分。": "Compare the industry requirement with a similar process you have handled. Identify what transfers and what you still need to learn.",

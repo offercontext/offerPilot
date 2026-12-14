@@ -1,3 +1,4 @@
+import { appliedThisWeek } from './applicationTime';
 import { t } from '@/i18n';
 import dayjs, { type ConfigType } from 'dayjs';
 import type { Application, ApplicationStatus } from '@/types/application';
@@ -173,12 +174,12 @@ function buildMetrics(
   const weekStart = now.locale('en').startOf('week');
   const weekEnd = now.locale('en').endOf('week');
   const activeApps = apps.filter(isActiveApplication);
-  const weeklyApplications = apps.filter((app) => {
-    const appliedAt = parseDate(app.applied_at);
-    return Boolean(appliedAt && !appliedAt.isBefore(weekStart) && !appliedAt.isAfter(weekEnd));
-  }).length;
+  const weeklyApplications = appliedThisWeek(apps, now).length;
   const staleCount = activeApps.filter((app) => (getStaleDays(app, now) ?? 0) > 7).length;
   const interviewsThisWeek = events.filter((event) => {
+    // Archiving adds a completed custom event, never an interview.
+    if (event.event_type !== 'interview' && event.event_type !== 'written_test') return false;
+    if (['cancelled', 'canceled', 'deleted', 'soft_deleted'].includes(event.status)) return false;
     const scheduled = parseDate(event.scheduled_at);
     return Boolean(scheduled && !scheduled.isBefore(weekStart) && !scheduled.isAfter(weekEnd));
   }).length;
@@ -203,8 +204,8 @@ function buildMetrics(
       target,
       state: stateForProgress(weeklyApplications, target ?? 0),
       reason: target == null
-        ? t("本周已新增 {weeklyApplications} 个投递。", { weeklyApplications })
-        : t("本周已新增 {weeklyApplications} 个投递，目标 {weeklyTarget} 个。", { weeklyApplications, weeklyTarget: target }),
+        ? t("本周首次标记已投递 {weeklyApplications} 个岗位。", { weeklyApplications })
+        : t("本周首次标记已投递 {weeklyApplications} 个岗位，目标 {weeklyTarget} 个。", { weeklyApplications, weeklyTarget: target }),
       targetView: 'board',
     },
     {

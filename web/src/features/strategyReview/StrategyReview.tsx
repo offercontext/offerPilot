@@ -85,7 +85,8 @@ function Report({ apps, data, direction, openJob }: Props & { data: ReviewData; 
         </button>}
       </section>
     </div>
-    {current && <EvidenceDialog key={current.key} title={current.title} facts={current.rows} practice={current.key === 'practice'} close={() => setShow(undefined)} openJob={openJob} />}
+    {current && <EvidenceDialog key={current.key} title={current.title} facts={current.rows} practice={current.key === 'practice'}
+      objective={current.key === 'practice' ? step.objective : undefined} close={() => setShow(undefined)} openJob={openJob} />}
   </>;
 }
 

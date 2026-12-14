@@ -20,6 +20,7 @@ import { listNotesByApp } from '@/services/notes';
 import { exactReviewReminder, resolveExactReviewNote } from '@/lib/interviewReviewReminder';
 import { listOffers } from '@/services/offers';
 import { ONBOARDING_QUERY_KEY } from '@/services/onboarding';
+import { visibleResumes } from '@/lib/visibleResumes';
 import { listResumes } from '@/services/resumes';
 import type { Application, ApplicationStatus } from '@/types/application';
 import type { ScheduleEvent } from '@/types/event';
@@ -1145,7 +1146,9 @@ function AppShellContent() {
   const [pilotOnboardingFocusToken, setPilotOnboardingFocusToken] = useState(0);
   const nextPilotOnboardingFocusToken = useRef(0);
   const [selected, setSelected] = useState<Application | null>(null);
-  const [intakeApplicationId, setIntakeApplicationId] = useState<number | null>(null);
+  const [entry, setEntry] = useState<{ owner: Application; step: 'fit' | 'plan'; jdId?: number }>();
+  // A shortcut belongs to this navigation only, never to a reopened job.
+  useEffect(() => { if (entry && entry.owner !== selected) setEntry(undefined); }, [entry, selected]);
   const [materialsReturnView, setMaterialsReturnView] = useState<ViewMode>('resumes');
   const [interviewPracticeMode, setInterviewPracticeMode] = useState<'quick' | 'review'>('quick');
   const [voiceCoachingGrowthOpen, setVoiceCoachingGrowthOpen] = useState(false);
@@ -1695,7 +1698,7 @@ function AppShellContent() {
     }
   };
 
-  const openApplicationDetail = (app: Application) => {
+  const openApplicationDetail = (app: Application, intent?: { step: 'fit' | 'plan'; jdId?: number }) => {
     const active = coreTaskController.getState().active;
     if (active && active.ref.applicationId !== app.id) {
       if (taskSurfaceGuardRef.current.pending || taskSurfaceGuardRef.current.unsaved || hasLivePilotWork()) {
@@ -1706,6 +1709,7 @@ function AppShellContent() {
       taskSurfaceGuardRef.current = { pending: false, unsaved: false };
     }
     if (!active || active.ref.applicationId !== app.id) setPilotApplicationContext(null);
+    setEntry(intent ? { owner: app, ...intent } : undefined);
     setSelected(app);
   };
 
@@ -2516,7 +2520,9 @@ function AppShellContent() {
   const workspaceContent = selectedApp ? (
     <ApplicationDetail
       application={selectedApp}
-      initialTab={selectedApp.id === intakeApplicationId ? 'preparation' : 'overview'}
+      entry={entry?.owner === selected ? entry : undefined}
+      consumeEntry={() => setEntry(undefined)}
+      onAddResume={() => navigateToView('resumes')}
       taskController={coreTaskController}
       onLaunchTask={launchTaskFromApplicationDetail}
       onConfirmedFitToMaterial={launchConfirmedFitToMaterial}
@@ -2634,6 +2640,7 @@ function AppShellContent() {
               events={evs}
               onAddApplication={(status: ApplicationStatus = 'pending') => { setAddInitialStatus(status); setAddOpen(true); }}
               onOpenDetail={openApplicationDetail}
+              onArchive={app => openApplicationDetail(app, { step: 'plan' })}
               onAttachToPilot={attachToPilot}
               viewState={applicationViewState}
             />
@@ -3010,7 +3017,9 @@ function AppShellContent() {
         />
       ) : null}
 
-      <AddApplicationForm open={addOpen} initialStatus={addInitialStatus} onClose={() => { setAddOpen(false); setAddInitialStatus('pending'); }} onCreated={(application) => { setIntakeApplicationId(application.id); openApplicationDetail(application); }} />
+      <AddApplicationForm open={addOpen} initialStatus={addInitialStatus} onClose={() => { setAddOpen(false); setAddInitialStatus('pending'); }} onCreated={openApplicationDetail}
+        onMatchCreated={!resumesError && !resumesLoading && visibleResumes(resumes).some(row => row.content_json)
+          ? (app, jdId) => openApplicationDetail(app, { step: 'fit', jdId }) : undefined} />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}

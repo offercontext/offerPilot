@@ -186,7 +186,7 @@ it('opens practice only from an explicitly selected supporting archive and rejec
   expect(button('用投递版练习')).toBeUndefined();
 
   await click('返回选择档案');
-  api.histories.mockResolvedValue([archive, { ...archive, ...other, jd_snapshot: '熟悉 Redis。',
+  api.histories.mockResolvedValue([{ ...archive, application_id: 4, id: 77 }, { ...archive, ...other, jd_snapshot: '熟悉 Redis。',
     resume_snapshot: { projects: [{ highlights: ['使用 Redis 减少查询开销'] }] } },
   ]);
   await act(async () => select().click());
@@ -194,6 +194,20 @@ it('opens practice only from an explicitly selected supporting archive and rejec
   await click('用投递版练习');
   expect(body()).toContain('使用 Redis 减少查询开销');
   expect(body()).not.toContain('使用 Java 开发订单查询服务');
+  expect(body()).toContain('按复盘重点练习：讲清怎么验证效果');
+  await click('开始追问');
+  const firstQuestion = document.querySelector('h3[aria-live="polite"]')?.textContent;
+  expect(firstQuestion).toContain('使用 Redis 减少查询开销');
+  expect(firstQuestion).toMatch(/基线.*观察了多久.*同时变化/);
+  expect(firstQuestion).toContain('没有可核对的数据就直接说明');
+  await act(async () => document.querySelector<HTMLTextAreaElement>('textarea')!.closest('.ant-modal')!
+    .querySelector<HTMLButtonElement>('.ant-modal-close')!.click());
+  await click('用投递版练习');
+  const opt = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(opt.checked).toBe(true);
+  await act(async () => opt.click());
+  await click('开始追问');
+  expect(document.querySelector('h3[aria-live="polite"]')?.textContent).toContain('团队的目标');
   expect(api.results).not.toHaveBeenCalled();
   expect(api.open).not.toHaveBeenCalled();
 });

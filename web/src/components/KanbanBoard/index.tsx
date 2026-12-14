@@ -7,10 +7,11 @@ import {
   type DragStartEvent,
   useDndMonitor,
 } from '@dnd-kit/core';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Empty, Input, Modal, Typography, message } from 'antd';
 import type { ScheduleEvent } from '@/types/event';
 import { nextApplicationSchedule } from './nextSchedule';
+import { readPlan } from '@/services/submissionPlan';
 import { updateApplication } from '@/services/applications';
 import {
   KANBAN_COLUMNS,
@@ -35,18 +36,32 @@ interface KanbanBoardProps {
   applications: Application[];
   events?: ScheduleEvent[];
   onAddApplication?: (status?: ApplicationStatus) => void;
+  onArchive?: (app: Application) => void;
   onOpenDetail?: (app: Application) => void;
   onAttachToPilot?: (attachment: import('@/types/chat').PilotContextAttachment) => void;
   viewState?: ApplicationViewState;
 }
 
-export default function KanbanBoard({ applications, events = [], onAddApplication, onOpenDetail, onAttachToPilot, viewState }: KanbanBoardProps) {
+export default function KanbanBoard({ applications, events = [], onAddApplication, onOpenDetail, onArchive, onAttachToPilot, viewState }: KanbanBoardProps) {
   useLocale();
   const queryClient = useQueryClient();
   const [activeId, setActiveId] = useState<number | null>(null);
   const [pendingMove, setPendingMove] = useState<{ app: Application; status: ApplicationStatus } | null>(null);
   const [closedReason, setClosedReason] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const move = pendingMove?.app.status === 'pending' && pendingMove.status === 'applied' && onArchive
+    ? pendingMove.app : undefined;
+  // Preview only. The detail view will re-read the JD and plan before confirmation.
+  const preview = useQuery({
+    queryKey: ['submission-plan', move?.id, 'kanban-preview'],
+    queryFn: ({ signal }) => readPlan(move!.id, undefined, signal),
+    enabled: !!move, retry: false, gcTime: 0, refetchOnMount: 'always',
+  });
+  const plan = preview.data;
+  const choice = move && !preview.isFetching && !preview.isError && plan?.application_id === move.id
+    && plan.company === move.company_name && plan.position === move.position_name && plan.status === move.status
+    && plan.selection?.state === 'ready' ? plan.selection : undefined;
 
   const columns = useMemo(() => {
     const grouped = {} as Record<ApplicationStatus, Application[]>;
@@ -92,7 +107,7 @@ export default function KanbanBoard({ applications, events = [], onAddApplicatio
   };
 
   const confirmStatusChange = async () => {
-    if (!pendingMove) return;
+    if (!pendingMove || saving) return;
     if (requiresClosedReason(pendingMove.app.status, pendingMove.status) && !closedReason.trim()) {
       message.error(liveText(() => t("请填写关闭原因")));
       return;
@@ -105,6 +120,7 @@ export default function KanbanBoard({ applications, events = [], onAddApplicatio
       );
       queryClient.invalidateQueries({ queryKey: ['applications'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['calendar'] });
       message.success(liveText(() => t("已移至「{value1}」", { value1: STATUS_LABELS[pendingMove.status] })));
       setPendingMove(null);
       setClosedReason('');
@@ -154,7 +170,8 @@ export default function KanbanBoard({ applications, events = [], onAddApplicatio
       <Modal
         title={t("确认更新投递状态")}
         open={!!pendingMove}
-        okText={t("确认更新")}
+        okText={move ? t('仅更新进度') : t("确认更新")}
+        okButtonProps={{ type: move ? 'default' : 'primary' }}
         cancelText={t("取消")}
         confirmLoading={saving}
         onOk={confirmStatusChange}
@@ -173,6 +190,15 @@ export default function KanbanBoard({ applications, events = [], onAddApplicatio
                 ? t("首次进入该状态，将记录对应时间。")
                 : t("该状态已有首次时间记录，本次不会覆盖。")}
             </Typography.Paragraph>
+            {move && onArchive && <div className={styles.archiveMove}>
+              <strong>{choice ? t('已选简历：{name} · JD v{version}', { name: choice.resume_title, version: choice.jd_version_number })
+                : t('保留实际投递的版本')}</strong>
+              <p>{t('仅更新进度不会保存材料。也可先核对简历和岗位原文，确认归档时一并更新进度。')}</p>
+              <Button type="primary" disabled={saving} onClick={() => {
+                setPendingMove(null);
+                onArchive(move);
+              }}>{t('先核对投递材料')}</Button>
+            </div>}
             {requiresClosedReason(pendingMove.app.status, pendingMove.status) && (
               <Input.TextArea
                 rows={3}

@@ -47,6 +47,9 @@ from offerpilot.image_contracts import (
 
 def _load_provider_sdk() -> Any:
     """Keep the fixed SDK import lazy and confined to one adapter-owned location."""
+    from offerpilot.knowledge.tokenizer import prepare_sdk_encoding
+
+    prepare_sdk_encoding()
     import litellm
 
     return litellm

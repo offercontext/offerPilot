@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { act } from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@/i18n';
-import rawCorpus from '../../../../contracts/reminder-candidates.v1.json?raw';
 import type { ReminderCandidate } from '@/types/reminders';
+
+const rawCorpus = readFileSync(resolve(__dirname, '../../../../contracts/reminder-candidates.v1.json'), 'utf8');
 
 const { query, retry } = vi.hoisted(() => ({ query: { current: {} as Record<string, unknown> }, retry: vi.fn() }));
 vi.mock('@/lib/useReminderCandidates', () => ({ useReminderCandidates: () => query.current }));

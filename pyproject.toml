@@ -3,7 +3,7 @@ name = "offerpilot"
 version = "0.1.0"
 description = "Python backend for OfferPilot"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
   "charset-normalizer>=3.3.0",
   "fastapi>=0.115.0",
@@ -11,11 +11,11 @@ dependencies = [
   "fpdf2>=2.8.5,<3",
   "httpx>=0.27.0",
   "jsonschema==4.26.0",
-  "litellm>=1.91.0",
+  "litellm>=1.100.4",
   "markdown-it-py>=3.0.0",
-  "Pillow>=10.0.0",
+  "Pillow>=13.0.0",
   "pydantic>=2.8.0",
-  "pypdf>=5.0.0",
+  "pypdf>=6.21.4",
   "python-multipart>=0.0.20",
   "python-docx>=1.2,<2",
   "sqlalchemy>=2.0.0",
@@ -60,9 +60,9 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 strict = true
 mypy_path = "src"

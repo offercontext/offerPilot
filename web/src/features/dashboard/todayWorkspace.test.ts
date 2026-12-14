@@ -27,6 +27,14 @@ describe('today workspace model', () => {
     expect(model.upcomingEvents.map((item) => item.id)).toEqual([2]);
   });
 
+  it('requires a first application stage timestamp, regardless of when a job was collected', () => {
+    const now = '2026-08-21T09:00:00+08:00';
+    const job = { id: 1, company_name: 'Acme', position_name: 'Dev', applied_at: now, first_applied_at: null };
+    expect(deriveWeeklyCompletedHighlight({ applications: [job], offers: [], now })).toBeNull();
+    const later = { ...job, applied_at: '2026-06-01', first_applied_at: '2026-08-21T00:30:00Z' };
+    expect(deriveWeeklyCompletedHighlight({ applications: [later], offers: [], now })?.id).toBe(1);
+  });
+
   it('falls back to the most important completed fact from this week', () => {
     expect(deriveWeeklyCompletedHighlight({
       now: '2026-08-21T09:00:00+08:00',
@@ -34,7 +42,7 @@ describe('today workspace model', () => {
         id: 1,
         company_name: '星河科技',
         position_name: '前端工程师',
-        applied_at: '2026-08-20T10:00:00+08:00',
+        first_applied_at: '2026-08-20T10:00:00+08:00',
       }],
       offers: [{
         id: 2,

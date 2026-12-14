@@ -1,3 +1,4 @@
+import { firstAppliedTime } from '@/lib/applicationTime';
 import { t } from '@/i18n';
 import dayjs from 'dayjs';
 import type { Application, ApplicationInput, ApplicationStatus } from '@/types/application';
@@ -114,8 +115,12 @@ export function formatNextApplicationEvent(
 
 function compareApplications(a: Application, b: Application, sortBy: ApplicationSortBy): number {
   if (sortBy === 'updated_asc') return compareDate(a.updated_at, b.updated_at, true, a.id, b.id);
-  if (sortBy === 'applied_desc') return compareDate(a.applied_at, b.applied_at, false, a.id, b.id);
-  if (sortBy === 'applied_asc') return compareDate(a.applied_at, b.applied_at, true, a.id, b.id);
+  if (sortBy === 'applied_desc' || sortBy === 'applied_asc') {
+    const left = firstAppliedTime(a);
+    const right = firstAppliedTime(b);
+    if (!left || !right) return Number(!!right) - Number(!!left) || b.id - a.id;
+    return (sortBy === 'applied_asc' ? left.diff(right) : right.diff(left)) || b.id - a.id;
+  }
   return compareDate(a.updated_at, b.updated_at, false, a.id, b.id);
 }
 

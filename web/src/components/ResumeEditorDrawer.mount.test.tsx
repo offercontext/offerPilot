@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp } from 'antd';
 import type { Resume } from '@/types/resume';
@@ -34,8 +34,8 @@ let fetchSpy: { mockRestore: () => void };
 let xhrOpenSpy: ReturnType<typeof vi.spyOn>;
 let pushStateSpy: ReturnType<typeof vi.spyOn>;
 let replaceStateSpy: ReturnType<typeof vi.spyOn>;
-let onClose: ReturnType<typeof vi.fn>;
-let onSaved: ReturnType<typeof vi.fn>;
+let onClose: Mock<() => void>;
+let onSaved: Mock<(resume: Resume) => void>;
 
 const resume: Resume = {
   id: 1,

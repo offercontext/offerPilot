@@ -671,7 +671,7 @@ describe('buildTurns evidence normalization', () => {
             position_name: '后端工程师',
             status: 'interview',
             source: 'manual',
-            applied_at: '2026-07-01',
+            first_applied_at: '2026-07-01',
           },
         ]),
       }),

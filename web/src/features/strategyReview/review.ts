@@ -4,6 +4,8 @@ import type { Application } from '@/types/application';
 import type { ApplicationFeedbackTag, ApplicationOutcomeStage } from '@/types/applicationOutcome';
 import type { RecordedOutcome, ReviewArchive, ReviewData, ReviewInterview } from '@/services/strategyReview';
 
+import type { PracticeObjective } from '../submissionPractice/practice';
+
 type Owner = Pick<Application, 'id' | 'company_name' | 'position_name' | 'status' | 'job_url'>;
 type Submission = { kind: 'submission'; app: Owner; archive: ReviewArchive };
 type Interview = { kind: 'interview'; app: Owner; event: ReviewInterview };
@@ -11,7 +13,7 @@ type Outcome = { kind: 'outcome'; app: Owner; archive: ReviewArchive; result: Re
 export type Fact = Submission | Interview | Outcome;
 export type Step = {
   kind: 'theme' | 'stage' | 'inspect' | 'progress' | 'missing' | 'follow' | 'notes';
-  title: string; basis: string; action: string; check: string; facts: Fact[];
+  title: string; basis: string; action: string; check: string; facts: Fact[]; objective?: PracticeObjective;
 };
 export const tagNames = (): Record<ApplicationFeedbackTag, string> => ({
   communication: t('沟通表达'), technical_depth: t('技术深度'), system_design: t('系统设计'),
@@ -20,7 +22,7 @@ export const tagNames = (): Record<ApplicationFeedbackTag, string> => ({
 
 function actionFor(tag: ApplicationFeedbackTag) {
   return {
-    technical_depth: t('选一条投递版项目指标，练习解释基线、测量窗口，以及你如何排除其他变化。'),
+    technical_depth: t('选一条投递版经历，练习解释用什么做对照、观察了多久、怎么区分其他变化。没有数据就说明还能查什么。'),
     communication: t('选一个项目，先用一句话讲结果，再用一分钟说明你的动作和依据。'),
     system_design: t('用投递版的一个系统画出关键路径，准备一个故障场景和回退条件。'),
     domain_experience: t('把岗位的行业要求和你做过的相似流程并排，标清能迁移和需要补课的部分。'),
@@ -102,6 +104,7 @@ function recurring(outcomes: Outcome[]): Step | undefined {
     title: t('先核对「{tag}」相关反馈', { tag: names[tag] }),
     basis: t('{jobs} 个岗位在{stage}阶段的未通过记录中，都有反馈原文和这个标签。标签不代表未通过的原因。', { jobs, stage: name }),
     action: actionFor(tag),
+    objective: stage === 'interview' && tag === 'technical_depth' ? 'verify_impact' : undefined,
   };
   return {
     kind: 'stage', facts, check,

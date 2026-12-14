@@ -1,4 +1,6 @@
 export default {
+  "按复盘重点练习：讲清怎么验证效果": "Practice the review focus: explain how you verified impact",
+  "投递版写到「{line}」。你怎么验证这项改动的效果？说说对照基线、观察了多久，以及怎样区分其他同时变化的影响。没有可核对的数据就直接说明，并说说你会查什么。": "Your submitted resume says “{line}”. How did you verify the impact? Explain the baseline, how long you observed it, and how you separated other changes. If you do not have data you can verify, say so and explain what you would check.",
   "第 {n} 问补充了个人动作": "Your role is mentioned in question {n}",
   "下次开场就把团队目标和自己完成的那一步放在一起讲。": "Open with the team goal and your own contribution together.",
   "对照第 {n} 问的解释，核实两组数字的来源和时间范围。": "Use your explanation in question {n} to check each figure's source and time window.",

@@ -22,7 +22,7 @@ export default function WeeklyRhythm({ health }: Props) {
       </div>
       <div className={styles.rhythmMeta}>
         <span className="op-tnum">
-          {t("本周")}{health.weeklyApplications}/{health.weeklyTarget} {t("个投递")}</span>
+          {t("本周标记已投递：{weeklyApplications}/{weeklyTarget}", { weeklyApplications: health.weeklyApplications, weeklyTarget: health.weeklyTarget })}</span>
         <span>{formatPipelineHealthLabel(health.label)}</span>
       </div>
       <p className={styles.rhythmText}>{rhythmCopy(health)}</p>

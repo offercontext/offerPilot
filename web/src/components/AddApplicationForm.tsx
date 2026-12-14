@@ -1,3 +1,4 @@
+import { JD_BYTES, jobFields } from '@/lib/jobIntake';
 import { liveText } from '@/i18n/liveText';
 import { applicationUiMessage, useLocalizedValidation } from '@/components/applicationUiText';
 import { t, useLocale } from '@/i18n';
@@ -17,14 +18,15 @@ interface AddApplicationFormProps {
   open: boolean;
   initialStatus?: ApplicationStatus;
   onClose: () => void;
+  onMatchCreated?: (application: Application, jdId: number) => void;
   onCreated?: (application: Application) => void;
 }
 
-export default function AddApplicationForm({ open, initialStatus = 'pending', onClose, onCreated }: AddApplicationFormProps) {
+export default function AddApplicationForm({ open, initialStatus = 'pending', onClose, onCreated, onMatchCreated }: AddApplicationFormProps) {
   useLocale();
-const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, string][]).map(
-  ([value, label]) => ({ value, label: value === 'pending' ? t("准备投递") : value === 'applied' ? t("补录已投递") : label }),
-);
+  const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, string][]).map(
+    ([value, label]) => ({ value, label: value === 'pending' ? t("准备投递") : value === 'applied' ? t("补录已投递") : label }),
+  );
 
   const queryClient = useQueryClient();
   const [form] = Form.useForm();
@@ -44,6 +46,45 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
   const bypassed = useRef(new Set<string>());
   const status = Form.useWatch('status', form);
   const jdMode = Form.useWatch('jd_mode', form);
+  const [reading, setReading] = useState(false);
+  const importing = useRef(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const suggestions = useRef(jobFields(''));
+  const edited = useRef(new Set<string>());
+
+  function suggest(text: string) {
+    const next = jobFields(text);
+    for (const key of Object.keys(next) as (keyof typeof next)[]) {
+      const value = form.getFieldValue(key);
+      if (!edited.current.has(key) && (!value || value === suggestions.current[key])) {
+        form.setFieldValue(key, next[key]);
+      }
+    }
+    suggestions.current = next;
+  }
+
+  async function readFile(file: File) {
+    if (importing.current || busyRef.current || !scope || !openRef.current) return;
+    importing.current = true;
+    const owner = generation.current;
+    setReading(true);
+    setError('');
+    try {
+      if (file.size > JD_BYTES || !/\.(txt|md)$/i.test(file.name)) throw new Error();
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      if (!text.trim() || text.includes('\0')) throw new Error();
+      if (owner !== generation.current || !openRef.current) return;
+      form.setFieldValue('jd_text', text);
+      suggest(text);
+    } catch {
+      if (owner === generation.current) setError(t('请选择有内容的 UTF-8 文本文件（TXT 或 MD，最多 60,000 字节）。'));
+    } finally {
+      if (owner === generation.current) {
+        importing.current = false;
+        setReading(false);
+      }
+    }
+  }
 
   async function initialize() {
     const currentGeneration = ++generation.current;
@@ -62,6 +103,10 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
     if (open) {
       // Permission to bypass an unknown attempt lasts for this opening only.
       bypassed.current.clear();
+      importing.current = false;
+      setReading(false);
+      edited.current.clear();
+      suggestions.current = jobFields('');
       setOverride(false);
       form.setFieldValue('status', initialStatus);
       void initialize();
@@ -78,7 +123,7 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
     );
   };
   async function prepare() {
-    if (busyRef.current || !scope) return;
+    if (busyRef.current || importing.current || !scope) return;
     busyRef.current = true; setBusy(true); setError('');
     const currentGeneration = generation.current;
     try {
@@ -92,7 +137,7 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
         notes: values.notes ?? '', closed_reason: values.closed_reason ?? '',
         idempotency_key: crypto.randomUUID(),
         expected_scope_id: scope,
-        initial_jd: values.jd_mode === 'now'
+        initial_jd: values.jd_mode !== 'later' && values.jd_text?.trim()
           ? { jd_text: values.jd_text, source_url: values.source_url?.trim() || null } : null,
       };
       setReview(request); setDuplicates(null); setCheckFailed(false);
@@ -107,8 +152,8 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
       else setError(t("无法读取恢复记录，暂未提交。"));
     } finally { busyRef.current = false; setBusy(false); }
   }
-  async function submit(request: ApplicationCreationInput) {
-    if (busyRef.current || !scope) return;
+  async function submit(request: ApplicationCreationInput, match = false) {
+    if (busyRef.current || importing.current || !scope) return;
     busyRef.current = true; setBusy(true); setError('');
     const currentGeneration = generation.current;
     const attempt: PendingCreation = { request, status: 'submitting' };
@@ -124,7 +169,7 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
       busyRef.current = false; setBusy(false); return;
     }
     setPending(attempt);
-    let result: Application;
+    let result: Awaited<ReturnType<typeof createApplicationWithJd>>;
     try { result = await createApplicationWithJd(request); }
     catch (err) {
       const statusCode = isAxiosError(err) ? err.response?.status : undefined;
@@ -147,10 +192,13 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
     cacheApplication(result);
     void queryClient.invalidateQueries({ queryKey: ['applications'] });
     void queryClient.invalidateQueries({ queryKey: ONBOARDING_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: ['calendar'] });
     busyRef.current = false; setBusy(false);
     message.success(liveText(() => t("已保存投递")));
     if (generation.current === currentGeneration && openRef.current) {
-      close(); onCreated?.(result);
+      close();
+      if (match && onMatchCreated && result.jd_version_id) onMatchCreated(result, result.jd_version_id);
+      else onCreated?.(result);
     }
   }
   return (
@@ -191,22 +239,56 @@ const STATUS_OPTIONS = (Object.entries(STATUS_LABELS) as [ApplicationStatus, str
               jd_text: review.initial_jd?.jd_text, source_url: review.initial_jd?.source_url ?? '' });
             setReview(null);
           }}>{t("返回修改")}</Button>
-            <Button type={checkFailed || duplicates?.items.length ? "default" : "primary"} loading={busy} disabled={!scope || (!duplicates && !checkFailed)} onClick={() => void submit(review)}>{checkFailed || duplicates?.items.length ? t("仍然创建") : t("确认保存")}</Button>
+            {onMatchCreated && review.initial_jd && review.status === 'pending' && duplicates && !duplicates.items.length && !checkFailed &&
+              <Button type="primary" loading={busy} disabled={!scope} onClick={() => void submit(review, true)}>{t('保存并查看匹配')}</Button>}
+            <Button type={onMatchCreated && review.initial_jd && review.status === 'pending' ? 'default' : checkFailed || duplicates?.items.length ? "default" : "primary"} loading={busy} disabled={!scope || (!duplicates && !checkFailed)} onClick={() => void submit(review)}>{checkFailed || duplicates?.items.length ? t("仍然创建") : t("确认保存")}</Button>
           </Space>
-        </> : <Form form={form} layout="vertical" initialValues={{ status: initialStatus, jd_mode: 'later' }}>
+        </> : <Form form={form} layout="vertical" disabled={reading || busy}
+          initialValues={{ status: initialStatus, jd_mode: 'auto' }}
+          onValuesChange={values => {
+            for (const key of Object.keys(values)) edited.current.add(key);
+            if ('jd_text' in values) suggest(values.jd_text);
+            if ('jd_mode' in values) suggest(values.jd_mode === 'later' ? '' : form.getFieldValue('jd_text') ?? '');
+          }}>
+          <div className="op-intake-row">
+            <Form.Item name="jd_mode" label={t("JD 原文")}><Select options={[
+              { value: 'auto', label: t('粘贴岗位信息（可选）') },
+              { value: 'later', label: t("稍后补充 JD") },
+              { value: 'now', label: t("现在填写／粘贴 JD") },
+            ]} /></Form.Item>
+            {jdMode !== 'later' && <Form.Item noStyle shouldUpdate>
+              {() => <div className="op-intake-file">
+                <input hidden type="file" accept=".txt,.md" ref={fileInput} onChange={event => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file && !form.getFieldValue('jd_text')) void readFile(file);
+                }} />
+                <Button loading={reading} disabled={!scope || busy || reading || !!form.getFieldValue('jd_text')}
+                  onClick={() => fileInput.current?.click()}>{t('导入 TXT / MD')}</Button>
+              </div>}
+            </Form.Item>}
+          </div>
+          {jdMode !== 'later' &&
+            <Form.Item name="jd_text" rules={[
+              { required: jdMode === 'now', whitespace: true, message: t("请粘贴 JD 原文，或选择稍后补充") },
+              { validator: (_, value) => new TextEncoder().encode(value ?? '').length > JD_BYTES
+                ? Promise.reject(new Error(t('岗位原文最多 60,000 字节。'))) : Promise.resolve() },
+            ]} extra={t('本地识别标明的公司、岗位和链接。请核对下方内容，也可直接手填。')}>
+              <Input.TextArea aria-label={t("本版 JD 原文")} rows={4} placeholder={t('公司：星河科技 · 岗位：前端工程师（每项一行）')} />
+            </Form.Item>}
+          <div className="op-intake-row">
           <Form.Item name="company_name" label={t("公司")} rules={[{ required: true, whitespace: true, message: t("请输入公司名称") }]}><Input /></Form.Item>
           <Form.Item name="position_name" label={t("岗位")} rules={[{ required: true, whitespace: true, message: t("请输入岗位名称") }]}><Input /></Form.Item>
+          </div>
           <Form.Item name="status" label={t("投递阶段")}><Select options={STATUS_OPTIONS} /></Form.Item>
           {status === 'closed' && <Form.Item name="closed_reason" label={t("关闭原因")} rules={[{ required: true, whitespace: true, message: t("请输入关闭原因") }]}><Input.TextArea rows={2} /></Form.Item>}
           <Form.Item name="job_url" label={t("岗位链接")}><Input placeholder={t("仅保存，不访问来源网址")} /></Form.Item>
-          <Form.Item name="jd_mode" label={t("JD 原文")}><Select options={[{ value: 'later', label: t("稍后补充 JD") }, { value: 'now', label: t("现在填写／粘贴 JD") }]} /></Form.Item>
-          {jdMode === 'now' && <>
-            <Form.Item name="jd_text" label={t("本版 JD 原文")} rules={[{ required: true, whitespace: true, message: t("请粘贴 JD 原文，或选择稍后补充") }]}><Input.TextArea rows={6} /></Form.Item>
+          {jdMode !== 'later' && <div className="op-intake-row">
             <Form.Item name="source_url" label={t("本版 JD 来源（可选）")}><Input placeholder="https://..." /></Form.Item>
             <Button onClick={() => form.setFieldValue('source_url', form.getFieldValue('job_url') ?? '')}>{t("使用岗位链接作为本版来源")}</Button>
-          </>}
+          </div>}
           <Form.Item name="notes" label={t("备注")}><Input.TextArea rows={2} /></Form.Item>
-          <Space><Button onClick={close}>{t("取消")}</Button><Button type="primary" disabled={!scope} loading={busy} onClick={() => void prepare()}>{t("核对并检查重复")}</Button></Space>
+          <Space><Button onClick={close}>{t("取消")}</Button><Button type="primary" disabled={!scope || reading} loading={busy} onClick={() => void prepare()}>{t("核对并检查重复")}</Button></Space>
         </Form>}
         <Typography.Text type="secondary">{t("本地恢复记录被清除或换设备后，请先检查已有投递。")}</Typography.Text>
       </Space>

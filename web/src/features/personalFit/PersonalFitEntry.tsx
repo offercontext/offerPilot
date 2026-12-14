@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { t, useLocale } from '@/i18n';
 import type { Application } from '@/types/application';
 import type { Resume } from '@/types/resume';
@@ -9,6 +9,9 @@ import styles from './PersonalFitEntry.module.css';
 const FitDialog = lazy(() => import('./FitDialog'));
 
 export interface FitInputs {
+  onReviewResume?: (resume: Resume) => void;
+  requestOpen?: boolean;
+  consumeOpen?: () => void;
   application: Application;
   jd: string;
   jdVersionId: number;
@@ -26,6 +29,11 @@ export default function PersonalFitEntry(props: FitInputs) {
   // A selection and any later handoff must identify exactly one visible CV.
   const resumes = visibleResumes(props.resumes).filter(row => row.content_json);
   const ready = resumes.length > 0;
+  useEffect(() => {
+    if (!props.requestOpen) return;
+    if (ready) setOpen(true);
+    props.consumeOpen?.();
+  }, [props.requestOpen, props.consumeOpen, ready]);
   return <div className={styles.entry}>
     <svg viewBox="0 0 48 48" aria-hidden="true">
       {[0, 60, 120].map(angle => <ellipse key={angle} cx="24" cy="24" rx="21" ry="9.5"

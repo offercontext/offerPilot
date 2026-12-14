@@ -18,7 +18,7 @@ function recognitionConstructor(overrides: Record<string, unknown> = {}): Speech
     abort: vi.fn(),
     ...overrides,
   };
-  return Object.assign(vi.fn(() => recognition), {
+  return Object.assign(vi.fn(function SpeechRecognition() { return recognition; }), {
     available: vi.fn(),
     install: vi.fn(),
   }) as unknown as SpeechRecognitionConstructorLike;

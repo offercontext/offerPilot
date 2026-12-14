@@ -24,15 +24,14 @@
   --op-muted: #616b82;
   --op-muted-strong: #47526c;
   --op-layout-bg: #f5f6fa;
-  --op-surface: #fff;
+  --op-surface: #ffffff;
   --op-border: #e3e6f0;
   --op-border-strong: #d7dceb;
   --surface-sunken: #f7f8fc;
   --surface-hover: color-mix(in srgb, var(--op-tint) 60%, var(--op-surface));
   --surface-selected: var(--op-tint);
-  --op-focus-ring-color: var(--op-primary);
-  --ring: 0 0 0 3px color-mix(in srgb, var(--op-focus-ring-color) 18%, transparent);
-  --op-focus-ring: var(--ring);
+  --op-focus-ring-color: #5144d9;
+  --op-focus-ring: 0 0 0 3px var(--op-focus-ring-color);
   --op-control-height: 36px;
   --op-control-radius: 8px;
   --op-control-gap: 8px;
@@ -79,6 +78,8 @@
   --op-border: #34364d;
   --op-border-strong: #43465e;
   --surface-sunken: #24273b;
+  --op-focus-ring-color: #b7b0ff;
+  --op-focus-ring: 0 0 0 3px var(--op-focus-ring-color);
   --op-shadow-sm: 0 1px 3px #0002;
   --op-shadow-md: 0 4px 16px #0003;
   --op-shadow-lg: 0 18px 50px -14px #0009;
@@ -542,7 +543,7 @@ body {
 .knowledge-sources-search-input.ant-affix-wrapper:focus-within,
 .knowledge-sources-search-input.ant-input:focus {
   border-color: var(--op-primary) !important;
-  box-shadow: var(--ring) !important;
+  box-shadow: var(--op-focus-ring) !important;
 }
 
 /* ---- 左侧 Source 列表 ---- */

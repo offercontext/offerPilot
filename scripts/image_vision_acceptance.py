@@ -324,11 +324,11 @@ def run_acceptance(report_dir: Path, *, execute: bool = False,
             prefix="offerpilot-image-acceptance-"
         ) as temporary, ExitStack() as stack:
             from fastapi.testclient import TestClient
-            import litellm
             from offerpilot import api, config
             from offerpilot.ai import client as model_client
             from offerpilot.pilot_runtime import composition
 
+            litellm = model_client._load_provider_sdk()
             stack.enter_context(patch.object(litellm, "set_verbose", False))
             stack.enter_context(patch.object(litellm, "suppress_debug_info", True))
 
