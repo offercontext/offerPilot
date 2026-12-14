@@ -17,8 +17,8 @@ const picked = {
 
 it('saves only one explicit question and its two independent answers, never overwrites silently', async () => {
   expect(await readRetest()).toBeNull();
-  expect(await saveRetest(picked)).toBe(true);
-  expect(await saveRetest({ ...picked, archive: 54, first: '别的回答' })).toBe(false);
+  expect(await saveRetest(picked, 'workspace-A')).toBe(true);
+  expect(await saveRetest({ ...picked, archive: 54, first: '别的回答' }, 'workspace-A')).toBe(false);
   const card = (await readRetest())!;
   expect(card).toEqual({ ...picked, id: expect.any(String) });
   expect(await submitRetest(card.id, '我分别记录了前后指标')).toEqual({
@@ -30,7 +30,7 @@ it('saves only one explicit question and its two independent answers, never over
 });
 
 it('fails closed on stale workspace, stale identity, malformed content and storage errors', async () => {
-  await saveRetest(picked);
+  await saveRetest(picked, 'workspace-A');
   const card = (await readRetest())!;
   workspace.mockResolvedValue('workspace-B');
   expect(await readRetest()).toBeNull();
@@ -38,7 +38,7 @@ it('fails closed on stale workspace, stale identity, malformed content and stora
   await expect(deleteRetest(card.id)).rejects.toThrow();
   workspace.mockResolvedValue('workspace-A');
   expect(await readRetest()).toEqual(card);
-  await expect(saveRetest({ ...picked, payload: 'never store this' } as typeof picked)).rejects.toThrow();
+  await expect(saveRetest({ ...picked, payload: 'never store this' } as typeof picked, 'workspace-A')).rejects.toThrow();
   expect(await readRetest()).toEqual(card);
   const key = localStorage.key(0)!;
   localStorage.setItem(key, JSON.stringify({ ...card, unexpected: 'private' }));
@@ -54,4 +54,21 @@ it('uses a new scenario for the feedback type rather than emitting a score', () 
   expect(focusFor('pressure')).toBe('tradeoff');
   expect(focusFor('transfer')).toBe('transfer');
   expect(focusFor('opening')).toBe('contribution');
+});
+
+
+it('does not bind to the live workspace when provenance is unavailable or changes before a queued write', async () => {
+  await expect(saveRetest(picked, undefined)).rejects.toThrow();
+  expect(workspace).not.toHaveBeenCalled();
+  Object.defineProperty(navigator, 'locks', {
+    value: { request: async (key: string, work: () => Promise<boolean>) => {
+      expect(key).toBe('offerpilot.retest.v1.workspace-A');
+      workspace.mockResolvedValue('workspace-B');
+      return work();
+    } }, configurable: true,
+  });
+  try {
+    await expect(saveRetest(picked, 'workspace-A')).rejects.toThrow();
+    expect(localStorage.length).toBe(0);
+  } finally { Reflect.deleteProperty(navigator, 'locks'); }
 });

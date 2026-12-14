@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LOCALE_STORAGE_KEY, setLocale } from '@/i18n';
 import type { ApplicationSubmissionSnapshot } from '@/types/applicationOutcome';
+import { getApplicationCreationScope } from '@/services/applications';
 import PracticeEntry from './PracticeEntry';
 import InterviewPracticeHome from '@/components/InterviewPracticeHome';
 
@@ -11,6 +12,7 @@ vi.mock('@/services/applications', () => ({ getApplicationCreationScope: vi.fn(a
 vi.mock('@/services/adaptiveInterviewPractice', () => ({ listAdaptivePracticePlans: vi.fn(async () => []) }));
 
 const snapshot = {
+  workspaceScope: 'synthetic-workspace',
   id: 11, application_id: 12, jd_version_id: 17, resume_id: 21, jd_version_number: 1,
   jd_snapshot: '管理销售渠道。熟悉 Redis。',
   resume_snapshot: {
@@ -26,6 +28,7 @@ const network = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  vi.mocked(getApplicationCreationScope).mockResolvedValue('synthetic-workspace');
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addListener: vi.fn(), removeListener: vi.fn() });
   const getStyle = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation(node => getStyle(node));
@@ -173,4 +176,23 @@ it('saves exactly the confirmed answer and resumes a new scenario from independe
   expect(body()).toContain('原答：我们组优化了查询');
   expect(body()).toContain('新答：我负责记录基线，每天核对一轮');
   expect(network).not.toHaveBeenCalled();
+});
+
+
+it.each(['before selection', 'after selection'])('does not rebind an open workspace A review to B when scope changes %s', async timing => {
+  render();
+  await click('用投递版练习');
+  await click('开始追问');
+  input('仅工作区 A 的虚构回答');
+  await click('回答并继续');
+  for (let i = 0; i < 4; i++) await click('跳过这题');
+  if (timing === 'before selection') vi.mocked(getApplicationCreationScope).mockResolvedValue('unrelated-workspace');
+  await click('留作下次复测');
+  if (timing === 'after selection') vi.mocked(getApplicationCreationScope).mockResolvedValue('unrelated-workspace');
+  await click('保存这一题');
+  expect(localStorage.getItem('offerpilot.retest.v1.unrelated-workspace')).toBeNull();
+  expect(localStorage.getItem('offerpilot.retest.v1.synthetic-workspace')).toBeNull();
+  expect(body()).toContain('仅工作区 A 的虚构回答');
+  expect(body()).toContain('无法确认原工作区，未保存。');
+  expect(body()).not.toContain('已保存。可在「自主练习」中继续。');
 });

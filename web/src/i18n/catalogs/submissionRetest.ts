@@ -13,6 +13,7 @@ export default {
   "只在当前浏览器和工作区保存这道题及其回答，不保存其他问答或写入面试记录。工作区备份不包含这项复测。": "Save only this question and answer in this browser and workspace. Other answers and interview records are not saved or changed. Workspace backups do not include this retest.",
   "已保存。可在「自主练习」中继续。": "Saved. Continue from Independent practice.",
   "已有一项复测。请先到「自主练习」查看，或移除后再保存。": "You already have a retest. Open Independent practice to review or remove it before saving another.",
+  "无法确认原工作区，未保存。原回答仍在本窗口。请回到原工作区重新打开投递材料。": "Could not verify the original workspace. Nothing was saved and your answer is still here. Reopen the archived materials in the original workspace.",
   "保存失败，原回答仍在本窗口。": "Could not save. Your answer is still in this window.",
   "投递版复盘复测": "Application practice retest",
   "从上次留下的一题换个场景练，不用再找岗位或简历。": "Take a saved question into a new scenario without finding the job or resume again.",

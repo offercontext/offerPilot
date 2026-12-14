@@ -11,7 +11,7 @@ import {
   type Session, type Turn,
 } from './practice';
 import css from './Practice.module.css';
-import { focusFor, focusLabel, retestQuestion, saveRetest, type Retest } from './retest';
+import { focusFor, focusLabel, retestQuestion, RetestWorkspaceChanged, saveRetest, type Retest } from './retest';
 
 type Row = ApplicationSubmissionSnapshot;
 type Topic = Session['topic'];
@@ -72,7 +72,7 @@ function Review({ row, session, turns, replay, reset }: {
   const [copied, setCopied] = useState<'ok' | 'failed'>();
   const [pick, setPick] = useState<Omit<Retest, 'id' | 'second'>>();
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<'saved' | 'existing' | 'error'>();
+  const [message, setMessage] = useState<'saved' | 'existing' | 'workspace' | 'error'>();
   const names = labels();
   const review = notes(session, turns);
   const active = review.findIndex(item => item.revisit);
@@ -113,9 +113,9 @@ function Review({ row, session, turns, replay, reset }: {
         if (saving) return;
         setSaving(true); setMessage(undefined);
         try {
-          if (await saveRetest(pick)) { setPick(undefined); setMessage('saved'); }
+          if (await saveRetest(pick, row.workspaceScope)) { setPick(undefined); setMessage('saved'); }
           else setMessage('existing');
-        } catch { setMessage('error'); }
+        } catch (error) { setMessage(error instanceof RetestWorkspaceChanged ? 'workspace' : 'error'); }
         finally { setSaving(false); }
       }}>
       <p>{t('只在当前浏览器和工作区保存这道题及其回答，不保存其他问答或写入面试记录。工作区备份不包含这项复测。')}</p>
@@ -123,6 +123,7 @@ function Review({ row, session, turns, replay, reset }: {
       <p>{pick.question}</p>
       <blockquote className={css.retestAnswer}>{pick.first}</blockquote>
       {message === 'existing' && <p role="alert">{t('已有一项复测。请先到「自主练习」查看，或移除后再保存。')}</p>}
+      {message === 'workspace' && <p role="alert">{t('无法确认原工作区，未保存。原回答仍在本窗口。请回到原工作区重新打开投递材料。')}</p>}
       {message === 'error' && <p role="alert">{t('保存失败，原回答仍在本窗口。')}</p>}
     </Modal>}
   </section>;

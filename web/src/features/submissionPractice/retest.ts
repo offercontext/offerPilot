@@ -57,11 +57,15 @@ function decode(raw: string | null) {
   return r as Retest;
 }
 
+export class RetestWorkspaceChanged extends Error {}
+
+const validScope = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
+
 async function currentKey() {
   // Existing workspace identity distinguishes separate data stores. Never use
   // an unscoped fallback, or a stale modal, to read another workspace's card.
   const scope = await getApplicationCreationScope();
-  if (typeof scope !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(scope)) throw new Error('retest_workspace');
+  if (!validScope(scope)) throw new Error('retest_workspace');
   return keyPrefix + scope;
 }
 
@@ -76,15 +80,19 @@ async function update<T>(apply: (key: string, existing: Retest | null) => T) {
   return navigator.locks ? navigator.locks.request(key, change) : change();
 }
 
-export async function saveRetest(input: Omit<Retest, 'id' | 'second'>) {
-  const card = { ...input, id: newRequestId() };
-  const json = JSON.stringify(card);
+export async function saveRetest(input: Omit<Retest, 'id' | 'second'>, sourceScope: string | undefined) {
+  if (!validScope(sourceScope)) throw new RetestWorkspaceChanged();
+  const key = keyPrefix + sourceScope;
+  const json = JSON.stringify({ ...input, id: newRequestId() });
   decode(json);
-  return update((key, existing) => {
-    if (existing) return false;
+  const change = async () => {
+    // A caller may have waited for another tab to release the lock.
+    if (await currentKey() !== key) throw new RetestWorkspaceChanged();
+    if (decode(localStorage.getItem(key))) return false;
     localStorage.setItem(key, json);
     return true;
-  });
+  };
+  return navigator.locks ? navigator.locks.request(key, change) : change();
 }
 
 export function submitRetest(id: string, reply: string) {
