@@ -1,0 +1,25 @@
+docs/BUGS.md
+  s_7f2bc75bf7c269::t_c9adfb3656f733 8-37
+scripts/test_shards/gate.py
+  s_7f2bc75bf7c269::t_4695772e31128f 18,26,28-34,129-161,164
+scripts/test_shards/refresh_durations.py
+  s_7f2bc75bf7c269::t_d29cc28bd14e5b 4-5,13,18-21,34-43,59-60,75,111-112,122-298,300-306
+tests/test_complete_pytest_shards.py
+  s_7f2bc75bf7c269::t_feead0e01202c3 12,634-637,652-653,657-660,684-688,801-1197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "e2ba0581b1e241a47f22a795afa442545f83ee00",
+  "prompts": {},
+  "sessions": {
+    "s_7f2bc75bf7c269": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f3fc9-102a-7c12-bd59-7b0c567c26b6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wuboxin <wuboxin@xiaohongshu.com>"
+    }
+  }
+}
