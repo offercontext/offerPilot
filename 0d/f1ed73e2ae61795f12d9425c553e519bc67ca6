@@ -5,6 +5,11 @@ AGENTS.md
   s_7f2bc75bf7c269::t_3160a3604cde93 14
   s_7f2bc75bf7c269::t_c272298bad4db6 16
   s_7f2bc75bf7c269::t_5e7b3c53cc1ced 22
+web/src/components/ResumeLibraryView.module.css
+  s_1fea66e1b84b8e::t_c53ee366bbe8a2 25
+tests/test_resumes_api.py
+  s_1fea66e1b84b8e::t_8037b1985b0094 81,83
+  s_1fea66e1b84b8e::t_b22d93eb126dbe 91
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -12,6 +17,14 @@ AGENTS.md
   "base_commit_sha": "0df1ed73e2ae61795f12d9425c553e519bc67ca6",
   "prompts": {},
   "sessions": {
+    "s_1fea66e1b84b8e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f3fc1-daa4-77d1-9e1e-a46e0f1580f8",
+        "model": "gpt-5.5"
+      },
+      "human_author": "wuboxin <wuboxin@xiaohongshu.com>"
+    },
     "s_7f2bc75bf7c269": {
       "agent_id": {
         "tool": "codex",
