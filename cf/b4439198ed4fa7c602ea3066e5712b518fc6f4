@@ -1,0 +1,19 @@
+tests/test_chat_api.py
+  s_7f2bc75bf7c269::t_5ddde414bdcae5 47,60,160,189-190,200-201,212,249,254,263,267,279,287,300,307,323,330,347,352,360,368,390,397,429,433,479,507,546-547,549,552,558,569-570,572,579,590
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "cfb4439198ed4fa7c602ea3066e5712b518fc6f4",
+  "prompts": {},
+  "sessions": {
+    "s_7f2bc75bf7c269": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f3fc9-102a-7c12-bd59-7b0c567c26b6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wuboxin <wuboxin@xiaohongshu.com>"
+    }
+  }
+}
