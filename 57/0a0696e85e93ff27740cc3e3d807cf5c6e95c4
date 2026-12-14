@@ -1,0 +1,135 @@
+.github/workflows/backup-restore.yml
+  s_7f2bc75bf7c269::t_465ab340da8445 13,39
+.github/workflows/desktop-windows.yml
+  s_7f2bc75bf7c269::t_586d6a5d6e8cae 302,363,395,404-409,411,422
+.github/workflows/interview-realtime-voice.yml
+  s_7f2bc75bf7c269::t_87991cdeb36df8 1-41
+README.md
+  s_7f2bc75bf7c269::t_f28a0343caab59 189-190
+docs/BUGS.md
+  s_7f2bc75bf7c269::t_9a50997276bb17 8-17
+docs/architecture/code-map/interview-mock.md
+  s_7f2bc75bf7c269::t_5938ce83ecb2c7 27-30
+docs/architecture/decisions/0020-scope-realtime-interview-voice.md
+  s_7f2bc75bf7c269::t_87f3cb41145322 1-41
+docs/architecture/decisions/README.md
+  s_7f2bc75bf7c269::t_95fd81101be585 8-11,60
+docs/architecture/desktop-validation.md
+  s_7f2bc75bf7c269::t_d7a1e9b2c736b9 76
+docs/superpowers/specs/2026-08-13-voice-mock-interview-design.md
+  s_7f2bc75bf7c269::t_9c208c3e4ca277 3-4
+docs/superpowers/specs/2026-08-15-continuous-voice-interview-design.md
+  s_7f2bc75bf7c269::t_75ecc2d77eba9a 3-4
+scripts/test_shards/gate.py
+  s_7f2bc75bf7c269::t_551b8e39d65779 26,28-30,133
+scripts/test_shards/refresh_durations.py
+  s_7f2bc75bf7c269::t_6bb3f2394df556 6,12,189-286,386,390,400-402
+src/offerpilot/api.py
+  s_7f2bc75bf7c269::t_578a048595ec5b 126-127,1095,1100-1104,1357-1359,1458-1461,7113,7116-7118,7120-7124,7274,7277-7279,7281-7285,9058-9060
+src/offerpilot/backup_archive.py
+  s_7f2bc75bf7c269::t_5c19364f01feec 107-111,120,141-193,208,217-224
+src/offerpilot/backup_export.py
+  s_7f2bc75bf7c269::t_d8ddb03f9a5b9d 14,38-40
+src/offerpilot/db.py
+  s_7f2bc75bf7c269::t_9597e445b8eeb0 121-124
+src/offerpilot/interview_voice/__init__.py
+  s_7f2bc75bf7c269::t_a7dcdce6693faf 1
+src/offerpilot/interview_voice/admission.py
+  s_7f2bc75bf7c269::t_744460076cfe0a 1-148
+src/offerpilot/interview_voice/repository.py
+  s_7f2bc75bf7c269::t_b7a9022ffada0b 1-172
+src/offerpilot/interview_voice/routes.py
+  s_7f2bc75bf7c269::t_8a068f47d117bf 1-142
+src/offerpilot/models.py
+  s_7f2bc75bf7c269::t_2d7f88609f4d4f 22,1283-1324
+src/offerpilot/repositories/mock_interviews.py
+  s_7f2bc75bf7c269::t_6175694eb78668 34-36,266-267,272-274,290,292,300
+tests/test_backup_config_concurrency.py
+  s_7f2bc75bf7c269::t_d1d2d79106d38c 8,10
+tests/test_backup_install.py
+  s_7f2bc75bf7c269::t_7346614e28ae79 4,7,15-31,35,37-41
+tests/test_backup_restore_api.py
+  s_7f2bc75bf7c269::t_736ea627089fbe 12,14
+tests/test_complete_pytest_shards.py
+  s_7f2bc75bf7c269::t_c23e489bcf0f7c 674,677,679,796-798,807,1156-1164,1201,1213-1295
+tests/test_desktop_integration_ci.py
+  s_7f2bc75bf7c269::t_0adb28d5deec88 86-96,111-113
+tests/test_interview_voice_api.py
+  s_7f2bc75bf7c269::t_dbb10a3e5aaf89 1-175
+tests/test_interview_voice_sessions.py
+  s_7f2bc75bf7c269::t_9c7b6441875a8a 1-179
+tests/test_memory_metadata_backup.py
+  s_7f2bc75bf7c269::t_19d2c3de052667 28-30,67
+tests/test_windows_workflow_routing.py
+  s_7f2bc75bf7c269::t_6216bb55b0f4e3 139-141,146-148,153
+voice-runtime/.gitignore
+  s_7f2bc75bf7c269::t_9189a49b311a34 1-8
+voice-runtime/README.md
+  s_7f2bc75bf7c269::t_6827527bdf869e 1-56
+voice-runtime/pyproject.toml
+  s_7f2bc75bf7c269::t_277b0afe748ce5 1-35
+voice-runtime/scripts/download_models.py
+  s_7f2bc75bf7c269::t_4c209f6cf8c707 1-57
+voice-runtime/scripts/evaluate_turns.py
+  s_7f2bc75bf7c269::t_5f5f4b303305d9 1-161
+voice-runtime/src/offerpilot_voice/__init__.py
+  s_7f2bc75bf7c269::t_77be090f292be0 1
+voice-runtime/src/offerpilot_voice/engine.py
+  s_7f2bc75bf7c269::t_31383456c01cf8 1-165
+voice-runtime/src/offerpilot_voice/models.py
+  s_7f2bc75bf7c269::t_f57d48b3f7be16 1-102
+voice-runtime/src/offerpilot_voice/server.py
+  s_7f2bc75bf7c269::t_642cfef4957166 1-318
+voice-runtime/tests/test_engine.py
+  s_7f2bc75bf7c269::t_5a5c6e4b910054 1-156
+voice-runtime/tests/test_webrtc.py
+  s_7f2bc75bf7c269::t_6d98aa2482a73c 1-131
+voice-runtime/uv.lock
+  s_7f2bc75bf7c269::t_faa67ae91821ab 1-2071
+web/src/features/interviewReadiness/InterviewReadinessCenter.tsx
+  s_7f2bc75bf7c269::t_76ef2fa5fd5a5e 583,587-590
+web/src/features/interviewStudio/InterviewStudio.test.tsx
+  s_7f2bc75bf7c269::t_70c9c4c8f8b248 8,31-35,129-150
+web/src/features/interviewStudio/InterviewStudio.tsx
+  s_7f2bc75bf7c269::t_f3b15b67f5f599 22,35-36,251-259,322-323,331-349,421,463-464,634-639,713,723-735,786,789-806,808,811-813,821,828,830,848,850,856,860,972,983,1023,1031-1032,1077,1093,1124-1129,1132,1141-1153,1158,1170
+web/src/features/interviewStudio/RealtimeVoicePanel.test.tsx
+  s_7f2bc75bf7c269::t_4afa14b943f214 1-57
+web/src/features/interviewStudio/RealtimeVoicePanel.tsx
+  s_7f2bc75bf7c269::t_4388a9b9f56fdc 1-69
+web/src/features/interviewStudio/interviewStudioController.ts
+  s_7f2bc75bf7c269::t_b184d0fb974083 1-2,32,40,83-85,93
+web/src/features/jobMail/jobMailProxy.test.ts
+  s_7f2bc75bf7c269::t_cee72739d96a31 16
+web/src/features/mockInterviewVoice/interviewVoiceProxy.test.ts
+  s_7f2bc75bf7c269::t_377d0087ad4793 1-23
+web/src/features/mockInterviewVoice/realtimeVoiceController.test.ts
+  s_7f2bc75bf7c269::t_f0234f1419871f 1-164
+web/src/features/mockInterviewVoice/realtimeVoiceController.ts
+  s_7f2bc75bf7c269::t_873fa3140466a4 1-269
+web/src/i18n/catalogs/realtimeVoice.ts
+  s_7f2bc75bf7c269::t_6bac4621b65a9a 1-73
+web/src/services/interviewVoice.ts
+  s_7f2bc75bf7c269::t_136cb74734aa9a 1-50
+web/src/services/mockInterviews.ts
+  s_7f2bc75bf7c269::t_a80eae8f2485f3 6,135,138
+web/src/types/mockInterview.ts
+  s_7f2bc75bf7c269::t_a7405d98943d09 1-9,14-18
+web/vite.config.ts
+  s_7f2bc75bf7c269::t_1e2a5c6e9f19a7 17,21-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "570a0696e85e93ff27740cc3e3d807cf5c6e95c4",
+  "prompts": {},
+  "sessions": {
+    "s_7f2bc75bf7c269": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f3fc9-102a-7c12-bd59-7b0c567c26b6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wuboxin <wuboxin@xiaohongshu.com>"
+    }
+  }
+}
