@@ -196,3 +196,33 @@ it.each(['before selection', 'after selection'])('does not rebind an open worksp
   expect(body()).toContain('无法确认原工作区，未保存。');
   expect(body()).not.toContain('已保存。可在「自主练习」中继续。');
 });
+
+it('keeps the same archived measurement prompt through explicit save and reopening independent practice', async () => {
+  act(() => root.render(<PracticeEntry row={snapshot} objective="verify_impact" />));
+  await click('用投递版练习');
+  await click('开始追问');
+  const question = document.querySelector('h3[aria-live="polite"]')!.textContent;
+  const answer = '我不确定是否保留了基线。我会查相同流量在发布前后的日志。';
+  input(answer);
+  await click('回答并继续');
+  expect(body()).toContain('哪一步是自己参与的');
+  for (let i = 0; i < 4; i++) await click('跳过这题');
+  expect(body()).toContain('有待核实');
+  const first = [...document.querySelectorAll('details')].find(node => node.textContent?.includes(answer))!;
+  await act(async () => { first.open = true; });
+  await click('留作下次复测');
+  expect(body()).toContain('说明指标和验证方法');
+  expect(localStorage.length).toBe(0);
+  await click('保存这一题');
+  expect(JSON.parse(localStorage.getItem('offerpilot.retest.v1.synthetic-workspace')!)).toMatchObject({
+    archive: snapshot.id, focus: 'measurement', question, first: answer,
+  });
+  await act(async () => root.unmount());
+  document.body.replaceChildren();
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+  await act(async () => root.render(<InterviewPracticeHome />));
+  await click('打开复测');
+  expect(body()).toContain('选基线');
+  expect(body()).not.toContain(answer);
+  expect(network).not.toHaveBeenCalled();
+});

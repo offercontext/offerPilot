@@ -97,3 +97,34 @@ describe('practice with the exact submitted version', () => {
     expect(review[1].advice).not.toBe(review[2].advice);
   });
 });
+
+describe('retesting the chosen verification objective', () => {
+  const session = { ...exercise(), objective: 'verify_impact' as const };
+  it.each([
+    ['我没有可核对的数据。我会查发布前后的日志。', '提及验证线索'],
+    ['我不确定是否保留了可核对的数据。我会查发布前后的日志。', '有待核实'],
+    ["I'm not sure we retained a baseline. I'd check the same workload before and after the release.", '有待核实'],
+  ])('retains the measurement question when evidence is missing: %s', (answer, signal) => {
+    const first = { ...ask(session, [])!, answer };
+    expect(first.kind).toBe('measurement');
+    expect(notes(session, [first])[0]).toMatchObject({ signal, retestKind: 'measurement' });
+  });
+
+  it('retests a separately selected responsibility question without changing the verification question', () => {
+    const first = { ...ask(session, [])!, answer: '这部分不是我负责的。' };
+    const boundary = { ...ask(session, [first])!, answer: '我只负责记录交付时间。' };
+    expect(boundary.kind).toBe('boundary');
+    expect(notes(session, [first, boundary]).map(q => q.retestKind)).toEqual(['measurement', 'boundary']);
+    const general = exercise();
+    const opening = { ...ask(general, [])!, answer: '这部分不是我负责的。' };
+    expect(opening.kind).toBe('opening');
+    expect(notes(general, [opening])[0].retestKind).toBe('boundary');
+  });
+
+  it('does not let later ownership evidence or a changed number replace the explicitly chosen measurement target', () => {
+    const first = { ...ask(session, [])!, answer: '团队做了缓存。' };
+    const later: Turn = { kind: 'ownership', quote: '', question: '你做了什么？', answer: '我实现了随机过期策略。' };
+    expect(notes(session, [first, later])[0].retestKind).toBe('measurement');
+    expect(notes(session, [{ ...first, answer: '我记得是 70ms。' }])[0].retestKind).toBe('reconcile');
+  });
+});

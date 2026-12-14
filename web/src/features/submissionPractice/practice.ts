@@ -142,21 +142,24 @@ export function notes(session: Session, turns: Turn[]) {
     const number = answer && different(stated, metrics(answer).filter(value => !mentioned.has(normalized(value))));
     if (number) mentioned.add(normalized(number));
     const uncertain = !!answer && unsure.test(answer);
+    // An explicit focus belongs to this question, not to keywords in its answer.
+    // Adaptive follow-ups and their own retests can still cover responsibility.
+    const chosenMeasurement = index === 0 && session.objective === 'verify_impact' && kind === 'measurement';
     const follow = turns[index + 1];
     const reply = follow?.answer;
     const revisited = reply && !unsure.test(reply);
-    if (answer && !uncertain && !number && revisited && follow.kind === 'ownership' && individual.test(reply)) {
+    if (!chosenMeasurement && answer && !uncertain && !number && revisited && follow.kind === 'ownership' && individual.test(reply)) {
       return { index, signal: t('第 {n} 问补充了个人动作', { n: index + 2 }),
         advice: t('下次开场就把团队目标和自己完成的那一步放在一起讲。'), retestKind: 'ownership' as const, revisit: false };
     }
     const advice = number && revisited && follow.kind === 'reconcile'
       ? t('对照第 {n} 问的解释，核实两组数字的来源和时间范围。', { n: index + 2 })
-      : number ? next.reconcile : uncertain ? next.boundary
+      : number ? next.reconcile : uncertain && !chosenMeasurement ? next.boundary
         : kind === 'opening' && answer && !individual.test(answer) ? next.ownership : next[kind];
     const signal = !answer ? t('已跳过') : uncertain ? t('有待核实') : number ? t('数字口径待核对')
       : kind === 'opening' && !individual.test(answer) ? t('再讲讲本人负责的部分')
         : proof.test(answer) ? t('提及验证线索') : t('已作答');
-    const retestKind = number ? 'reconcile' : uncertain ? 'boundary' : kind;
+    const retestKind = number ? 'reconcile' : uncertain && !chosenMeasurement ? 'boundary' : kind;
     return { index, signal, advice, retestKind, revisit: !answer || uncertain || !!number };
   });
 }
