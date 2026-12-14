@@ -83,7 +83,7 @@ export default {
   "暂时无法读取复盘依据。": "Review evidence is temporarily unavailable.",
   "截至": "As of",
   "查看统计口径": "How this is counted",
-  "时间段和岗位筛选仅影响本次复盘。按当前岗位名称精确筛选，岗位数按投递编号去重。": "Time and job filters apply only to this review. Roles match current job titles exactly. Distinct jobs are counted by application ID.",
+  "时间段和岗位筛选仅影响本次复盘。岗位名称精确匹配；同公司、同岗位且保存了完全相同的招聘链接时，只算一个岗位。投递档案和结果仍分别保留。": "Filters apply only to this review. Job titles match exactly. Records count as one job when employer, role, and saved posting link match exactly. Submission archives and outcomes are kept separately.",
   "投递按档案的实际投递时间计数。面试仅计已标记完成且安排时间已到的场次，不凭阶段推断，也不自动归到某份简历。": "Submissions use their archived submission dates. Only completed interviews whose scheduled time has arrived count. No interview is inferred from the stage or assigned to a resume.",
   "结果按发生时间计数，须关联同一投递的档案且不早于投递。未记录结果与明确记录的暂无回复分开计算。": "Results use their occurrence dates and must belong to the same application and follow its submission. Missing results and explicit no-response records are counted separately.",
   "反馈标签来自记录者。同一阶段至少两个岗位的未通过记录都有反馈原文和相同标签，才提示重复主题。优先展示涉及岗位多的主题，数量相同时优先展示近期反馈。": "A theme requires unsuccessful outcomes for at least two jobs at the same stage with feedback and the same user-added tag. Themes covering more jobs take priority. Recent feedback breaks ties.",

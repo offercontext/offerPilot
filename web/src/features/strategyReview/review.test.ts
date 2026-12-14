@@ -150,3 +150,55 @@ describe('next experiment based only on attributable history', () => {
     expect(deriveReview(sample([]), apps, '').step).toBeUndefined();
   });
 });
+
+const firstRound = '2026-10-28T10:00:00Z';
+const secondRound = '2026-11-19T10:00:00Z';
+const advanced = (id: number, eventId: number | null, when = firstRound) => ({
+  ...outcome(id, { result: 'advanced', occurred_at: when, has_external_feedback: false }),
+  interview_event_id: eventId,
+});
+const rejected = (id: number, eventId: number) => ({
+  ...outcome(id, { occurred_at: secondRound }),
+  interview_event_id: eventId,
+});
+
+it('keeps the same later interview evidence and exact archived practice in 30 and 90 days', () => {
+  const mine = rejected(17, 123);
+  const theirs = rejected(18, 456);
+  const recent = sample([
+    { ...archive(71, 1, mine), in_period: false },
+    { ...archive(72, 2, theirs), in_period: false },
+  ]);
+  const extended: ReviewData = {
+    ...recent, period: '90d', since: '2026-09-02T16:30:00Z',
+    archives: [
+      { ...archive(71, 1, mine, advanced(9, 122)), submitted_at: '2026-10-10T10:00:00Z' },
+      { ...archive(72, 2, theirs, advanced(10, 455)), submitted_at: '2026-10-11T10:00:00Z' },
+    ],
+  };
+  const outcomes = recent.archives.map((row, index) => ({ ...row, submitted_at: extended.archives[index].submitted_at }));
+  const short = deriveReview({ ...recent, archives: outcomes }, apps, '');
+  const long = deriveReview(extended, apps, '');
+  expect(long.outcomes).toHaveLength(4);
+  for (const report of [short, long]) {
+    expect(report.step?.kind).toBe('theme');
+    expect(report.step?.title).toContain('技术深度');
+    expect(report.step?.facts.flatMap(f => f.kind === 'outcome' ? [f.result.id] : [])).toEqual([18, 17]);
+    expect(rehearsalSources(report.step).flatMap(f => f.kind === 'submission' ? [f.archive.id] : [])).toEqual([72, 71]);
+  }
+});
+
+it.each([
+  ['same interview', advanced(9, 123)],
+  ['unknown event', advanced(9, null)],
+  ['invalid event', advanced(9, -1)],
+  ['reversed chronology', advanced(9, 122, '2026-11-20T10:00:00Z')],
+  ['same recorded instant', advanced(9, 122, secondRound)],
+  ['different kind of result', { ...advanced(9, 122), result: 'withdrawn' as const }],
+] as const)('retains conservative review for %s', (_label, conflicting) => {
+  const data = sample([archive(71, 1, rejected(17, 123), conflicting), archive(72, 2, rejected(18, 456))]);
+  const report = deriveReview(data, apps, '');
+  expect(report.outcomes).toHaveLength(3);
+  expect(report.step?.kind).toBe('inspect');
+  expect(rehearsalSources(report.step)).toEqual([]);
+});

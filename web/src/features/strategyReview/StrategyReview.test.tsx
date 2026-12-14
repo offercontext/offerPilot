@@ -224,3 +224,38 @@ it('does not recommend practice twice from duplicate records for the same saved 
   expect(body()).toContain('档案 #6');
   expect(body()).toContain('档案 #8');
 });
+
+it('retains the exact later-feedback practice sources when an older advance enters the selected window', async () => {
+  const filed = '2026-10-10T01:00:00Z';
+  const prior = '2026-11-01T01:00:00Z';
+  const selected = [3, 4].map((app, index) => ({
+    ...record, application_id: app, id: 6 + 2 * index,
+    submitted_at: filed, outcomes: [{
+      ...record.outcomes[0], id: 22 + index, interview_event_id: 200 + index,
+    }],
+  }));
+  api.review.mockImplementation(async period => ({
+    ...report, period,
+    archives: selected.map((row, index) => ({
+      ...row, in_period: period === '90d',
+      outcomes: period === '30d' ? row.outcomes : [...row.outcomes, {
+        ...record.outcomes[0], id: 12 + index, interview_event_id: 100 + index,
+        occurred_at: prior, result: 'advanced', has_external_feedback: false,
+      }],
+    })),
+  }));
+  await render();
+  for (const period of ['近 30 天', '近 90 天']) {
+    if (period === '近 90 天') await click(period);
+    await waitFor('先核对「技术深度」相关反馈');
+    await click('选一份投递版练习');
+    const options = Array.from(document.querySelectorAll('article')).filter(
+      node => node.textContent?.includes('选这份档案'),
+    );
+    expect(options).toHaveLength(2);
+    expect(options.map(node => node.textContent?.match(/档案 #\d+/)?.[0]).sort()).toEqual(['档案 #6', '档案 #8']);
+    expect(api.histories).not.toHaveBeenCalled();
+    expect(api.results).not.toHaveBeenCalled();
+    await act(async () => document.querySelector<HTMLButtonElement>('.ant-modal-close')!.click());
+  }
+});

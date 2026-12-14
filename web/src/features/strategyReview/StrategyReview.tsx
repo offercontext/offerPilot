@@ -129,7 +129,7 @@ export default function StrategyReview({ apps, openJob }: Props) {
         <div className={css.footer}>
           <span><CheckCircleOutlined aria-hidden />{data.since ? momentLabel(data.since) + ' – ' : t('截至')} {momentLabel(data.as_of)}</span>
           <details><summary>{t('查看统计口径')}</summary>
-            <p>{t('时间段和岗位筛选仅影响本次复盘。按当前岗位名称精确筛选，岗位数按投递编号去重。')}</p>
+            <p>{t('时间段和岗位筛选仅影响本次复盘。岗位名称精确匹配；同公司、同岗位且保存了完全相同的招聘链接时，只算一个岗位。投递档案和结果仍分别保留。')}</p>
             <p>{t('投递按档案的实际投递时间计数。面试仅计已标记完成且安排时间已到的场次，不凭阶段推断，也不自动归到某份简历。')}</p>
             <p>{t('结果按发生时间计数，须关联同一投递的档案且不早于投递。未记录结果与明确记录的暂无回复分开计算。')}</p>
             <p>{t('反馈标签来自记录者。同一阶段至少两个岗位的未通过记录都有反馈原文和相同标签，才提示重复主题。优先展示涉及岗位多的主题，数量相同时优先展示近期反馈。')}</p>

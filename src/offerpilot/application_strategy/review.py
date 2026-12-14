@@ -31,6 +31,7 @@ class ReviewOutcome:
     occurred_at: str
     has_external_feedback: bool
     feedback_tags: list[str]
+    interview_event_id: int | None
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,7 @@ def _tags(value: str) -> list[str]:
 def _archives(session: Session, since: datetime, end: datetime) -> list[ReviewArchive]:
     archive = ApplicationSubmissionSnapshot
     outcome = ApplicationOutcome
+    linked = ApplicationEvent
     # Select a result only through its own submission. A new result on last
     # month's archive is relevant, but does not create a submission this month.
     eligible = and_(
@@ -117,6 +119,7 @@ def _archives(session: Session, since: datetime, end: datetime) -> list[ReviewAr
             outcome.occurred_at,
             func.length(func.trim(outcome.feedback_text, " \t\r\n\v\f\u00a0\u3000")) > 0,
             outcome.feedback_tags_json,
+            linked.id,
         )
         .select_from(archive)
         .join(Application, Application.id == archive.application_id)
@@ -128,6 +131,15 @@ def _archives(session: Session, since: datetime, end: datetime) -> list[ReviewAr
             ),
         )
         .outerjoin(outcome, eligible)
+        .outerjoin(
+            linked,
+            and_(
+                linked.id == outcome.application_event_id,
+                linked.application_id == archive.application_id,
+                linked.event_type == "interview",
+                outcome.stage == "interview",
+            ),
+        )
         .where(
             Application.deleted_at.is_(None),
             archive.submitted_at <= end,
@@ -153,6 +165,7 @@ def _archives(session: Session, since: datetime, end: datetime) -> list[ReviewAr
         occurred,
         feedback,
         tags,
+        interview_event_id,
     ) in session.execute(query):
         if sid not in grouped:
             grouped[sid] = ReviewArchive(sid, app, resume, jd, _iso(stamp), stamp >= since)
@@ -165,6 +178,7 @@ def _archives(session: Session, since: datetime, end: datetime) -> list[ReviewAr
                     _iso(occurred),
                     bool(feedback),
                     _tags(tags),
+                    interview_event_id,
                 )
             )
     return list(grouped.values())

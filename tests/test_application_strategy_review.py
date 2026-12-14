@@ -209,6 +209,7 @@ def test_api_keeps_only_allowed_metadata_and_respects_ownership(tmp_path: Path) 
                 "occurred_at": "2024-01-01T00:00:00Z",
                 "feedback_tags": ["communication"],
                 "has_external_feedback": True,
+                "interview_event_id": None,
             }
         ]
         assert all(
@@ -257,3 +258,60 @@ def test_review_is_on_the_authenticated_workspace_api(tmp_path: Path) -> None:
         assert client.get(URL).status_code == 401
         result = client.get(URL, headers={"Authorization": "Bearer test-only"})
         assert result.status_code == 200 and result.json()["interviews"] == []
+
+
+def test_strategy_outcome_projects_only_exact_owned_interview_event(tmp_path: Path) -> None:
+    factory, app, resume, jd, _ = _fixture(tmp_path)
+    repo = ApplicationOutcomesRepository(factory)
+    when = datetime(2026, 11, 10, 10, tzinfo=timezone.utc)
+    submitted = repo.create_snapshot(
+        SubmissionSnapshotCreate(app.id, resume.id, jd.id, None, when, "", "ui", uuid4().hex)
+    ).value
+    with factory() as session:
+        other = Application(company_name="另一个", position_name="另一岗位")
+        session.add(other)
+        session.flush()
+        ids = []
+        for kind, owner, offset in [
+            ("interview", app.id, 2), ("interview", app.id, 20),
+            ("written_test", app.id, 3), ("interview", other.id, 3),
+        ]:
+            row = ApplicationEvent(
+                application_id=owner, event_type=kind, round=len(ids) + 1, status="done",
+                scheduled_at=(when + timedelta(days=offset)).replace(tzinfo=None),
+                notes="不能泄露的日程原文",
+            )
+            session.add(row)
+            session.flush()
+            ids.append(row.id)
+        session.commit()
+
+    def record(stage: str, result: str, days: int) -> int:
+        return repo.create_outcome(
+            OutcomeCreate(
+                app.id, submitted.id, None, stage, result, "", "", "", (),
+                when + timedelta(days=days), "ui", uuid4().hex,
+            )
+        ).value.id
+
+    first, last, wrong_kind, wrong_owner, other_stage = [
+        record(stage, result, days) for stage, result, days in [
+            ("interview", "advanced", 3), ("interview", "rejected", 22),
+            ("interview", "rejected", 7), ("interview", "rejected", 8),
+            ("written_test", "rejected", 9),
+        ]
+    ]
+    missing = record("interview", "rejected", 10)
+    with factory() as session:
+        for oid, eid in zip((first, last, wrong_kind, wrong_owner, other_stage), (*ids, ids[0]), strict=True):
+            session.execute(
+                text("UPDATE application_outcomes SET application_event_id=:eid WHERE id=:oid"),
+                {"eid": eid, "oid": oid},
+            )
+        session.commit()
+    review = read_review(factory, "90d", now=NOW)
+    assert len(review.archives) == 1
+    assert {row.id: row.interview_event_id for row in review.archives[0].outcomes} == {
+        first: ids[0], last: ids[1], wrong_kind: None, other_stage: None, missing: None,
+    }
+    assert "日程原文" not in str(review)

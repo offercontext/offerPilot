@@ -49,6 +49,19 @@ const byNewest = (a: Outcome, b: Outcome) => Date.parse(b.result.occurred_at) - 
   || b.result.id - a.result.id;
 const stages: ApplicationOutcomeStage[] = ['screening', 'written_test', 'interview'];
 
+// Distinct owned interview events let a prior advance and later rejection
+// coexist, but only within one exact submission. Never infer a round from dates.
+function isPriorInterviewProgress(earlier: Outcome, later: Outcome) {
+  const first = earlier.result.interview_event_id;
+  const next = later.result.interview_event_id;
+  return earlier.result.result === 'advanced' && earlier.result.stage === 'interview'
+    && later.result.stage === 'interview' && earlier.app.id === later.app.id
+    && earlier.archive.id === later.archive.id
+    && typeof first === 'number' && Number.isSafeInteger(first) && first > 0
+    && typeof next === 'number' && Number.isSafeInteger(next) && next > 0 && next !== first
+    && Date.parse(earlier.result.occurred_at) < Date.parse(later.result.occurred_at);
+}
+
 // A tag belongs to a user-entered record, not necessarily to a particular
 // sentence of feedback. A repeated tag is a prompt to inspect, never a cause.
 function recurring(outcomes: Outcome[]): Step | undefined {
@@ -56,8 +69,16 @@ function recurring(outcomes: Outcome[]): Step | undefined {
   const groups: { stage: ApplicationOutcomeStage; tag?: ApplicationFeedbackTag; facts: Outcome[]; jobs: number }[] = [];
   for (const stage of stages) {
     const rows = outcomes.filter(row => row.result.stage === stage);
-    const mixed = new Set(rows.filter(row => !['rejected', 'no_response'].includes(row.result.result)).map(row => recurrenceKey(row.app)));
-    const rejected = rows.filter(row => row.result.result === 'rejected' && !mixed.has(recurrenceKey(row.app)));
+    const otherOutcomes = new Map<string, Outcome[]>();
+    for (const row of rows) {
+      if (['rejected', 'no_response'].includes(row.result.result)) continue;
+      const key = recurrenceKey(row.app);
+      const samePosting = otherOutcomes.get(key) ?? [];
+      samePosting.push(row);
+      otherOutcomes.set(key, samePosting);
+    }
+    const rejected = rows.filter(row => row.result.result === 'rejected'
+      && !(otherOutcomes.get(recurrenceKey(row.app)) ?? []).some(other => !isPriorInterviewProgress(other, row)));
     const jobs = jobCount(rejected);
     if (jobs < 2) continue;
     groups.push({ stage, facts: rejected, jobs });
