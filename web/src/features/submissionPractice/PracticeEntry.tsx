@@ -118,7 +118,7 @@ function Review({ row, session, turns, replay, reset }: {
         } catch { setMessage('error'); }
         finally { setSaving(false); }
       }}>
-      <p>{t('只在当前浏览器和工作区保存这道题及其回答，不保存其他问答或写入面试记录。')}</p>
+      <p>{t('只在当前浏览器和工作区保存这道题及其回答，不保存其他问答或写入面试记录。工作区备份不包含这项复测。')}</p>
       <p><strong>{focusLabel(pick.focus)}</strong></p>
       <p>{pick.question}</p>
       <blockquote className={css.retestAnswer}>{pick.first}</blockquote>

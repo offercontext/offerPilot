@@ -8,16 +8,17 @@ import threading
 import time
 
 import httpx
-from litellm import completion
 from openai import OpenAI
 import pytest
 
+from offerpilot.ai.client import _load_provider_sdk
 from scripts.real_ai_control.archive import EvidenceArchive
 from scripts.real_ai_control.channel import Binding, ParentBroker, PipeClient
 from scripts.real_ai_control.journal import ReservationJournal
 from scripts.real_ai_control.transport import ControlledTransport, completion_wrapper
 from scripts.real_ai_control.wire import WirePolicy
 
+completion = _load_provider_sdk().completion
 KEY = "sk-offline-channel-test"
 BINDING = Binding("offline-pipe-test", *(["1" * 64] * 5))
 

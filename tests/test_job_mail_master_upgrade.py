@@ -19,6 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from _offline_socketpair import socketpair_only_connect
+from _offline_tokenizer import verified_tokenizer_cache
 from offerpilot.api import create_app
 from offerpilot.ai.write_operations import (
     LEDGER_KEY_FILENAME, load_or_create_ledger_key, payload_from_operation,
@@ -79,6 +80,7 @@ runpy.run_path(seed, run_name='__main__')
     env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "WINDIR") if key in os.environ}
     env.update(HOME=str(tmp_path), USERPROFILE=str(tmp_path),
                LITELLM_LOCAL_MODEL_COST_MAP="True")
+    env["CUSTOM_TIKTOKEN_CACHE_DIR"] = str(verified_tokenizer_cache(tmp_path))
     try:
         subprocess.run(
             [sys.executable, "-I", str(bootstrap_path), str(baseline_dir / "src"),
@@ -144,7 +146,8 @@ def test_pinned_master_upgrade_preserves_business_receipts_and_safe_defaults(
     monkeypatch.setattr(socket, "create_connection", forbidden)
     monkeypatch.setattr(socket, "getaddrinfo", forbidden)
     monkeypatch.setattr(OSVault, "__init__", forbidden)
-    import litellm
+    from offerpilot.ai.client import _load_provider_sdk
+    litellm = _load_provider_sdk()
     monkeypatch.setattr(litellm, "completion", forbidden)
     monkeypatch.setattr(litellm, "acompletion", forbidden)
 

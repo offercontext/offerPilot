@@ -108,7 +108,7 @@ jobs:
               'src/components/ChatPanel/localization.test.tsx',
               'tests/localization/mounted.test.tsx'
             )
-            npm.cmd test --prefix web -- @tests --maxWorkers=2 --minWorkers=1 --reporter=default --reporter=junit --outputFile.junit=../desktop/localization-ci-evidence/renderer-vitest.xml
+            npm.cmd test --prefix web -- @tests --maxWorkers=2 --reporter=default --reporter=junit --outputFile.junit=../desktop/localization-ci-evidence/renderer-vitest.xml
             if ($LASTEXITCODE -ne 0) { throw 'Renderer locale and IPC regression failed' }
           } finally { Stop-Transcript }
       - name: Required combined desktop, mail Origin and auth regression

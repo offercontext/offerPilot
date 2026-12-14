@@ -33,6 +33,13 @@ vi.mock('@dnd-kit/core', () => ({
   },
 }));
 
+vi.mock('@/services/submissionPlan', () => ({
+  readPlan: vi.fn(async () => ({
+    application_id: 7, company: 'ByteDance', position: 'Backend', status: 'pending',
+    selection: { state: 'ready', resume_title: 'Backend CV', jd_version_number: 2 },
+  })),
+}));
+
 vi.mock('@/services/applications', () => ({
   updateApplication: vi.fn(),
   deleteApplication: vi.fn(),
@@ -97,7 +104,7 @@ let container: HTMLDivElement | undefined;
 let portal: HTMLDivElement | undefined;
 let root: Root | undefined;
 
-function renderBoard({ drawerTarget = false } = {}) {
+function renderBoard({ drawerTarget = false, job = application, onArchive = vi.fn() } = {}) {
   container = document.createElement('div');
   portal = document.createElement('div');
   document.body.append(container, portal);
@@ -108,7 +115,7 @@ function renderBoard({ drawerTarget = false } = {}) {
   act(() => {
     root?.render(
       <QueryClientProvider client={client}>
-        <KanbanBoard applications={[application]} onAttachToPilot={onAttachToPilot} />
+        <KanbanBoard applications={[job]} onArchive={onArchive} onAttachToPilot={onAttachToPilot} />
         {drawerTarget && createPortal(
           <PilotContextDropTarget><div>Drawer Pilot</div></PilotContextDropTarget>,
           portal!,
@@ -152,6 +159,21 @@ describe('Kanban Pilot dnd-kit routing', () => {
     act(() => card?.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     expect(dnd.pointerDown).toHaveBeenCalledTimes(1);
     expect(dnd.monitor.onDragStart).toEqual(expect.any(Function));
+  });
+
+  it('reviews the selected version without making an intermediate stage write', async () => {
+    const job = { ...application, status: 'pending' as const, first_applied_at: null };
+    const onArchive = vi.fn();
+    renderBoard({ job, onArchive });
+    startAndDrop('applied');
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
+    const dialog = container!.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('Backend CV · JD v2');
+    const review = [...dialog.querySelectorAll('button')].find(item => item.textContent === '先核对投递材料');
+    act(() => review!.click());
+    expect(onArchive).toHaveBeenCalledWith(job);
+    expect(updateApplication).not.toHaveBeenCalled();
+    expect(container!.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('drops a whole card on a status column without attaching it to Pilot', async () => {

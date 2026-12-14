@@ -4,7 +4,7 @@
 
 ## 安装与启动
 
-需要 uv、Python 3.11–3.13，以及支持麦克风/WebRTC 的浏览器。主服务仍保留原 Python 版本要求。以下 PowerShell 命令从仓库根目录执行：
+需要 uv、Python 3.11–3.13，以及支持麦克风/WebRTC 的浏览器。以下 PowerShell 命令从仓库根目录执行：
 
 ```powershell
 Set-Location voice-runtime

@@ -13,7 +13,27 @@ test('offline local backup preserves source and config without browser snapshot 
   assert.equal(JSON.parse(await fs.readFile(path.join(backup,'desktop-locale.json'))).locale,'en-US');
   assert.equal(await fs.readFile(path.join(userData,'data','config.json'),'utf8'),'fixture only');
   assert.equal(JSON.parse(await fs.readFile(path.join(backup,'complete.json'))).browserStorage,'retained-in-place-not-snapshotted');
-  if(process.platform!=='win32') assert.equal((await fs.stat(path.join(backup,'data','config.json'))).mode&0o077,0);
+  const copiedConfig = path.join(backup, 'data', 'config.json');
+  if (process.platform === 'win32') {
+    // Check the file after copying. A private root alone cannot prove inheritance.
+    const script = `
+      $ErrorActionPreference='Stop'
+      $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User
+      $acl=[IO.File]::GetAccessControl($env:BACKUP_TEST_CONFIG)
+      $entries=$acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])
+      if ($entries.Count -ne 1 -or !$entries[0].IsInherited -or
+          $entries[0].IdentityReference.Value -ne $sid.Value -or
+          $entries[0].AccessControlType -ne 'Allow' -or $entries[0].FileSystemRights -ne 'FullControl') {
+        throw 'Copied configuration must inherit current user access only'
+      }`;
+    require('node:child_process').execFileSync(
+      path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      { windowsHide: true, timeout: 15000, env: { ...process.env, BACKUP_TEST_CONFIG: copiedConfig } }
+    );
+  } else {
+    assert.equal((await fs.stat(copiedConfig)).mode & 0o077, 0);
+  }
 });
 test('links abort backup with no complete marker', async t=>{
   const base=await fs.mkdtemp(path.join(os.tmpdir(),'update-link-'));t.after(()=>fs.rm(base,{recursive:true,force:true}));

@@ -4,7 +4,7 @@
 #   curl -sSL https://get.offerpilot.dev | sh
 #   curl -sSL https://get.offerpilot.dev | sh -s -- --install-dir ~/.local/bin
 #
-# Installs the Python `oc` CLI using uv. This requires Python 3.10+ and uv.
+# Installs the Python `oc` CLI using uv. This requires Python 3.11+ and uv.
 
 set -eu
 

@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { LOCALE_STORAGE_KEY, setLocale } from '@/i18n';
 import type { ApplicationSubmissionSnapshot } from '@/types/applicationOutcome';
 import PracticeEntry from './PracticeEntry';
 import InterviewPracticeHome from '@/components/InterviewPracticeHome';
@@ -143,6 +144,15 @@ it('saves exactly the confirmed answer and resumes a new scenario from independe
   expect(selected).toBeDefined();
   await act(async () => selected!.click());
   expect(body()).toContain('把这题留作下次复测？');
+  expect(body()).toContain('工作区备份不包含这项复测。');
+  expect(localStorage.length).toBe(0);
+  try {
+    await act(async () => setLocale('en-US'));
+    expect(body()).toContain('Workspace backups do not include this retest.');
+  } finally {
+    await act(async () => setLocale('zh-CN'));
+    localStorage.removeItem(LOCALE_STORAGE_KEY);
+  }
   expect(localStorage.length).toBe(0);
   await click('保存这一题');
   expect(body()).toContain('已保存。可在「自主练习」中继续。');

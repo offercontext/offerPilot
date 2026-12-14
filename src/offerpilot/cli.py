@@ -117,7 +117,7 @@ def list_applications(
         typer.echo(
             f"{str(item.id):<4} {_truncate(item.company_name, 20):<20} "
             f"{_truncate(item.position_name, 20):<20} {item.status:<12} "
-            f"{item.applied_at.strftime('%Y-%m-%d'):<12}"
+            f"{item.first_applied_at.strftime('%Y-%m-%d') if item.first_applied_at else '-':<12}"
         )
     typer.echo(f"\nTotal: {len(applications)} applications")
 

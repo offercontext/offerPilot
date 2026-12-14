@@ -382,6 +382,9 @@ export function projectApplicationInterviewChoices(
 
 interface ApplicationDetailProps {
   initialTab?: ApplicationDetailTab;
+  entry?: { owner: Application; step: 'fit' | 'plan'; jdId?: number };
+  consumeEntry?: () => void;
+  onAddResume?: () => void;
   application: Application | null;
   open: boolean;
   onClose: () => void;
@@ -459,7 +462,7 @@ interface ApplicationDetailProps {
   onApplicationJdDraftChange?: (applicationId: number, patch: Partial<ApplicationJdDraft> | null) => void;
 }
 
-export default function ApplicationDetail({ initialTab = 'overview', application, open, onClose, taskController, onLaunchTask, onConfirmedFitToMaterial, onTaskSurfaceGuardChange, onOpenOffers, offers, offersLoading = false, offersError = false, onRetryOffers, onMockInterview: _onMockInterview, onAskPilot, onOpenPilotOpportunityFit: _onOpenPilotOpportunityFit, externalTaskBlocked = false, onOpportunityFitOwnerStateChange, onOpportunityFitProjectionChange, opportunityFitOwnerStore, pilotInterviewReviewApplicationId, onPilotInterviewReviewFocusConsumed, pilotInterviewPreparationApplicationId, pilotInterviewPreparationEventId, onPilotInterviewPreparationFocusConsumed, onAttachToPilot, interviewReviewProposalAttempts, onInterviewReviewProposalAttemptChange, reviewReadinessDrafts, onReviewReadinessDraftChange, onOpenReviewStory, onOpenReadinessPractice, onInterviewNoteChanged, interviewKnowledgeCaptureDrafts, onInterviewKnowledgeCaptureDraftChange, onInterviewKnowledgeCaptureNoteChanged, resumes, resumesLoading = false, resumesError = false, taskNow, interviewPreparationAttempts, onInterviewPreparationAttemptChange, interviewPreparationDrafts, onInterviewPreparationDraftChange, interviewPreparationKnowledgeOptions = [], interviewPreparationSelection, offerNegotiationDrafts = {}, onOfferNegotiationDraftChange, onOpenOfferNegotiationPilot, offerNegotiationEntryPoint = 'ui', nextStepSuggestions, nextStepSessionState = null, onSetDisposition, onNextStepNavigate, isNavigationAvailable, onNextStepReadonlyNavigate, isReadonlyNavigationAvailable, applicationJdDraft, onApplicationJdDraftChange }: ApplicationDetailProps) {
+export default function ApplicationDetail({ initialTab = 'overview', entry, consumeEntry, onAddResume, application, open, onClose, taskController, onLaunchTask, onConfirmedFitToMaterial, onTaskSurfaceGuardChange, onOpenOffers, offers, offersLoading = false, offersError = false, onRetryOffers, onMockInterview: _onMockInterview, onAskPilot, onOpenPilotOpportunityFit: _onOpenPilotOpportunityFit, externalTaskBlocked = false, onOpportunityFitOwnerStateChange, onOpportunityFitProjectionChange, opportunityFitOwnerStore, pilotInterviewReviewApplicationId, onPilotInterviewReviewFocusConsumed, pilotInterviewPreparationApplicationId, pilotInterviewPreparationEventId, onPilotInterviewPreparationFocusConsumed, onAttachToPilot, interviewReviewProposalAttempts, onInterviewReviewProposalAttemptChange, reviewReadinessDrafts, onReviewReadinessDraftChange, onOpenReviewStory, onOpenReadinessPractice, onInterviewNoteChanged, interviewKnowledgeCaptureDrafts, onInterviewKnowledgeCaptureDraftChange, onInterviewKnowledgeCaptureNoteChanged, resumes, resumesLoading = false, resumesError = false, taskNow, interviewPreparationAttempts, onInterviewPreparationAttemptChange, interviewPreparationDrafts, onInterviewPreparationDraftChange, interviewPreparationKnowledgeOptions = [], interviewPreparationSelection, offerNegotiationDrafts = {}, onOfferNegotiationDraftChange, onOpenOfferNegotiationPilot, offerNegotiationEntryPoint = 'ui', nextStepSuggestions, nextStepSessionState = null, onSetDisposition, onNextStepNavigate, isNavigationAvailable, onNextStepReadonlyNavigate, isReadonlyNavigationAvailable, applicationJdDraft, onApplicationJdDraftChange }: ApplicationDetailProps) {
   const locale = useLocale();
   const queryClient = useQueryClient();
   const [eventFormOpen, setEventFormOpen] = useState(false);
@@ -480,6 +483,8 @@ export default function ApplicationDetail({ initialTab = 'overview', application
   const [jdEditorOpen, setJdEditorOpen] = useState(false);
   const [jdHistoryOpen, setJdHistoryOpen] = useState(false);
   const [selectedJdVersion, setSelectedJdVersion] = useState<number | null>(null);
+  const [tabOwner, setTabOwner] = useState(application?.id);
+  const [shortcut, setShortcut] = useState<{ appId: number; jdId: number; step: 'fit' | 'plan'; resume?: Resume }>();
   const [activeTab, setActiveTab] = useState<ApplicationDetailTab>('overview');
   const [expandedJdId, setExpandedJdId] = useState<number | null>(null);
   const [expandedScheduleApplicationId, setExpandedScheduleApplicationId] = useState<number | null>(null);
@@ -588,6 +593,31 @@ export default function ApplicationDetail({ initialTab = 'overview', application
   const submission = useSubmissionPlan(application, applicationJdQuery.data?.current, resumeRecords,
     open && !activeTask && !applicationJdQuery.isError && !resumesLoading && !resumesError,
     materialKitQuery.dataUpdatedAt);
+  // Consume a one-shot navigation only for its original owner. Never use
+  // a newer JD to fulfil a request to compare the one just saved.
+  useEffect(() => {
+    if (!entry || !consumeEntry || tabOwner !== application?.id) return;
+    if (!open || application?.id !== entry.owner.id || application.status !== 'pending'
+        || activeTask || externalTaskBlocked || eventFormOpen || activeTab !== 'overview') {
+      consumeEntry();
+      return;
+    }
+    if (applicationJdQuery.isLoading || applicationJdQuery.isFetching || resumesLoading) return;
+    const job = submission.job;
+    consumeEntry();
+    if (!job || !submission.available.some(row => row.content_json)
+        || (entry.jdId !== undefined && entry.jdId !== job.jdVersion)) {
+      message.info(liveText(() => t('请在概览核对岗位原文和可用简历后继续，进度未更改。')));
+      return;
+    }
+    setShortcut({ appId: job.appId, jdId: job.jdVersion, step: entry.step });
+  }, [entry, consumeEntry, tabOwner, open, application, activeTask, externalTaskBlocked, eventFormOpen, activeTab,
+    applicationJdQuery.isLoading, applicationJdQuery.isFetching, resumesLoading, submission.job, submission.available]);
+  useEffect(() => {
+    if (shortcut && (!open || activeTab !== 'overview' || eventFormOpen || externalTaskBlocked
+      || shortcut.appId !== submission.job?.appId || shortcut.jdId !== submission.job.jdVersion)) setShortcut(undefined);
+  }, [shortcut, open, activeTab, eventFormOpen, externalTaskBlocked, submission.job]);
+
   const opportunityFitHistoryQuery = useQuery({
     queryKey: ['opportunity-fit-v2-reviews', application?.id],
     queryFn: () => listOpportunityFitV2Reviews(application!.id),
@@ -660,6 +690,7 @@ export default function ApplicationDetail({ initialTab = 'overview', application
     scheduleNavigationRef.current = null;
     scheduleReturnRef.current = null;
     scheduleFormResultRef.current = 'cancel';
+    setTabOwner(open ? application?.id : undefined);
     setActiveTab(initialTab);
     setPilotPreparationChooserOpen(false);
     setPilotPreparationChoices([]);
@@ -1539,7 +1570,19 @@ export default function ApplicationDetail({ initialTab = 'overview', application
   const stageLabel = stageDataBlocked
     ? stageDataHasError ? t("面试进展暂不可读") : t("面试进展读取中")
     : stage.label;
-  const stagePrimaryActionLabel = stageDataBlocked
+  const pendingJob = application.status === 'pending' && !activeTask && !applicationJdQuery.isFetching
+    && !applicationJdQuery.isError && !resumesLoading && !resumesError;
+  const nextStep = !pendingJob || applicationJdQuery.isLoading ? undefined
+    : !applicationJdQuery.data?.current && applicationJdQuery.isSuccess ? 'jd'
+    : !submission.job ? undefined
+    : submission.selected ? 'plan'
+    : submission.available.some(row => row.content_json) ? 'fit'
+    : onAddResume ? 'resume' : undefined;
+  const stagePrimaryActionLabel = nextStep === 'jd' ? t('补充岗位原文')
+    : nextStep === 'resume' ? t('添加简历')
+    : nextStep === 'plan' ? t('核对选用版本')
+    : nextStep === 'fit' ? t('判断是否值得投')
+    : stageDataBlocked
     ? stageDataHasError ? t("重试日程和复盘") : t("等待面试进展加载")
     : application.status === 'interview'
       ? headerPrimaryTask?.taskId === 'application.interview_prepare'
@@ -1558,6 +1601,13 @@ export default function ApplicationDetail({ initialTab = 'overview', application
 
   const runStageAction = (trigger?: HTMLElement) => {
     if (stageDataBlocked) return;
+    if (nextStep === 'jd') { startJdEditor(); return; }
+    if (nextStep === 'resume') { onAddResume?.(); return; }
+    if (nextStep && submission.job) {
+      setActiveTab('overview');
+      setShortcut({ appId: application.id, jdId: submission.job.jdVersion, step: nextStep });
+      return;
+    }
     if (application.status === 'interview') {
       if (headerPrimaryTask) launchResolvedTask(headerPrimaryTask, 'application_header');
       return;
@@ -1915,7 +1965,7 @@ export default function ApplicationDetail({ initialTab = 'overview', application
               <Tag className="op-status" style={{ '--status-color': stageDataBlocked ? 'var(--op-warning)' : STATUS_COLORS[application.status] } as React.CSSProperties}>{stageLabel}</Tag>
                 <Text type="secondary" className={styles.headerRecordedTime}>
                   {application.first_applied_at
-                    ? t("投递时间：{value}", { value: formatWorkspaceDate(application.first_applied_at) })
+                    ? t("首次标记已投递：{value}", { value: formatWorkspaceDate(application.first_applied_at) })
                     : t("记录时间：{value}", { value: formatWorkspaceDate(application.created_at) })}
                 </Text>
                 <Text type="secondary" className={styles.headerNextTime}>{t("下一步时间：")}{eventsQuery.isLoading
@@ -1998,6 +2048,8 @@ export default function ApplicationDetail({ initialTab = 'overview', application
               </div>
               {application.status !== 'closed' && <Button type="link" onClick={() => openScheduleForm(getScheduleTrigger('more'), 'more')}>{t("安排日程")}</Button>}
             </section>
+            {application.status === 'applied' && !currentJd && !applicationJdQuery.isError && !applicationJdQuery.isLoading &&
+              <p>{t('已记录投递进度。补充岗位原文后，可核对并归档当时使用的简历。')}</p>}
             {activeTab === 'overview' && currentJd && submission.job && (
               <>
                 <PersonalFitEntry
@@ -2006,6 +2058,10 @@ export default function ApplicationDetail({ initialTab = 'overview', application
                   jd={currentJd.jd_text}
                   jdVersionId={currentJd.id}
                   resumes={resumeRecords}
+                  onReviewResume={!externalTaskBlocked && application.status === 'pending' ? resume =>
+                    setShortcut({ appId: application.id, jdId: currentJd.id, step: 'plan', resume }) : undefined}
+                  requestOpen={shortcut?.appId === application.id && shortcut.jdId === currentJd.id && shortcut.step === 'fit'}
+                  consumeOpen={() => setShortcut(undefined)}
                   suggestedResumeId={submission.selected ?? linkedResume?.id}
                   onReview={fitTask?.executable && !externalTaskBlocked ? () => launchResolvedTask(fitTask) : undefined}
                   onMaterials={materialTask?.executable && !materialEntryBlocked && !materialKit
@@ -2019,6 +2075,10 @@ export default function ApplicationDetail({ initialTab = 'overview', application
                   }) : undefined}
                 />
                 <SubmissionCard key={'plan/' + application.id + '/' + currentJd.id} job={submission.job}
+                  requestOpen={shortcut?.appId === application.id && shortcut.jdId === currentJd.id && shortcut.step === 'plan'}
+                  consumeOpen={() => setShortcut(undefined)}
+                  requestedResume={shortcut?.resume}
+                  applied={application.status === 'applied'}
                   available={submission.available} blocked={externalTaskBlocked} query={submission.query} />
               </>
             )}
@@ -2034,7 +2094,7 @@ export default function ApplicationDetail({ initialTab = 'overview', application
               </div>
               <aside className={styles.overviewBlock}>
                 <Text strong>{t("投递信息")}</Text>
-                <dl className={styles.metaList}><div><dt>{t("当前阶段")}</dt><dd>{stageLabel}</dd></div><div><dt>{t("来源")}</dt><dd>{application.source || t("未填写")}</dd></div><div><dt>{t("投递时间")}</dt><dd>{formatWorkspaceDate(application.first_applied_at || application.applied_at || application.created_at)}</dd></div><div><dt>{t("最近更新")}</dt><dd>{formatWorkspaceDate(application.updated_at)}</dd></div></dl>
+                <dl className={styles.metaList}><div><dt>{t("当前阶段")}</dt><dd>{stageLabel}</dd></div><div><dt>{t("来源")}</dt><dd>{application.source || t("未填写")}</dd></div><div><dt>{t("首次标记已投递")}</dt><dd>{application.first_applied_at ? formatWorkspaceDate(application.first_applied_at) : t("未记录")}</dd></div><div><dt>{t("最近更新")}</dt><dd>{formatWorkspaceDate(application.updated_at)}</dd></div></dl>
               </aside>
             </div>
           </section>

@@ -98,7 +98,7 @@ def frontend_command(value: dict[str, Any], report_path: Path, *,
     # The plan output parent is already validated by safe_output. Do not call
     # filesystem resolution before checking an overlong Windows argument.
     argv = ["npm.cmd" if is_windows else "npm", "test", "--", "--reporter=json",
-            "--pool=forks", "--maxWorkers=1", "--minWorkers=1",
+            "--pool=forks", "--maxWorkers=1", "--no-file-parallelism",
             "--outputFile=" + str(report_path.absolute())]
     # With no file filters Vitest uses the same locked config as catalog collection.
     # Reconciliation still refuses missing/extra/duplicate/skipped executions.

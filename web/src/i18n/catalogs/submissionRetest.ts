@@ -10,7 +10,7 @@ export default {
   "留作下次复测": "Save for a later retest",
   "把这题留作下次复测？": "Save this question for a retest?",
   "保存这一题": "Save this question",
-  "只在当前浏览器和工作区保存这道题及其回答，不保存其他问答或写入面试记录。": "Save only this question and answer in this browser and workspace. Other answers and interview records are not saved or changed.",
+  "只在当前浏览器和工作区保存这道题及其回答，不保存其他问答或写入面试记录。工作区备份不包含这项复测。": "Save only this question and answer in this browser and workspace. Other answers and interview records are not saved or changed. Workspace backups do not include this retest.",
   "已保存。可在「自主练习」中继续。": "Saved. Continue from Independent practice.",
   "已有一项复测。请先到「自主练习」查看，或移除后再保存。": "You already have a retest. Open Independent practice to review or remove it before saving another.",
   "保存失败，原回答仍在本窗口。": "Could not save. Your answer is still in this window.",

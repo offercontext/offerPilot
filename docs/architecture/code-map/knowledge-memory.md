@@ -23,6 +23,7 @@
 `upload_knowledge_source`（[api.py](../../../src/offerpilot/api.py)）→ `KnowledgeIngestService.ingest` 校验正文/资产/来源信息 → [KnowledgeRepository](../../../src/offerpilot/knowledge/repository.py) 保存来源和任务 → [KnowledgeWorkerRuntime / ExtractionWorker.execute](../../../src/offerpilot/knowledge/worker.py) → Snapshot/Evidence/索引。
 
 - 导入接纳不等于抽取完成；分别观察 source、job status/stage/error、snapshot 和 evidence。`origin_url` 在粘贴场景仅记 provenance，不自动抓取网页。
+- 导入报 `tokenizer_unavailable` 时，先查[固定词表加载](../../../src/offerpilot/knowledge/tokenizer.py)与[离线回归](../../../tests/test_knowledge_tokenizer_offline.py)。显式缓存逐字节校验。默认包内词表先在内存统一行尾，再校验同一 SHA256。Windows 的 [Brief 提供方](../../../src/offerpilot/knowledge/provider.py)与 [Pilot 客户端](../../../src/offerpilot/ai/client.py)在首次导入 SDK 前调用 `prepare_sdk_encoding`，防止 SDK 尝试替换安装目录中的离线词表。
 - Worker 的 `_commit_extraction_if_active` 检查活跃任务和来源；取消、删除或丢失所有权后不能提交迟到结果。
 - archive/unarchive 改来源可用性；`purge_source` 只排入删除任务。Worker `_execute_delete` 负责隔离目录、数据库清理与后续文件清理，HTTP 返回删除任务不等于文件已经永久删除。
 - Brief 相关 `/brief`、`/brief/rebuild` 和 `BriefWorker` 单独排查；不能由 Brief ready 推断 Note、Evidence 引用或 Pilot 注入正确。

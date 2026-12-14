@@ -287,7 +287,8 @@ function InterviewList({
             actions.push(<Button key="application" type="link" onClick={() => onOpenApplication(card.applicationId)}>{t("查看投递详情")}</Button>);
           }
         }
-        const lifecycleLabel = LIFECYCLE_LABELS[card.lifecycle];
+        const statusLabel = card.bucket === 'upcoming' || card.bucket === 'unavailable'
+          ? BUCKET_LABELS[card.bucket] : LIFECYCLE_LABELS[card.lifecycle];
         return (
           <List.Item
             className={`${styles.eventCard} ${bucket === 'upcoming' && index === 0 && card.bucket === 'upcoming' ? styles.nextEvent : ''}`}
@@ -302,7 +303,7 @@ function InterviewList({
                 <Space wrap className="op-long-text">
                   <span>{formatCardTime(card)}</span>
                   {card.durationMinutes !== null ? <span>{t("{count} 分钟", { count: card.durationMinutes })}</span> : null}
-                  <Tag color={card.bucket === 'upcoming' ? 'purple' : card.lifecycle === 'completed' ? 'green' : undefined}>{card.bucket === 'upcoming' ? BUCKET_LABELS[card.bucket] : lifecycleLabel}</Tag>
+                  <Tag color={card.bucket === 'upcoming' ? 'purple' : card.lifecycle === 'completed' ? 'green' : undefined}>{statusLabel}</Tag>
                   {card.noteId !== null && card.lifecycle === 'completed' ? <span>{t("已有复盘")}</span> : null}
                   {card.contractReasons.length > 0 ? <span>{t("部分状态待确认")}</span> : null}
                 </Space>

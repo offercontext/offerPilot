@@ -288,7 +288,7 @@ function Invoke-FrontendGroup([string]$Name) {
     Remove-Item -LiteralPath $jsonPath -Force -ErrorAction SilentlyContinue
 
     $arguments = @(
-        'test', '--', '--run', '--pool=forks', '--maxWorkers=1', '--minWorkers=1',
+        'test', '--', '--run', '--pool=forks', '--maxWorkers=1',
         '--no-file-parallelism', '--reporter=json', "--outputFile=$jsonPath"
     ) + $files
     [IO.File]::WriteAllText($runPath, '', [Text.UTF8Encoding]::new($false))

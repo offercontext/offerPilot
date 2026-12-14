@@ -54,6 +54,14 @@
   .brand { padding: 5px; gap: 7px; }
   .brandName { font-size: 19px; }
 }
+/* Keep the character and both utility actions inside short desktop windows. */
+@media (min-width: 761px) and (max-height: 720px) {
+  .sidebar { padding-bottom: 10px; }
+  .brand { flex-basis: 56px; }
+  .groupLabel { margin-block: 10px 2px; }
+  .navItem, .utilityButton { min-height: 38px; padding-block: 6px; }
+  .pilot { padding-block: 7px; margin-block: 6px 9px; }
+}
 @media (max-width: 760px) {
   .sidebar {
     order: 1;

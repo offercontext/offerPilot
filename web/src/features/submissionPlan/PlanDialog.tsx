@@ -124,7 +124,7 @@ export default function PlanDialog({ job, resumes, mode, saved, writer, blocked,
   return <Modal open centered className={css.dialog} width={archive ? 760 : 930}
     footer={null} keyboard={!busy && !preview} closable={!busy} maskClosable={false}
     onCancel={() => { if (!busy && !preview) close(row); }}
-    title={<div className={css.title}>{archive ? t('本次投递档案') : t('投递前核对')}
+    title={<div className={css.title}>{archive ? t('本次投递档案') : plan?.status === 'applied' ? t('核对实际使用的材料') : t('投递前核对')}
       <span>{company} · {position}</span></div>}>
     <div className={css.content}>
       {blocked && <Alert type="warning" message={t('请先完成当前操作，再核对投递材料。')} />}

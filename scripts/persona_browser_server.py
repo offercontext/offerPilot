@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import stat
 import sys
 import threading
 from uuid import uuid4
@@ -73,10 +74,23 @@ class FakeModel:
         return Assistant(content=f"[Synthetic persona QA / 合成测试] {name} 已收到；无真实模型调用。")
 
 
+def _unlinked_directory(path: Path) -> Path:
+    # Check ancestors before descending. NTFS junctions redirect writes too,
+    # even on Windows accounts that cannot create symbolic links.
+    for entry in (*reversed(path.parents), path):
+        try:
+            info = entry.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(info.st_mode) or (
+            os.name == "nt" and info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            raise ValueError("QA directories must not use symlinks or junctions")
+    return path.resolve()
+
+
 def _fresh_directory(path: Path) -> Path:
-    if any(parent.is_symlink() for parent in (path, *path.parents)):
-        raise ValueError("QA directories must not use symlinks")
-    resolved = path.resolve()
+    resolved = _unlinked_directory(path)
     if resolved.exists() and (not resolved.is_dir() or any(resolved.iterdir())):
         raise ValueError("QA directory must be new or empty; refusing existing data")
     return resolved
@@ -84,9 +98,7 @@ def _fresh_directory(path: Path) -> Path:
 
 def build_app(data_dir: Path, evidence_dir: Path, static_dir: Path) -> Any:
     data = _fresh_directory(data_dir)
-    if any(parent.is_symlink() for parent in (evidence_dir, *evidence_dir.parents)):
-        raise ValueError("QA evidence directory must not use symlinks")
-    evidence = evidence_dir.resolve()
+    evidence = _unlinked_directory(evidence_dir)
     if evidence.exists() and not evidence.is_dir():
         raise ValueError("QA evidence path must be a directory")
     # CI may already be writing server.log here; never read those files or

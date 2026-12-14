@@ -54,7 +54,7 @@ it('resolves shared labels at call time and preserves resume titles inside linea
 });
 
 it('keeps Sunday-based business week totals identical across interface languages', () => {
-  const apps = [{ id: 1, company_name: '公司', position_name: '岗位', status: 'applied', applied_at: '2026-10-11', created_at: '2026-10-11', updated_at: '2026-10-11' }] as Application[];
+  const apps = [{ id: 1, company_name: '公司', position_name: '岗位', status: 'applied', first_applied_at: '2026-10-11', applied_at: '2026-10-11', created_at: '2026-10-11', updated_at: '2026-10-11' }] as Application[];
   const snapshot = () => {
     const now = dayjs('2026-10-12T12:00:00');
     const summary = deriveMissionControl({ apps, events: [], offers: [], insights: [], healthLabel: 'healthy', now });

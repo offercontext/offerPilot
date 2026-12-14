@@ -1,12 +1,10 @@
 """Fixed tokenizer resources must not depend on eager SDK import or a warm TEMP."""
 from __future__ import annotations
 
-import hashlib
-from importlib.metadata import distribution
+import functools
 import json
 import os
 from pathlib import Path
-import shutil
 import socket
 import threading
 import subprocess
@@ -14,31 +12,85 @@ import sys
 
 import pytest
 
+from _offline_tokenizer import KEY, verified_tokenizer_cache
 from offerpilot.knowledge import tokenizer
 
-KEY = "9b5ad71b2ce5302211f9c61530b329a4922fc6a4"
-SHA = "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7"
 CACHE_VARIABLES = ("TIKTOKEN_CACHE_DIR", "DATA_GYM_CACHE_DIR", "CUSTOM_TIKTOKEN_CACHE_DIR")
 
 
 @pytest.fixture(autouse=True)
 def isolated_encoding(monkeypatch: pytest.MonkeyPatch):
-    loader = tokenizer._load_encoding
-    loader.cache_clear()
+    # Restore the original warm cache along with the SDK's environment after each case.
+    loader = functools.lru_cache(maxsize=1)(tokenizer._load_encoding.__wrapped__)
+    monkeypatch.setattr(tokenizer, "_load_encoding", loader)
     for variable in CACHE_VARIABLES:
         monkeypatch.delenv(variable, raising=False)
-    yield
-    loader.cache_clear()
 
 
 @pytest.fixture
 def valid_cache(tmp_path: Path) -> Path:
-    resource = Path(distribution("litellm").locate_file("litellm/litellm_core_utils/tokenizers/" + KEY))
-    assert hashlib.sha256(resource.read_bytes()).hexdigest() == SHA
-    destination = tmp_path / "valid-cache"
-    destination.mkdir()
-    shutil.copyfile(resource, destination / KEY)
-    return destination
+    return verified_tokenizer_cache(tmp_path)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows wheel and SDK cache integration")
+def test_windows_wheel_is_read_only_and_sdk_uses_verified_encoding(valid_cache, monkeypatch):
+    from tiktoken import registry
+
+    entry = valid_cache / KEY
+    windows = entry.read_bytes().replace(b"\n", b"\r\n")
+    entry.write_bytes(windows)
+    monkeypatch.setattr(tokenizer, "_bundled_resource", lambda: entry)
+    monkeypatch.setattr(registry, "ENCODINGS", {})
+    tokenizer.prepare_sdk_encoding()
+    assert registry.get_encoding("cl100k_base").encode("hello world") == [15339, 1917]
+    assert entry.read_bytes() == windows
+    tokenizer._load_encoding.cache_clear()
+    entry.write_bytes(b"X" + windows[1:])
+    with pytest.raises(tokenizer.TokenizerUnavailableError):
+        tokenizer.tokenizer_status()
+
+
+def test_explicit_cache_keeps_exact_hash_requirement(valid_cache, monkeypatch):
+    entry = valid_cache / KEY
+    entry.write_bytes(entry.read_bytes().replace(b"\n", b"\r\n"))
+    monkeypatch.setattr(tokenizer, "_bundled_resource", lambda: entry)
+    monkeypatch.setenv("TIKTOKEN_CACHE_DIR", str(valid_cache))
+    with pytest.raises(tokenizer.TokenizerUnavailableError):
+        tokenizer.tokenizer_status()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows wheel and SDK cache integration")
+def test_cold_sdk_import_keeps_bundled_tokenizer_offline():
+    # A fresh interpreter has no test-session encoding or prior LiteLLM imports.
+    probe = """
+import sys
+from offerpilot.ai.client import _load_provider_sdk
+from offerpilot.knowledge import tokenizer
+
+assert 'litellm' not in sys.modules
+resource = tokenizer._bundled_resource()
+original = resource.read_bytes()
+attempts = []
+
+def guard(event, args):
+    if event in ('socket.connect', 'socket.getaddrinfo') or (
+        event == 'os.remove' and str(args[0]).endswith(resource.name)
+    ):
+        attempts.append(event)
+        raise AssertionError(event)
+
+sys.addaudithook(guard)
+assert callable(_load_provider_sdk().completion)
+assert not attempts, attempts
+assert resource.read_bytes() == original
+assert tokenizer.count_tokens('hello world').count == 2
+"""
+    env = {name: os.environ[name] for name in ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP")
+           if name in os.environ}
+    env.update(LITELLM_LOCAL_MODEL_COST_MAP="True", LITELLM_TELEMETRY="False")
+    result = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", "-c", probe],
+                            env=env, capture_output=True, text=True, encoding="utf-8", timeout=180)
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.parametrize("variable", CACHE_VARIABLES)

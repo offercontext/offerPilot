@@ -41,3 +41,6 @@
  .more { min-width:32px; height:32px; top:12px; right:9px; }
 }
 @media(prefers-reduced-motion:reduce) { .card,.column { transition:none; } .card:hover { transform:none; } }
+
+.archiveMove { padding: 14px; border-radius: 10px; background: var(--op-tint); overflow-wrap: anywhere; }
+.archiveMove p { margin: 6px 0 12px; color: var(--op-muted); }

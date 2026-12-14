@@ -58,7 +58,7 @@ function browserFixture(options: { local?: boolean; localState?: 'available' | '
     stop: vi.fn(),
     abort: vi.fn(),
   };
-  const SpeechRecognition = Object.assign(vi.fn(() => recognition), {
+  const SpeechRecognition = Object.assign(vi.fn(function SpeechRecognition() { return recognition; }), {
     available: vi.fn().mockResolvedValue(options.localState ?? (options.local ? 'available' : 'unavailable')),
     install: vi.fn().mockResolvedValue(true),
   });

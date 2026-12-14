@@ -137,14 +137,21 @@ describe('real AppShell localization with strict synthetic API fixtures', () => 
 
   it('keeps one grouped companion setting without a second job inbox, and retains it through AI settings', async () => {
     await mount('settings');
+    // The authenticated shell can start loading the settings route after the first queries settle.
+    await uiAct(async () => { await vi.dynamicImportSettled(); });
     const lifeSettings = await waitForUi('companion settings', () => document.querySelector<HTMLElement>('section[aria-labelledby="companion-life-settings-title"]') ?? undefined);
     expect(document.querySelectorAll('section[aria-labelledby="companion-life-settings-title"]')).toHaveLength(1);
     expect(lifeSettings.querySelector('[aria-label="开启陪伴功能"]')?.getAttribute('aria-checked')).toBe('false');
     expect(document.querySelector('[data-companion-life]')).toBeNull();
     expect(document.querySelector('section[aria-labelledby="proactive-settings-title"]')).not.toBeNull();
     expect(state.api.requests.filter((request: any) => request.path === '/api/proactive/jobs')).toEqual([]);
-    expect(document.getElementById('settings-ai-privacy')!.compareDocumentPosition(lifeSettings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(lifeSettings.compareDocumentPosition(document.getElementById('settings-connections')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const groups = Array.from(document.querySelectorAll('nav button[data-topic]'), button => button.getAttribute('data-topic'));
+    expect(groups).toContain('privacy');
+    expect(groups.indexOf('companion')).toBeGreaterThan(groups.indexOf('privacy'));
+    expect(groups.indexOf('mail')).toBeGreaterThan(groups.indexOf('companion'));
+    await click('陪伴功能');
+    expect(document.querySelector('button[data-topic="companion"]')?.getAttribute('aria-current')).toBe('page');
+    expect(lifeSettings.closest('[hidden]')).toBeNull();
     await click('配置 AI');
     await waitForUi('AI settings return action', () => buttons('返回设置')[0]);
     expect(document.querySelector('section[aria-labelledby="companion-life-settings-title"]')).toBe(lifeSettings);
@@ -153,6 +160,9 @@ describe('real AppShell localization with strict synthetic API fixtures', () => 
     await click('Back to settings');
     expect(document.querySelector('section[aria-labelledby="companion-life-settings-title"]')).toBe(lifeSettings);
     expect(lifeSettings.closest('section[aria-hidden="true"]')).toBeNull();
+    expect(lifeSettings.closest('[hidden]')).toBeNull();
+    expect(document.querySelector('button[data-topic="companion"]')?.getAttribute('aria-current')).toBe('page');
+    expect(state.api.requests.filter((request: any) => request.path === '/api/proactive/jobs')).toEqual([]);
     expect(chineseUi()).toEqual([]);
     expect(document.querySelector('[aria-label="Enable proactive tasks"]')).not.toBeNull();
     expect(writes()).toHaveLength(0);

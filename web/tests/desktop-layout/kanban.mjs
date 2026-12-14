@@ -42,35 +42,46 @@ async function checkControls(page) {
   await detail.waitFor({ state: 'hidden' });
 
   // The Select and its portal remain usable after wrapping, without starting a drag.
-  await first.locator('.ant-select-selector').click();
+  const actions = first.getByRole('button', { name: '调整投递阶段', exact: true });
+  const menu = page.locator('.ant-popover:visible').filter({ has: page.locator('.ant-select') });
+  await actions.click();
+  await menu.locator('.ant-select-selector').click();
   await page.locator('.ant-select-item-option').filter({ hasText: '面试' }).click();
   const confirmation = page.getByRole('dialog', { name: '确认更新投递状态', exact: true });
   await confirmation.waitFor();
   await confirmation.getByRole('button', { name: /取\s*消/ }).click();
   await confirmation.waitFor({ state: 'hidden' });
-  assert.equal(await first.locator('.ant-select-selection-item').textContent(), '待投递');
+  if (!await menu.isVisible()) await actions.click();
+  await menu.waitFor();
+  assert.equal(await menu.locator('.ant-select-selection-item').textContent(), '待投递');
 
-  await first.locator('[aria-label="delete"]').click();
+  await menu.getByRole('button', { name: /删\s*除/ }).click();
   await page.getByText('确定删除这条投递？', { exact: true }).waitFor();
   await page.locator('.ant-popconfirm').getByRole('button', { name: /取\s*消/ }).click();
   await page.locator('.ant-popconfirm').waitFor({ state: 'hidden' });
+  if (await menu.isVisible()) await actions.click();
+  await menu.waitFor({ state: 'hidden' });
 
   // Drag the card itself to the neighboring lifecycle column, then cancel.
   const card = await first.boundingBox();
-  const target = await page.locator(`${boardSelector} > div`).nth(1).boundingBox();
+  const target = await page.locator('[data-kanban-column="applied"]').boundingBox();
   assert.ok(card && target);
-  await page.mouse.move(card.x + card.width / 2, card.y + 20);
+  await page.mouse.move(card.x + 8, card.y + 20);
   await page.mouse.down();
-  await page.mouse.move(card.x + card.width / 2 + 8, card.y + 20, { steps: 3 });
+  await page.mouse.move(card.x + 16, card.y + 20, { steps: 3 });
   await page.mouse.move(target.x + target.width / 2, target.y + 100, { steps: 12 });
   await page.mouse.up();
-  await confirmation.waitFor();
+  // During dialog entry dnd-kit can still swallow the click following a drop.
+  // Wait for Ant's entrance motion to finish before clicking the actual button.
+  await confirmation.and(page.locator('.ant-modal:not([class*="ant-zoom"])')).waitFor();
   assert.match(await confirmation.textContent(), /已投递/);
+  await confirmation.getByRole('button', { name: '仅更新进度', exact: true }).click({ trial: true });
+  await confirmation.getByRole('button', { name: '先核对投递材料', exact: true }).click({ trial: true });
   await confirmation.getByRole('button', { name: /取\s*消/ }).click();
   await confirmation.waitFor({ state: 'hidden' });
 
   // Long unbroken labels remain fully available in the existing detail dialog.
-  const english = page.locator(bodySelector).locator('[aria-roledescription="draggable"]').nth(1);
+  const english = page.locator(bodySelector).locator('[data-kanban-card]').filter({ hasText: 'InternationalCompanyWithAnExtremelyLongUnbrokenEnglishNameForLayoutRegression' });
   await english.getByTitle('查看详情', { exact: true }).click();
   await detail.waitFor();
   assert.match(await detail.textContent(), /InternationalCompanyWithAnExtremelyLongUnbrokenEnglishNameForLayoutRegression/);
@@ -87,21 +98,48 @@ export async function runKanbanCases(browser, output, results) {
         const page = await browser.newPage({ viewport: { width, height: 689 }, colorScheme: theme });
         page.setDefaultTimeout(15_000);
         const requests = [];
+        let previews = 0;
         await page.route('**/api/**', async route => {
-          requests.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+          const request = `${route.request().method()} ${new URL(route.request().url()).pathname}`;
+          if (count && request === 'GET /api/applications/1/submission-plan') {
+            previews++;
+            return route.fulfill({ json: {
+              application_id: 1, company: 'QA-20261007-37738260699-分页公司-12',
+              position: '合成岗位 12', status: 'pending', selection: null, candidate: null,
+            } });
+          }
+          requests.push(request);
           await route.fulfill({ status: 403, contentType: 'application/json', body: '{}' });
         });
         let geometry;
         let stage = 'load';
         try {
           await page.goto(`http://127.0.0.1:5174/tests/desktop-layout/kanban.html?theme=${theme}&count=${count}`);
-          await page.locator(`${boardSelector} > div`).nth(5).waitFor({ state: 'attached' });
+          if (!count) {
+            stage = 'empty-board';
+            const empty = page.locator('[data-kanban-fixture]');
+            await empty.getByText('还没有投递记录', { exact: true }).waitFor();
+            assert.equal(await empty.locator('[data-kanban-column]').count(), 0);
+            assert.ok(await empty.evaluate(node => node.scrollWidth <= node.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1));
+            await page.screenshot({ path: path.join(output, `${name}.png`), animations: 'disabled' });
+            await empty.getByRole('button', { name: '添加第一条投递', exact: true }).click();
+            const dialog = page.getByRole('dialog', { name: '新增投递', exact: true });
+            await dialog.waitFor();
+            await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+            await dialog.waitFor({ state: 'hidden' });
+            assert.deepEqual(requests, [], 'opening an empty board must not write data');
+            results.push({ name, status: 'passed' });
+            continue;
+          }
+          await page.locator('[data-kanban-column]').nth(5).waitFor({ state: 'attached' });
           await page.screenshot({ path: path.join(output, `${name}.png`), animations: 'disabled' });
           stage = 'layout';
           geometry = await measure(page);
           assert.equal(geometry.pageFits, true, 'only the board, not the page, may scroll sideways');
           assert.equal(geometry.board.overflowX, 'auto', 'preserve horizontal access to all six status columns');
-          assert.ok(geometry.board.scrollWidth > geometry.board.width, 'desktop fixture must exercise board scrolling');
+          assert.equal(geometry.columns.length, 6);
+          const scrollable = geometry.board.scrollWidth > geometry.board.width;
+          assert.equal(scrollable, width < 1440, 'narrow boards must scroll and a wide desktop must show all six columns');
           for (const column of geometry.columns) assert.ok(column.scrollWidth <= column.width + 1, 'columns must not have an inner horizontal scrollbar');
           assert.equal(geometry.cards.length, count);
           for (const card of geometry.cards) {
@@ -109,25 +147,31 @@ export async function runKanbanCases(browser, output, results) {
             assert.equal(card.controlsFit, true, 'status, detail and delete controls must remain inside each card');
             assert.equal(card.textFits, true, 'Chinese and unbroken English labels must wrap inside each card');
           }
-          if (count) {
-            assert.ok(geometry.columns[0].scrollHeight > geometry.columns[0].height, '12 cards must exercise vertical scrolling');
-            stage = 'controls-and-drag';
-            await checkControls(page);
-            stage = 'last-card';
-            const last = page.locator(bodySelector).locator('[aria-roledescription="draggable"]').last();
-            await last.getByTitle('查看详情', { exact: true }).click();
-            await page.getByRole('dialog', { name: '投递详情', exact: true }).waitFor();
-            await page.getByRole('dialog', { name: '投递详情', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
-            await page.getByRole('dialog', { name: '投递详情', exact: true }).waitFor({ state: 'hidden' });
-            assert.ok(await page.locator(bodySelector).evaluate(node => node.scrollTop > 0), 'vertical scroll must reach the last card');
-            await page.screenshot({ path: path.join(output, `${name}-last-card.png`), animations: 'disabled' });
-          }
+          assert.ok(geometry.columns[0].scrollHeight > geometry.columns[0].height, '12 cards must exercise vertical scrolling');
+          stage = 'controls-and-drag';
+          await checkControls(page);
+          stage = 'last-card';
+          const last = page.locator(bodySelector).locator('[aria-roledescription="draggable"]').last();
+          await last.getByTitle('查看详情', { exact: true }).click();
+          await page.getByRole('dialog', { name: '投递详情', exact: true }).waitFor();
+          await page.getByRole('dialog', { name: '投递详情', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
+          await page.getByRole('dialog', { name: '投递详情', exact: true }).waitFor({ state: 'hidden' });
+          assert.ok(await page.locator(bodySelector).evaluate(node => node.scrollTop > 0), 'vertical scroll must reach the last card');
+          await page.screenshot({ path: path.join(output, `${name}-last-card.png`), animations: 'disabled' });
           stage = 'board-scroll';
-          await page.locator(boardSelector).hover({ position: { x: 20, y: 20 } });
-          await page.mouse.wheel(1600, 0);
-          await page.waitForFunction(selector => document.querySelector(selector).scrollLeft > 0, boardSelector);
-          await page.screenshot({ path: path.join(output, `${name}-right.png`), animations: 'disabled' });
-          assert.deepEqual(requests, [], 'cancelled controls and drag must not call the backend');
+          if (scrollable) {
+            await page.locator(boardSelector).hover({ position: { x: 20, y: 20 } });
+            await page.mouse.wheel(1600, 0);
+            await page.waitForFunction(selector => document.querySelector(selector).scrollLeft > 0, boardSelector);
+            await page.screenshot({ path: path.join(output, `${name}-right.png`), animations: 'disabled' });
+          }
+          assert.ok(await page.locator(boardSelector).evaluate(board => {
+            const last = board.lastElementChild.getBoundingClientRect();
+            const bounds = board.getBoundingClientRect();
+            return last.left >= bounds.left - 1 && last.right <= bounds.right + 1;
+          }), 'last status column must be fully reachable');
+          assert.equal(previews, 1, 'dropping on Applied reads just the selected job’s plan');
+          assert.deepEqual(requests, [], 'cancelled controls and drag must not call any other endpoint or write');
           results.push({ name, status: 'passed', geometry });
         } catch (error) {
           await page.screenshot({ path: path.join(output, `${name}-failed.png`), animations: 'disabled' });

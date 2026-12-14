@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import errno
-import importlib
 from io import BytesIO
 from PIL import Image
 import json
@@ -156,7 +155,8 @@ def initialized_provider_sdk(monkeypatch):
     monkeypatch.delenv("all_proxy", raising=False)
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
-    importlib.import_module("litellm")
+    from offerpilot.ai.client import _load_provider_sdk
+    _load_provider_sdk()
 
 
 @pytest.mark.parametrize("with_image", [False, True], ids=["text", "image"])
