@@ -1,0 +1,32 @@
+docs/reports/2026-08-13-application-communication-drafts-browser-acceptance.md
+  h_e9779102406421 1-49
+docs/superpowers/plans/2026-08-12-application-communication-drafts.md
+  h_e9779102406421 19,31,33,50-51
+docs/superpowers/specs/2026-08-12-application-communication-drafts-design.md
+  h_e9779102406421 14-15,25-26,35,40,44-45
+web/src/components/ApplicationCommunicationDraftPanel.module.css
+  h_e9779102406421 1-317
+web/src/components/ApplicationCommunicationDraftPanel.test.tsx
+  h_e9779102406421 1-271
+web/src/components/ApplicationCommunicationDraftPanel.tsx
+  h_e9779102406421 1-285
+web/src/components/ApplicationOutcomeDrawer.test.tsx
+  h_e9779102406421 121-158
+web/src/components/ApplicationOutcomeDrawer.tsx
+  h_e9779102406421 28,343-351
+web/src/lib/applicationCommunicationDraft.test.ts
+  h_e9779102406421 1-171
+web/src/lib/applicationCommunicationDraft.ts
+  h_e9779102406421 1-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "aeb054b5b08e7dc4713ee618093e196a42b0a680",
+  "prompts": {},
+  "humans": {
+    "h_e9779102406421": {
+      "author": "wuboxin <wuboxin@xiaohongshu.com>"
+    }
+  }
+}
