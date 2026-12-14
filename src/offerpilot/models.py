@@ -1963,6 +1963,7 @@ class InterviewReadinessSignalEvidence(Base):
 APPLICATION_FOREIGN_KEY_MODELS = (
     ApplicationEvent,
     ApplicationJDVersion,
+    ApplicationSubmissionPlan,
     ApplicationSubmissionSnapshot,
     ApplicationOutcome,
     InterviewNote,

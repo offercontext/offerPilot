@@ -45,7 +45,9 @@
 .pilot > :first-child { padding: 8px; border-radius: 9px; background: var(--op-tint); color: var(--op-primary); }
 .pilot > :nth-child(2) { flex: 1; font-weight: 650; }
 .pilot small { display: block; color: var(--op-muted); font-size: 12px; font-weight: 400; }
-.mascotSlot { flex: 1 1 auto; min-height: 0; }
+/* Keep a compact Haru dock on short desktop windows; nav can scroll instead
+   of moving the live character over the workspace's controls. */
+.mascotSlot { flex: 1 0 44px; min-height: 44px; }
 .sidebar button:hover { background: var(--surface-hover); color: var(--op-primary-strong); }
 .sidebar .active { background: var(--op-tint); color: var(--op-primary); font-weight: 650; }
 .sidebar button:focus-visible { outline: 2px solid var(--op-focus-ring-color); outline-offset: 1px; }

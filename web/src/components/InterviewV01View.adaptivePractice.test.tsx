@@ -105,8 +105,10 @@ describe('InterviewV01View event and free-practice surface', () => {
     expect(container?.querySelectorAll('[data-interview-primary="true"]')).toHaveLength(1);
 
     act(() => [...(container?.querySelectorAll('[role="tab"]') ?? [])].find((tab) => tab.textContent?.includes('即将进行'))?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    expect(container?.textContent).toContain('暂不可用');
-    expect(container?.querySelector('[data-interview-card-bucket="unavailable"] [data-interview-primary="true"]')).toBeNull();
+    const unavailable = container?.querySelector('[data-testid="interview-event-card-42"][data-interview-card-bucket="unavailable"]');
+    expect(unavailable).toBeTruthy();
+    expect(unavailable?.textContent).toContain('状态待确认');
+    expect(unavailable?.querySelector('[data-interview-primary="true"]')).toBeNull();
   });
 
   it('does not render a generic application or event selector before an exact event is chosen', async () => {

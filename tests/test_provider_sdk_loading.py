@@ -13,6 +13,8 @@ from types import ModuleType
 
 import pytest
 
+from _offline_tokenizer import cold_bundled_tokenizer_env
+
 
 BOUNDARIES = ("offerpilot.ai.client", "offerpilot.knowledge.provider")
 ROOT = Path(__file__).resolve().parents[1]
@@ -254,7 +256,7 @@ worker = Thread(target=run_worker, daemon=True)
 worker.start()
 other_io_task = Event()
 try:
-    assert entered.wait(10), "worker did not enter cold SDK initialization"
+    assert entered.wait(10), f"worker did not enter cold SDK initialization; worker errors: {errors}"
     loop.call_soon_threadsafe(other_io_task.set)
     assert other_io_task.wait(1), "cold SDK initialization blocked the shared I/O loop"
     cancelled.set()
@@ -275,7 +277,7 @@ print(json.dumps({"loop_responsive": True, "send_attempts": len(sdk_calls), "wor
         str(ROOT / "scripts/evaluation_subject/source_launcher.py"),
         json.dumps({"checkout": str(ROOT), "evaluator": str(ROOT), "bridge": str(bridge)}),
     ]
-    result = subprocess.run(argv, capture_output=True, text=True, timeout=30, check=False)
+    result = subprocess.run(argv, env=cold_bundled_tokenizer_env(), capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(result.stdout) == {
         "loop_responsive": True, "send_attempts": 0, "worker_finished": True,

@@ -71,7 +71,9 @@ try {
             await page.screenshot({ path: path.join(output, `${name}-filtered-one.png`), animations: 'disabled' });
             await search.fill('');
             await page.waitForFunction(() => document.querySelectorAll('tr[data-row-key]').length === 10);
-            if (mascot === 'normal') await page.waitForFunction(() => document.querySelector('[data-pilot-list-character]'));
+            if (mascot === 'normal') await page.waitForFunction(() => document.querySelector(
+              '[data-sidebar-docked="true"][data-runtime-ready="true"], [data-pilot-list-character][data-runtime-ready="true"]',
+            ));
           }
           if (count) {
             stage = 'open-detail';
@@ -165,9 +167,9 @@ try {
           return rect.top >= 0 && rect.bottom <= innerHeight;
         });
         assert.equal(bubbleVisible, true, 'global status bubble must remain inside the viewport');
-        for (const label of ['快速打开', '设置', '添加投递']) {
-          await page.locator('.op-topbar').getByRole('button', { name: label, exact: true }).click({ trial: true });
-        }
+        await page.locator('.op-topbar').getByRole('button', { name: '快速打开', exact: true }).click({ trial: true });
+        await page.getByRole('button', { name: '设置', exact: true }).and(page.locator('[data-navigation-tier="utility"]')).click({ trial: true });
+        await page.locator('.op-page-heading').getByRole('button', { name: '添加投递', exact: true }).click({ trial: true });
         const fallback = page.locator('[data-pilot-mascot-global-dock]').getByRole('button');
         await fallback.click();
         await page.getByRole('dialog').waitFor();
@@ -196,15 +198,16 @@ try {
           const assertDock = async () => assert.equal(await mascot.evaluate(node => {
             const r = node.getBoundingClientRect();
             const slot = document.querySelector('[data-pilot-mascot-sidebar-dock]').getBoundingClientRect();
-            return r.left >= slot.left - 1 && r.right <= slot.right + 1 && r.top >= slot.top - 1 && r.bottom <= slot.bottom + 1
+            return slot.height >= 44 && r.left >= slot.left - 1 && r.right <= slot.right + 1 && r.top >= slot.top - 1 && r.bottom <= slot.bottom + 1
               && r.top >= 0 && r.bottom <= innerHeight;
-          }), true, 'normal character must fit reserved sidebar area');
+          }), true, 'the real character must fit its reserved sidebar space, including short windows');
           await assertDock();
           for (const button of await page.locator('[data-global-controls] button').all()) {
             await button.scrollIntoViewIfNeeded(); await button.click({ trial: true });
           }
           for (const label of ['设置', '切换明暗模式']) {
             const button = page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('button', { name: label, exact: true });
+            await button.scrollIntoViewIfNeeded();
             const r = await button.boundingBox(); assert.ok(r && r.y >= 0 && r.y + r.height <= height);
             await button.click({ trial: true });
           }
@@ -216,7 +219,7 @@ try {
           const modal = page.getByRole('dialog', { name: 'Pilot', exact: true });
           await modal.waitFor();
           assert.equal(await page.evaluate(() => {
-            const node = document.querySelector('[data-sidebar-docked]'); const r = node.getBoundingClientRect();
+            const node = document.querySelector('[data-sidebar-docked="true"][data-runtime-ready="true"]'); const r = node.getBoundingClientRect();
             return !document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[aria-label="Haru 助手"]');
           }), true, 'modal mask must cover normal character interaction');
           await page.screenshot({ path: path.join(output, `${name}-modal.png`), animations: 'disabled' });

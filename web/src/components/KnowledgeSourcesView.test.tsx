@@ -115,9 +115,10 @@ describe('KnowledgeSourcesView', () => {
     expect(markup).toContain('上传 Markdown / Text');
     expect(markup).toContain('上传图文资料');
     expect(markup).toContain('粘贴正文');
-    expect(markup).toContain('来源依据');
-    // SSR 阶段 React Query 处于 loading 状态；右栏空状态提供引导文案。
-    expect(markup).toContain('选择左侧的资料来源查看详情');
+    expect(markup).toContain('搜索资料内容（中文/英文关键词）');
+    expect(markup).not.toContain('来源依据'); // Detail evidence requires a selected source.
+    expect(markup).toContain('knowledge-sources-layout no-selection');
+    expect(markup).toContain('导入新资料');
     expect(markup).not.toContain('Wiki');
     expect(markup).not.toContain('Page');
   });

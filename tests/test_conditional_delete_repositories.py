@@ -10,6 +10,7 @@ from offerpilot.models import (
     ApplicationJDVersion,
     ApplicationMaterialKit,
     ApplicationOutcome,
+    ApplicationSubmissionPlan,
     ApplicationSubmissionSnapshot,
     MaterialRevisionProposal,
     OpportunityFitReview,
@@ -157,6 +158,24 @@ def test_application_delete_if_matches_rejects_every_fk_dependency(tmp_path, dep
                 source_fingerprint_sha256="0" * 64,
                 proposal_json="{}",
                 proposal_sha256="1" * 64,
+            )
+        elif dependency_model is ApplicationSubmissionPlan:
+            # A normal same-application JD would already block the undo,
+            # masking an omitted plan FK. Isolate the plan predicate with a
+            # FK-valid synthetic cross-link; the selection API cannot create one.
+            other = repo.create(ApplicationCreate(company_name="B", position_name="Engineer"))
+            resume = Resume(name="Main", content_json="{}")
+            jd_version = _application_dependency(ApplicationJDVersion, other.id)
+            session.add_all([resume, jd_version])
+            session.flush()
+            dependency = ApplicationSubmissionPlan(
+                application_id=app.id,
+                resume_id=resume.id,
+                resume_title=resume.name,
+                jd_version_id=jd_version.id,
+                source_hash="2" * 64,
+                selection_key="8f4a6b48-b554-49a0-bccf-b1bf211ef824",
+                selection_hash="3" * 64,
             )
         elif dependency_model in {ApplicationSubmissionSnapshot, ApplicationOutcome}:
             resume = Resume(name="Main", content_json="{}")

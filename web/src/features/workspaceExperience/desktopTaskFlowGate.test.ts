@@ -52,9 +52,9 @@ function read(root: string, relativePath: string): string {
 }
 
 function readHexToken(css: string, token: string): string {
-  const value = css.match(new RegExp(`--${token}:\\s*(#[0-9a-f]{6})`, 'i'))?.[1];
-  if (!value) throw new Error(`Missing six-digit color token --${token}`);
-  return value;
+  const value = css.match(new RegExp(`--${token}:\\s*(#[0-9a-f]{6}|#[0-9a-f]{3})(?=\\s*;)`, 'i'))?.[1];
+  if (!value) throw new Error(`Missing opaque color token --${token}`);
+  return value.length === 4 ? '#' + [...value.slice(1)].map(channel => channel.repeat(2)).join('') : value;
 }
 
 function contrastRatio(foreground: string, background: string): number {

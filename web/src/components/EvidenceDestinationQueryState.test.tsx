@@ -52,6 +52,7 @@ vi.mock('antd', () => {
     Button,
     Col: Box,
     Dropdown: Box,
+    Modal: (props: any) => props.open ? <div role="dialog">{props.children}</div> : null,
     Drawer: (props: any) => props.open ? <div>{props.children}</div> : null,
     Select: () => <select />,
     Empty,

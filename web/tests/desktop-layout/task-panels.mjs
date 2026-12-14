@@ -115,18 +115,18 @@ async function checkQuickPractice(page) {
 }
 
 async function checkResumes(page) {
-  const cards = page.locator('.op-app-content .ant-card');
+  const cards = page.locator('.op-app-content article').filter({ has: page.getByRole('button', { name: /对比版本$/ }) });
   await cards.nth(1).waitFor();
   assert.equal(await cards.count(), 2, 'base and derived resume cards required');
   const layout = await page.locator('.op-app-content').evaluate(main => {
     const bounds = main.getBoundingClientRect();
     return { width: main.clientWidth, scrollWidth: main.scrollWidth,
-      cardsFit: [...main.querySelectorAll('.ant-card')].every(card => {
+      cardsFit: [...main.querySelectorAll('article')].every(card => {
         const r = card.getBoundingClientRect();
         return r.left >= bounds.left && r.right <= bounds.right;
       }),
-      contentFits: [...main.querySelectorAll('.ant-card, .ant-card-body')].every(card => card.scrollWidth <= card.clientWidth + 1),
-      tagWraps: [...main.querySelectorAll('.ant-tag')].some(tag => tag.textContent.includes('基于') && getComputedStyle(tag).whiteSpace === 'normal'),
+      contentFits: [...main.querySelectorAll('article, article strong, article small')].every(card => card.scrollWidth <= card.clientWidth + 1),
+      tagWraps: [...main.querySelectorAll('article small')].some(tag => tag.textContent.includes('基于') && getComputedStyle(tag).overflowWrap === 'anywhere'),
     };
   });
   assert.ok(layout.scrollWidth <= layout.width + 1, 'resume library must not horizontally scroll its main content');
@@ -211,9 +211,9 @@ export async function runTaskPanelCases(browser, output, results) {
               await page.screenshot({ path: path.join(output, `${name}-controls.png`), animations: 'disabled' });
             }
             if (surface === 'resumes') {
-              const cards = page.locator('.op-app-content .ant-card');
+              const cards = page.locator('.op-app-content article').filter({ has: page.getByRole('button', { name: /对比版本$/ }) });
               for (let index = 0; index < await cards.count(); index++) {
-                await cards.nth(index).getByRole('button', { name: '对比版本', exact: true }).scrollIntoViewIfNeeded();
+                await cards.nth(index).getByRole('button', { name: /对比版本$/ }).scrollIntoViewIfNeeded();
                 await page.screenshot({ path: path.join(output, `${name}-card-${index + 1}.png`), animations: 'disabled' });
               }
             }

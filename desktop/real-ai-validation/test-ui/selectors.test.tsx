@@ -114,16 +114,32 @@ it('interview proposal native labels, disclosure, output heading and close match
   expect(query('article p', scope).map((node: HTMLElement) => node.textContent)).toEqual(['synthetic']);
   await click(one(role('button', '关闭'), scope)); expect(close).toHaveBeenCalledOnce();
 });
-it('resume card exact Edit and real classification modal controls remain uniquely actionable', async () => {
-  const edit = vi.fn(); const close = vi.fn();
-  await act(async () => root.render(<ResumeCard resume={resume} resumes={[resume]} onEdit={edit} onSetMaster={() => {}} onCopy={() => {}} onDelete={() => {}} />));
-  await click(one(role('button', '编辑'), one('.ant-card'))); expect(edit).toHaveBeenCalledWith(3);
+// These tests import the current renderer; the opt-in installer helper still targets its older PIN.
+it('current incomplete resume opens classification without saving, and a complete sibling opens its own editor', async () => {
+  const edit = vi.fn(); const close = vi.fn(); const saved = vi.fn();
+  mocks.resumePreview.mockClear(); mocks.resumeConfirm.mockClear();
+  const incomplete = { ...resume, is_complete: false, completion_percent: 0 };
+  const complete = { ...resume, id: 6, title: `${resume.title}（完整）`, is_complete: true, completion_percent: 100 };
+  const savedResumes = [complete, incomplete];
+  await act(async () => root.render(<>{savedResumes.map(item => (
+    <ResumeCard key={item.id} resume={item} resumes={savedResumes} onEdit={edit} onSetMaster={() => {}} onCopy={() => {}} onDelete={() => {}} />
+  ))}</>));
+  const row = (title: string) => one(`article >> internal:has=${JSON.stringify(`internal:text=${JSON.stringify(title)}s`)}`);
+  // Use the exact visible button text; Ant's edit icon also contributes an accessible name.
+  const action = (label: string) => `internal:role=button >> internal:has-text=/^${label}$/u`;
+  const incompleteRow = row(incomplete.title);
+  const completeRow = row(complete.title);
+  expect(query(action('编辑'), incompleteRow)).toHaveLength(0);
+  expect(query(action('补全'), completeRow)).toHaveLength(0);
+  await click(one(action('补全'), incompleteRow));
+  await click(one(action('编辑'), completeRow));
+  expect(edit.mock.calls).toEqual([[3], [6]]);
   mocks.resumePreview.mockResolvedValue({ resume_id: 3, source_fingerprint: 'synthetic', fields: [{ path: 'contact.name', value: '合成候选人', evidence: '姓名：合成候选人' }] });
-  await act(async () => root.render(<ResumeImportReview resume={resume} onSaved={() => {}} onClose={close} />)); await flush();
+  await act(async () => root.render(<ResumeImportReview resume={incomplete} onSaved={saved} onClose={close} />)); await flush();
   const modal = one(role('dialog', 'AI 简历分类与核对'));
   await click(one(role('button', '开始分类'), modal)); one(role('region', '分类候选'), modal);
   expect(query(role('textbox', '基本信息 · 姓名/名称候选'), modal)).toHaveLength(1);
-  await click(one('button >> internal:has-text=/取\\s*消/', modal)); expect(close).toHaveBeenCalledOnce(); expect(mocks.resumeConfirm).not.toHaveBeenCalled();
+  await click(one('button >> internal:has-text=/取\\s*消/', modal)); expect(close).toHaveBeenCalledOnce(); expect(saved).not.toHaveBeenCalled(); expect(mocks.resumeConfirm).not.toHaveBeenCalled();
 });
 it('Offer card, three brief fields, explicit input-review and generate button match real DOM', async () => {
   const start = vi.fn();
