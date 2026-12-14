@@ -450,12 +450,12 @@ function evidenceFromRecord(row: unknown, source: string, index: number): Eviden
       : undefined;
     return [
       {
-        localization: { title: () => company, meta: () => compact([position, applicationStatusLabel(record.status), text(record.applied_at)]).join(' \u00b7 ') },
+        localization: { title: () => company, meta: () => compact([position, applicationStatusLabel(record.status), text(record.first_applied_at)]).join(' \u00b7 ') },
         id: `application-${id}`,
         kind: 'application',
         ...(target ? { target } : {}),
         title: company,
-        meta: compact([position, applicationStatusLabel(record.status), text(record.applied_at)]).join(' \u00b7 '),
+        meta: compact([position, applicationStatusLabel(record.status), text(record.first_applied_at)]).join(' \u00b7 '),
         snippet: previewText(record.notes),
         source,
       },

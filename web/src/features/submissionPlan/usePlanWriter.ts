@@ -49,7 +49,7 @@ export function usePlanWriter(appId: number) {
       setBusy(false);
       void client.invalidateQueries({ queryKey: ['submission-plan', appId] });
       if (intent.action === 'confirm') {
-        for (const queryKey of [['applications'], ['events'], ['application-submission-snapshots', appId],
+        for (const queryKey of [['applications'], ['events'], ['calendar'], ['application-submission-snapshots', appId],
           ['application-outcome-summary', appId]]) void client.invalidateQueries({ queryKey });
       }
     }

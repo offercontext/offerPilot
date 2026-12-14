@@ -4,7 +4,7 @@ import type { ReviewCitations } from './reviewCitations';
 import type { ResumeContent } from '@/types/resume';
 import { compareEvidence, type Finding } from './evidence';
 import { comparePriorities, hoursQuestion } from './priorities';
-import { assessConditions, conditionId, needsReview, type Condition, type Marks } from './qualifications';
+import { assessConditions, blocksRecommendation, conditionId, needsReview, type Condition, type Marks } from './qualifications';
 
 export type Dimension = 'goal' | 'skills' | 'preferences' | 'experience' | 'gaps';
 export type Preparation = 'resume' | 'interview' | 'hr';
@@ -31,7 +31,7 @@ export function analyzeFit({ position, jd, content, memories, now, citations, ma
   const { goal, preferences, hoursMissing } = comparePriorities(position, jd, memories, now);
   const nodes = { goal, skills, experience, gaps, preferences };
   const conditions = assessConditions(jd, content);
-  const unresolved = conditions.filter(row => needsReview(row, marks.get(conditionId(row))));
+  const unresolved = conditions.filter(row => blocksRecommendation(row, marks.get(conditionId(row))));
   const conflict = preferences.find(row => row.state === 'conflict');
   const pending = [...preferences, ...goal].find(row => row.blocking);
   const gap = gaps.find(row => row.blocking);

@@ -1,4 +1,4 @@
-// Real pinned product React/Ant components + the locked Playwright selector
+// Current checkout React/Ant components + the locked Playwright selector
 // engine in jsdom. This proves DOM contracts, never installed Windows E2E.
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -16,6 +16,7 @@ vi.mock('@/services/companion', async () => {
 vi.mock('@/services/persona', () => ({ getPersona: async () => ({ spec: { display_name: 'Haru' } }) }));
 vi.mock('@/features/pilotMascot/live2dRuntime', () => ({ live2dPilotMascotRuntime: { mount: async () => ({ setActivity() {}, dispose() {} }) } }));
 vi.mock('@/services/interviews', () => ({ listInterviews: mocks.interviews }));
+vi.mock('@/services/adaptiveInterviewPractice', () => ({ listAdaptivePracticePlans: async () => [] }));
 vi.mock('@/services/applicationJdVersions', () => ({ getCurrentApplicationJd: async () => ({ current: { id: 5, jd_text: 'synthetic JD' } }) }));
 vi.mock('@/services/interviewPracticeCases', () => ({ createInterviewPracticeCase: vi.fn() }));
 vi.mock('@/services/interviewPreparationProposals', () => ({ createInterviewPreparationProposal: mocks.preparation,
@@ -38,7 +39,7 @@ let host: HTMLDivElement, root: ReturnType<typeof createRoot>, engine: any;
 const flush = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 25)); }); };
 const role = (r: string, name: string) => `internal:role=${r}[name=${JSON.stringify(name)}s]`;
 const query = (selector: string, scope: any = document) => engine.querySelectorAll(engine.parseSelector(selector), scope);
-const one = (selector: string, scope: any = document): HTMLElement => { const nodes = query(selector, scope); expect(nodes).toHaveLength(1); return nodes[0]; };
+const one = (selector: string, scope: any = document): HTMLElement => { const nodes = query(selector, scope); expect(nodes, selector).toHaveLength(1); return nodes[0]; };
 const click = async (node: HTMLElement) => { await act(async () => { node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); node.click(); }); await flush(); };
 const value = async (label: string, text: string, scope = document as any) => {
   const node = one(`internal:label=${JSON.stringify(label)}s`, scope) as HTMLInputElement;
@@ -60,6 +61,7 @@ beforeEach(() => {
   // rc-util otherwise gives every React control the same test-id; use its
   // normal unique React useId branch for accessible-name contract tests.
   vi.stubEnv('NODE_ENV', 'development');
+  vi.spyOn(window.XMLHttpRequest.prototype, 'open').mockImplementation(() => { throw new Error('Unexpected offline UI request'); });
   // jsdom lacks CSS.escape used by Playwright's aria-labelledby resolver.
   // Hex-escape every code point of these synthetic IDs, without changing DOM.
   Object.defineProperty(window, 'CSS', { configurable: true, value: { escape: (id: string) => [...id].map(c => '\\' + c.codePointAt(0)!.toString(16) + ' ').join('') } });
@@ -75,7 +77,15 @@ beforeEach(() => {
   mocks.interviews.mockResolvedValue({ items: [indexRow], next_cursor: null });
   mocks.history.mockResolvedValue([]); mocks.advisory.mockResolvedValue({ schema_version: 1, application_id: 1, event_id: 2, items: [] });
 });
-afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.restoreAllMocks(); vi.unstubAllEnvs(); delete window.offerpilotDesktop; });
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  const requests = vi.mocked(window.XMLHttpRequest.prototype.open).mock.calls;
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  delete window.offerpilotDesktop;
+  expect(requests).toEqual([]);
+});
 it('stale empty source hides the real interview primary action; fresh seeded source restores exact task click', async () => {
   const launch = vi.fn();
   await act(async () => root.render(<InterviewV01View events={[]} onOpenTask={launch} />)); await flush();
@@ -114,10 +124,18 @@ it('interview proposal native labels, disclosure, output heading and close match
   expect(query('article p', scope).map((node: HTMLElement) => node.textContent)).toEqual(['synthetic']);
   await click(one(role('button', '关闭'), scope)); expect(close).toHaveBeenCalledOnce();
 });
-it('resume card exact Edit and real classification modal controls remain uniquely actionable', async () => {
-  const edit = vi.fn(); const close = vi.fn();
-  await act(async () => root.render(<ResumeCard resume={resume} resumes={[resume]} onEdit={edit} onSetMaster={() => {}} onCopy={() => {}} onDelete={() => {}} />));
-  await click(one(role('button', '编辑'), one('.ant-card'))); expect(edit).toHaveBeenCalledWith(3);
+it.each([[false, '补全'], [true, '编辑']] as const)('opens the correct resume editor for is_complete=%s with %s', async (is_complete, action) => {
+  const edit = vi.fn();
+  const row = { ...resume, is_complete };
+  await act(async () => root.render(<ResumeCard resume={row} resumes={[row]} onEdit={edit} onSetMaster={() => {}} onCopy={() => {}} onDelete={() => {}} />));
+  const card = one('article');
+  expect(one(`internal:text=${JSON.stringify(row.title)}s`, card).textContent).toBe(row.title);
+  await click(one(role('button', action), card));
+  expect(edit).toHaveBeenCalledOnce();
+  expect(edit).toHaveBeenCalledWith(row.id);
+});
+it('real classification modal controls remain uniquely actionable', async () => {
+  const close = vi.fn();
   mocks.resumePreview.mockResolvedValue({ resume_id: 3, source_fingerprint: 'synthetic', fields: [{ path: 'contact.name', value: '合成候选人', evidence: '姓名：合成候选人' }] });
   await act(async () => root.render(<ResumeImportReview resume={resume} onSaved={() => {}} onClose={close} />)); await flush();
   const modal = one(role('dialog', 'AI 简历分类与核对'));

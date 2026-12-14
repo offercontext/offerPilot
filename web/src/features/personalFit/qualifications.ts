@@ -116,3 +116,9 @@ export function needsReview(row: Condition, mark?: Mark) {
   if (mark) return mark !== 'verified';
   return !row.optional && !row.supported;
 }
+
+// Preparation and follow-up notes are not new qualification evidence. Only a
+// minimum with missing evidence or explicit uncertainty changes the verdict.
+export function blocksRecommendation(row: Condition, mark?: Mark) {
+  return !row.optional && mark !== 'verified' && (!row.supported || mark === 'ask');
+}

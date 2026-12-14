@@ -5,3 +5,14 @@
 .op-application-intake .ant-space { max-width:100%; }
 .op-application-intake .ant-space-item { min-width:0; }
 @media(max-width:700px){.op-intake-steps { font-size:12px; gap:5px; }.op-intake-steps>span { padding:8px 5px; text-align:center; }.op-application-intake .ant-space-horizontal { flex-wrap:wrap; }}
+
+.op-intake-row { display:flex; align-items:flex-end; gap:12px; }
+.op-intake-row > .ant-form-item { flex:1; min-width:0; }
+.op-intake-row > .ant-btn, .op-intake-file { margin-bottom:16px; }
+.op-application-intake .ant-form-item { margin-bottom:16px; }
+.op-application-intake .ant-form-item-extra { font-size:12px; padding-top:5px; }
+.op-application-intake .ant-modal-body { max-height:75dvh; overflow:auto; padding-inline:2px 10px; }
+@media(max-width:520px){
+  .op-intake-row { display:block; }
+  .op-intake-row > .ant-btn { height:auto; white-space:normal; }
+}

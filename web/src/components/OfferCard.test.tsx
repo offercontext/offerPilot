@@ -68,7 +68,10 @@ describe('OfferCard', () => {
     expect(host.textContent).toContain('28K');
     expect(host.textContent).toContain('签字费 0.0万');
     expect(host.textContent).not.toContain('签字费 无');
-    expect(host.textContent).toContain('截止 2026-08-15');
+    const deadline = host.querySelector('time');
+    expect(deadline?.textContent).toContain('截止 8月15日');
+    expect(deadline?.dateTime).toBe('2026-08-15');
+    expect(deadline?.title).toBe('2026-08-15');
     expect(host.querySelector('[data-action="view-offer"]')).not.toBeNull();
 
     act(() => prepare?.click());

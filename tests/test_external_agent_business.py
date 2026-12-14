@@ -24,6 +24,7 @@ from offerpilot.models import (
     KnowledgeNoteVersion,
     KnowledgeNoteEvidence,
 )
+from offerpilot.repositories.application_jd_versions import ApplicationJDService
 from offerpilot.repositories.applications import ApplicationCreate, ApplicationsRepository
 from offerpilot.repositories.application_events import (
     ApplicationEventCreate,
@@ -31,6 +32,8 @@ from offerpilot.repositories.application_events import (
 )
 from offerpilot.repositories.notes import NoteCreate, NoteUpdate, NotesRepository
 from offerpilot.repositories.resumes import ResumeCreate, ResumesRepository
+from offerpilot.repositories.submission_plans import SubmissionPlanRepository
+from offerpilot.submission_plan import SelectResume
 
 
 @pytest.fixture
@@ -296,9 +299,18 @@ def test_resume_structured_patch_preserves_existing_body_and_parse_status(busine
     assert after["content_json"] == {"contact": {"name": "新名"}}
 
 
-@pytest.mark.parametrize("child", ["event", "note"])
+@pytest.mark.parametrize("child", ["event", "note", "submission_plan"])
 def test_application_delete_rechecks_reviewed_dependencies(business, child):
     sessions, service, first, _ = business
+    if child == "submission_plan":
+        # Only the selection will change between review and approval, not the JD.
+        ApplicationJDService(sessions).create_version(
+            first.id, jd_text="开发", source_url=None, source_kind="ui",
+            expected_current_version_id=None, idempotency_key=str(uuid4()),
+        )
+        resume = ResumesRepository(sessions).create(ResumeCreate(
+            title="开发简历", content_json={"skills": ["Python"]},
+        ))
     before = service.call("get_application", {"application_id": first.id})
     pending = propose(
         service,
@@ -310,6 +322,13 @@ def test_application_delete_rechecks_reviewed_dependencies(business, child):
         ApplicationEventsRepository(sessions).create(
             ApplicationEventCreate(first.id, "interview", datetime(2026, 11, 1), 60)
         )
+    elif child == "submission_plan":
+        plans = SubmissionPlanRepository(sessions)
+        candidate = plans.read(first.id, resume.id)["candidate"]
+        plans.write(first.id, SelectResume(
+            resume_id=resume.id, jd_version_id=candidate["jd_version_id"],
+            review_hash=candidate["review_hash"], idempotency_key=str(uuid4()), confirmed=True,
+        ))
     else:
         NotesRepository(sessions).create(NoteCreate(company="云岚", application_id=first.id))
     assert approve(service, pending)["status"] == "conflict"

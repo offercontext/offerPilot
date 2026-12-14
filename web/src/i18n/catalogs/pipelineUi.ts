@@ -1,4 +1,5 @@
 const messages: Record<string, string> = {
+  "近 4 周新增岗位": "Jobs added in the last 4 weeks",
   "核对实际使用的材料": "Review the materials you used",
   "结论依据": "Sources for the conclusion",
   "这项判断的依据": "Sources for this finding",

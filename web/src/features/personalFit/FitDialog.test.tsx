@@ -82,6 +82,15 @@ async function render(overrides: Partial<FitInputs> = {}, entry = false) {
   </QueryClientProvider>));
 }
 
+it('passes the displayed resume for review only after an explicit click', async () => {
+  const onReviewResume = vi.fn();
+  await render({ onReviewResume, resumes: [resume, { ...resume, id: 23 }], suggestedResumeId: 23 });
+  expect(onReviewResume).not.toHaveBeenCalled();
+  await click('核对这份简历');
+  expect(onReviewResume).toHaveBeenCalledWith(expect.objectContaining({ id: 23 }));
+  expect(props.onClose).toHaveBeenCalled();
+});
+
 it('only reads memory on explicit opening and refuses stale cached text when disabled', async () => {
   client.setQueryData(['context-policies'], policy(true));
   client.setQueryData(['confirmed-memory'], [preference]);
@@ -300,4 +309,57 @@ it('only carries the frozen JD and the reviewed resume from an active deep revie
   expect(props.onMaterials.mock.calls).toEqual([[8, props.jd, 7]]);
   await openDrawer(8);
   expect(button('查看匹配图谱')).toBeUndefined();
+});
+
+it('keeps optional and evidenced preparation separate from an unmet requirement in the overview', async () => {
+  api.listConfirmedMemory.mockResolvedValue([]);
+  const version = { ...resume, content_json: { ...resume.content_json, education: [{ degree: '本科' }] } };
+  const start = (source: string, jdVersionId: number) => render({
+    jd: '要求 Java。' + source, jdVersionId, resumes: [version],
+  });
+  const conditions = () => click('任职条件 ·');
+  const overview = () => click('匹配概览 ·');
+  await start('硕士优先。', 80);
+  await waitFor('优先推进');
+  await conditions();
+  await click('需准备');
+  await overview();
+  expect(body()).toContain('优先推进');
+  expect(body()).not.toContain('先核对学历要求');
+  await click('准备这场面试');
+  expect(body()).toContain('需准备 · 学历要求');
+  await conditions();
+  await click('待确认');
+  await overview();
+  expect(body()).toContain('优先推进');
+  await click('帮我问 HR');
+  expect(body()).toContain('学历要求是否');
+  expect(body()).not.toContain('本科');
+
+  await start('本科及以上学历。', 81);
+  await waitFor('优先推进');
+  await conditions();
+  expect(body()).toContain('教育经历 · 本科');
+  await click('需准备');
+  await overview();
+  expect(body()).toContain('优先推进');
+  await click('优化这份简历');
+  expect(body()).toContain('需准备 · 学历要求');
+  await conditions();
+  await click('待确认');
+  await overview();
+  expect(body()).toContain('建议观望');
+  expect(body()).toContain('先核对学历要求');
+
+  await start('必须硕士。', 82);
+  await waitFor('先核对学历要求');
+  await conditions();
+  await click('需准备');
+  await overview();
+  expect(body()).toContain('建议观望');
+  expect(body()).toContain('先核对学历要求');
+  expect(write).not.toHaveBeenCalled();
+  expect(props.onClose).not.toHaveBeenCalled();
+  expect(props.onMaterials).not.toHaveBeenCalled();
+  expect(props.onInterview).not.toHaveBeenCalled();
 });

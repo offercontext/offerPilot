@@ -70,7 +70,9 @@ export default function OfferCard({ offer, selectable = true, selected, onToggle
       <div className={styles.facts}>{t("签字费 ")}{offer.signing_bonus == null ? t("尚未填写") : formatWan(offer.signing_bonus)}
         {offer.equity ? t(" · 期权 {equity}", { equity: offer.equity }) : ''}
         <br />
-        {offer.deadline ? t(" · 截止 {deadline}", { deadline: formatOfferDeadline(offer.deadline) }) : ''}
+        {offer.deadline ? <time dateTime={offer.deadline} title={offer.deadline}>
+          {t(" · 截止 {deadline}", { deadline: formatOfferDeadline(offer.deadline) })}
+        </time> : null}
         {offer.application_id ? t(" · 关联投递 #{application_id}", { application_id: offer.application_id }) : t(" · 无关联投递")}
       </div>
       {offer.perks ? <p className={styles.perks}>{t("福利")} · {offer.perks}</p> : null}

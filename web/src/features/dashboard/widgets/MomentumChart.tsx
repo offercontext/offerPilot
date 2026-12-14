@@ -7,7 +7,7 @@ export default function MomentumChart({ buckets }: { buckets: MomentumBucket[] }
   const max = Math.max(1, ...buckets.map((b) => b.count));
   return (
     <div className={styles.card}>
-      <div className={styles.cardTitle}>{t("近 4 周动量")}</div>
+      <div className={styles.cardTitle}>{t("近 4 周新增岗位")}</div>
       <div className={styles.bars}>
         {buckets.map((b) => (
           <div key={b.label} style={{ flex: 1 }}>

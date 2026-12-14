@@ -1,3 +1,4 @@
+import { appliedThisWeek, parseStrictDate } from './applicationTime';
 import { t } from '@/i18n';
 import dayjs, { type ConfigType } from 'dayjs';
 import type { Application, ApplicationStatus } from '@/types/application';
@@ -105,37 +106,6 @@ interface DerivePipelineInsightsInput {
 const WAITING_STATUSES: ApplicationStatus[] = ['pending', 'applied', 'written_test'];
 const ACTIVE_STATUSES: ApplicationStatus[] = ['pending', 'applied', 'written_test', 'interview', 'offer'];
 const PRIORITY_RANK: Record<PipelinePriority, number> = { p0: 0, p1: 1, p2: 2 };
-const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-const DATE_TIME_PATTERN =
-  /^(\d{4})-(\d{2})-(\d{2})[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
-
-function isRealCalendarDate(yearText: string, monthText: string, dayText: string): boolean {
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  const utc = new Date(Date.UTC(year, month - 1, day));
-
-  return utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day;
-}
-
-function isStrictDateOnly(value: string): boolean {
-  const match = DATE_ONLY_PATTERN.exec(value);
-  return Boolean(match && match[0] === value && isRealCalendarDate(match[1], match[2], match[3]));
-}
-
-function isStrictDateTimeLike(value: string): boolean {
-  const match = DATE_TIME_PATTERN.exec(value);
-  return Boolean(match && match[0] === value && isRealCalendarDate(match[1], match[2], match[3]));
-}
-
-function parseStrictDate(value?: string): dayjs.Dayjs | null {
-  if (!value) return null;
-  if (!isStrictDateOnly(value) && !isStrictDateTimeLike(value)) return null;
-
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed : null;
-}
-
 function formatCompanyPosition(company?: string, position?: string): string {
   return [company, position].filter(Boolean).join(' - ');
 }
@@ -297,7 +267,7 @@ export function derivePipelineInsights({
       priority: 'p2',
       title: t("本周投递目标需要关注"),
       reason: t("距离本周目标还差 {weeklyGap} 个投递。", { weeklyGap: weeklyHealth.weeklyGap }),
-      evidence: [t("本周投递：{weeklyApplications}/{weeklyTarget}", { weeklyApplications: weeklyHealth.weeklyApplications, weeklyTarget: weeklyHealth.weeklyTarget })],
+      evidence: [t("本周标记已投递：{weeklyApplications}/{weeklyTarget}", { weeklyApplications: weeklyHealth.weeklyApplications, weeklyTarget: weeklyHealth.weeklyTarget })],
       primaryAction: makeAction(t("打开投递看板"), 'board'),
       sortKey: 4000,
     });
@@ -330,10 +300,7 @@ export function summarizePipelineHealth(
   now: ConfigType = dayjs(),
 ): PipelineHealth {
   const current = dayjs(now);
-  const weeklyApplications = apps.filter((app) => {
-    const appliedAt = parseStrictDate(app.applied_at);
-    return Boolean(appliedAt && !appliedAt.isBefore(current.locale('en').startOf('week')) && !appliedAt.isAfter(current.locale('en').endOf('week')));
-  }).length;
+  const weeklyApplications = appliedThisWeek(apps, current).length;
   const dueQuestions = insights.reduce((total, insight) => total + (insight.questionCount ?? 0), 0);
   const p0 = insights.filter((insight) => insight.priority === 'p0').length;
   const p1 = insights.filter((insight) => insight.priority === 'p1').length;

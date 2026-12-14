@@ -18,13 +18,13 @@ Choose one option. Once the app is running, add a company, role and job descript
 
 ### Windows x64
 
-[Download the experimental prerelease v0.1.0-desktop.1](https://github.com/offercontext/offerPilot/releases/tag/v0.1.0-desktop.1). Get the installer and matching `.sha256` file from Assets. Verify the source and checksum before installing. If your system or browser blocks it, stop and [report the issue](https://github.com/offercontext/offerPilot/issues). Keep security protections enabled.
+[Download the experimental prerelease v0.1.0-desktop.2](https://github.com/offercontext/offerPilot/releases/tag/v0.1.0-desktop.2). Get the installer and matching `.sha256` file from Assets. Verify the source and checksum before installing. If your system or browser blocks it, stop and [report the issue](https://github.com/offercontext/offerPilot/issues). Keep security protections enabled.
 
 <details>
 <summary>Verify with PowerShell, install and back up</summary>
 
 ```powershell
-Get-FileHash .\OfferPilot-Desktop-0.1.0-desktop.1-win-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\OfferPilot-Desktop-0.1.0-desktop.2-win-x64-setup.exe -Algorithm SHA256
 ```
 
 Compare the hash with the release notes and checksum file. A matching hash checks file integrity only. The installer is unsigned. After verification, run the installer and launch the desktop shortcut. No separate runtime is required.

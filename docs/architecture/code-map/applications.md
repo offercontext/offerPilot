@@ -16,6 +16,10 @@
 
 ## 2. 创建和版本链
 
+2026-12-13 V9。新建表单可直接粘贴或读取单个 UTF-8 TXT / MD 文件（最多 60,000 字节）。[jobFields](../../../web/src/lib/jobIntake.ts) 仅建议有明确标签的公司、岗位和独立链接。用户改过的字段优先。岗位链接不会自动成为 JD 来源。识别在本地完成，导入和查重均不创建记录。见[录入回归](../../../web/src/components/AddApplicationForm.test.tsx)。
+
+保存后打开概览。用户选择「保存并查看匹配」时，[AppShell](../../../web/src/layout/AppShell.tsx) 只把此次打开的投递和回执 JD 版本交给 [ApplicationDetail](../../../web/src/components/ApplicationDetail.tsx)。进入图谱前核对当前版本和可用简历。更换岗位、版本冲突或恢复未知请求时不自动打开图谱。看板从待投递移到已投递时，选择「仅更新进度」只走原状态更新，选择「先核对投递材料」只打开对应岗位，后续走[材料核对](materials.md#23-本次投递材料)，没有中间阶段写入。见[拖动与确认回归](../../../web/src/components/KanbanBoard/kanbanPilotDrop.test.tsx)。
+
 1. `GET /api/applications/creation-context` 获取创建范围；`/duplicates` 只供用户判断。前端恢复见 [applicationCreationRecovery](../../../web/src/services/applicationCreationRecovery.ts)。
 2. [api.py](../../../src/offerpilot/api.py) `create_application` → [ApplicationCreationService.create](../../../src/offerpilot/repositories/application_creation.py)：校验请求身份后，同事务保存投递、可选首版 JD 与创建回执。
 3. 同 key 同请求恢复回执；不同输入不能复用旧 key。网络结果未知先查询/恢复原请求，不能靠重复点击换 key。
@@ -29,6 +33,10 @@
 2026-12-12 界面优化补充。看板及岗位概览通过 [nextApplicationSchedule](../../../web/src/components/KanbanBoard/nextSchedule.ts) 读取所属投递的有效安排，忽略取消、完成及已结束的日程。概览区分正式面试和自定义事项。已投递的跟进按钮由 `ApplicationDetail.openScheduleForm` 向 `ScheduleEventForm` 传入 `initialType=custom`。笔试阶段优先展示已有笔试详情，调整时间编辑原日程，另建操作明确创建新笔试。保存与返回继续走原日程导航恢复链。
 
 ## 3. 生命周期与关联写入
+
+[模型依赖清单](../../../src/offerpilot/models.py) `APPLICATION_FOREIGN_KEY_MODELS` 包含选用记录 `ApplicationSubmissionPlan`。[条件撤销](../../../src/offerpilot/repositories/applications.py)、[补偿检查](../../../src/offerpilot/pilot_runtime/compensation.py)和 [MCP 删除预览](../../../src/offerpilot/external_agents/business.py)共用此边界。见[外键穷举](../../../tests/test_conditional_delete_repositories.py)与[批准前后更新选用记录](../../../tests/test_external_agent_business.py)。
+
+收录时间 `applied_at` 仍用于兼容 API 及新增岗位统计。首次标记已投递使用 `first_applied_at`，详情、日历、CLI、Pilot 证据卡和[工作台](workbench-automation.md)均不从收录时间推断。跳过该阶段时允许为空。已归档材料使用 `submitted_at`，补存档案不覆盖已有首次阶段时间。见[日历测试](../../../tests/test_calendar_api.py)。
 
 | 动作 / 症状 | 调用位置 | 关键边界与观察点 |
 |---|---|---|
