@@ -11,10 +11,14 @@ const http = createApiClient({ baseURL: '/api', timeout: 20_000 });
 
 export async function listSubmissionSnapshots(applicationId: number, signal?: AbortSignal): Promise<ApplicationSubmissionSnapshot[]> {
   const path = `/applications/${applicationId}/submission-snapshots`;
-  const { data } = signal
+  const { data, headers } = signal
     ? await http.get<ApplicationSubmissionSnapshot[]>(path, { signal })
     : await http.get<ApplicationSubmissionSnapshot[]>(path);
-  return data;
+  const scope = headers?.['x-offerpilot-workspace-scope'];
+  // Only bind provenance from the response carrying the frozen records.
+  return Array.isArray(data) ? data.map(row => row && typeof row === 'object' && !Array.isArray(row)
+    ? { ...row, workspaceScope: typeof scope === 'string' ? scope : undefined }
+    : row) : data;
 }
 
 export async function createSubmissionSnapshot(applicationId: number, input: CreateApplicationSubmissionSnapshotInput): Promise<ApplicationSubmissionSnapshot> {

@@ -2395,8 +2395,10 @@ def create_app(
         return [ApplicationOut.model_validate(item).model_dump(mode="json") for item in apps]
 
     @app.get("/api/applications/creation-context")
-    def application_creation_context() -> dict[str, str]:
-        return {"scope_id": application_creation.scope_id()}
+    def application_creation_context() -> JSONResponse:
+        return JSONResponse(
+            {"scope_id": application_creation.scope_id()}, headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/applications/duplicates")
     def application_duplicates(
@@ -2517,7 +2519,11 @@ def create_app(
             [
                 _application_submission_snapshot_json(item)
                 for item in application_outcomes.list_snapshots(app_id)
-            ]
+            ],
+            headers={
+                "X-OfferPilot-Workspace-Scope": application_creation.scope_id(),
+                "Cache-Control": "no-store",
+            },
         )
 
     @app.post("/api/applications/{app_id}/submission-snapshots")

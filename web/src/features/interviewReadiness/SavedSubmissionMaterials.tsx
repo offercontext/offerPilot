@@ -113,7 +113,7 @@ export function ArchivedResume({ resume }: { resume: Row['resume_snapshot'] }) {
 
 export function ArchiveContent({ row }: { row: Row }) {
   return <article data-testid="submission-archive-record">
-    <PracticeEntry key={[row.application_id, row.id, row.resume_id, row.jd_version_id].join('/')} row={row} />
+    <PracticeEntry key={[row.workspaceScope, row.application_id, row.id, row.resume_id, row.jd_version_id].join('/')} row={row} />
     <h4>{t("已保存的结构化简历")}</h4>
     <ArchivedResume resume={row.resume_snapshot} />
     <h4>{t("已保存的岗位描述（完整归档）")}</h4>

@@ -5,6 +5,7 @@ import { listAdaptivePracticePlans } from '@/services/adaptiveInterviewPractice'
 import { getEventReadinessFeedback } from '@/features/reviewReadiness/service';
 import type { AdaptivePracticeFocus, AdaptivePracticePlan } from '@/types/adaptiveInterviewPractice';
 import type { ReadinessFeedbackItem } from '@/features/reviewReadiness/contracts';
+import RetestEntry from '@/features/submissionPractice/RetestEntry';
 import styles from './InterviewPracticeHome.module.css';
 
 export type InterviewPracticeMode = 'quick' | 'review';
@@ -59,6 +60,7 @@ export default function InterviewPracticeHome({ target, onOpenStandalonePractice
     <h3 id="free-practice-title">{t("自主练习")}</h3>
     <p>{t("按需选择练习，先核对资料再开始。")}</p>
     <div className={styles.grid}>
+      <RetestEntry />
       {onOpenStandalonePractice ? <article>
         <h4>{t("专项学习：幂等与重试")}</h4>
         <p>{t("无需岗位或简历。读一个例子，独立练习并保留进度。")}</p>

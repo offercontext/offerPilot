@@ -37,6 +37,11 @@ def test_application_outcome_api_freezes_replays_and_summarizes(app_client) -> N
     replay = app_client.post(url, json=archive_payload)
 
     assert created.status_code == 201
+    listing = app_client.get(url)
+    context = app_client.get("/api/applications/creation-context")
+    assert listing.headers["x-offerpilot-workspace-scope"] == context.json()["scope_id"]
+    assert listing.headers["cache-control"] == context.headers["cache-control"] == "no-store"
+    assert listing.json() == [created.json()]  # Preserve the list body contract.
     assert replay.status_code == 200
     assert replay.json()["id"] == created.json()["id"]
     assert created.json()["source_kind"] == "ui"

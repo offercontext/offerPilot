@@ -4,6 +4,8 @@ export type ApplicationOutcomeResult = 'advanced' | 'rejected' | 'withdrawn' | '
 export type ApplicationFeedbackTag = 'technical_depth' | 'communication' | 'system_design' | 'domain_experience' | 'leadership' | 'collaboration' | 'other';
 
 export interface ApplicationSubmissionSnapshot {
+  /** Client annotation from the snapshot-list response, not part of archived contents. */
+  workspaceScope?: string;
   id: number;
   application_id: number;
   resume_id: number;
