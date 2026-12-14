@@ -4,7 +4,7 @@ import type { Application } from '@/types/application';
 import type { ApplicationFeedbackTag, ApplicationOutcomeStage } from '@/types/applicationOutcome';
 import type { RecordedOutcome, ReviewArchive, ReviewData, ReviewInterview } from '@/services/strategyReview';
 
-type Owner = Pick<Application, 'id' | 'company_name' | 'position_name' | 'status'>;
+type Owner = Pick<Application, 'id' | 'company_name' | 'position_name' | 'status' | 'job_url'>;
 type Submission = { kind: 'submission'; app: Owner; archive: ReviewArchive };
 type Interview = { kind: 'interview'; app: Owner; event: ReviewInterview };
 type Outcome = { kind: 'outcome'; app: Owner; archive: ReviewArchive; result: RecordedOutcome };
@@ -30,7 +30,21 @@ function actionFor(tag: ApplicationFeedbackTag) {
   }[tag];
 }
 
-const jobCount = (facts: Fact[]) => new Set(facts.map(fact => fact.app.id)).size;
+// Only an exact saved HTTP(S) link within the same employer and role reduces
+// evidence independence. Do not infer identity from titles or rewrite URLs;
+// each application and its archives remain independently selectable.
+function recurrenceKey(app: Owner) {
+  const url = app.job_url?.trim();
+  if (!url || !/^https?:\/\//i.test(url)) return 'app:' + app.id;
+  try {
+    const parsed = new URL(url);
+    if (parsed.username || parsed.password || (parsed.pathname === '/' && !parsed.search)) return 'app:' + app.id;
+  } catch {
+    return 'app:' + app.id;
+  }
+  return 'posting:' + JSON.stringify([app.company_name.trim(), app.position_name.trim(), url]);
+}
+const jobCount = (facts: Fact[]) => new Set(facts.map(fact => recurrenceKey(fact.app))).size;
 const byNewest = (a: Outcome, b: Outcome) => Date.parse(b.result.occurred_at) - Date.parse(a.result.occurred_at)
   || b.result.id - a.result.id;
 const stages: ApplicationOutcomeStage[] = ['screening', 'written_test', 'interview'];
@@ -42,8 +56,8 @@ function recurring(outcomes: Outcome[]): Step | undefined {
   const groups: { stage: ApplicationOutcomeStage; tag?: ApplicationFeedbackTag; facts: Outcome[]; jobs: number }[] = [];
   for (const stage of stages) {
     const rows = outcomes.filter(row => row.result.stage === stage);
-    const mixed = new Set(rows.filter(row => !['rejected', 'no_response'].includes(row.result.result)).map(row => row.app.id));
-    const rejected = rows.filter(row => row.result.result === 'rejected' && !mixed.has(row.app.id));
+    const mixed = new Set(rows.filter(row => !['rejected', 'no_response'].includes(row.result.result)).map(row => recurrenceKey(row.app)));
+    const rejected = rows.filter(row => row.result.result === 'rejected' && !mixed.has(recurrenceKey(row.app)));
     const jobs = jobCount(rejected);
     if (jobs < 2) continue;
     groups.push({ stage, facts: rejected, jobs });

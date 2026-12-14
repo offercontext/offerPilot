@@ -209,3 +209,18 @@ it('does not offer interview practice for screening-stage or single outcome sugg
   expect(button('选一份投递版练习')).toBeUndefined();
   expect(api.histories).not.toHaveBeenCalled();
 });
+
+
+it('does not recommend practice twice from duplicate records for the same saved posting', async () => {
+  const other = { ...record, id: 8, application_id: 4, outcomes: [{ ...record.outcomes[0], id: 11 }] };
+  const samePosting = { ...apps.find(app => app.id === record.application_id)!, job_url: 'https://jobs.example.org/postings/123' };
+  api.review.mockResolvedValue({ ...report, archives: [record, other] });
+  await render([samePosting, { ...samePosting, id: 4 }]);
+  await waitFor('逐条核实未通过记录');
+  expect(body()).toContain('涉及 1 个岗位');
+  expect(button('选一份投递版练习')).toBeUndefined();
+  expect(api.histories).not.toHaveBeenCalled();
+  await click('核对 2 条依据');
+  expect(body()).toContain('档案 #6');
+  expect(body()).toContain('档案 #8');
+});

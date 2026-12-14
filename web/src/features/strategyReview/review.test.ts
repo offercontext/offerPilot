@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { computeFunnel, computeKpis, computeMomentum } from '@/lib/insights';
 import type { Application } from '@/types/application';
 import type { RecordedOutcome, ReviewArchive, ReviewData, ReviewInterview } from '@/services/strategyReview';
-import { deriveReview, directions } from './review';
+import { deriveReview, directions, rehearsalSources } from './review';
 
 const time = '2026-11-19T10:00:00Z';
 export const apps = [
@@ -77,6 +77,35 @@ describe('next experiment based only on attributable history', () => {
     expect(focus.action).toContain('指标');
     expect(focus.check).not.toMatch(/能力不足|成功率|一定|导致/);
   });
+  it('keeps separate archives without treating the same saved posting as independent evidence', () => {
+    const records = [archive(8, 1, outcome(1)), archive(9, 2, outcome(2))];
+    const first = { ...apps[0], job_url: 'https://jobs.example.org/postings/123' };
+    const same = { ...first, id: 2 };
+    const replay = (second: Application) => deriveReview(sample(records), [first, second], '');
+    const duplicate = replay(same);
+    expect(duplicate.jobs).toBe(1);
+    expect(duplicate.step?.kind).toBe('inspect');
+    expect(rehearsalSources(duplicate.step)).toEqual([]);
+    expect(duplicate.outcomes.map(row => row.archive.id)).toEqual([9, 8]);
+    expect(duplicate.submissions.map(row => row.archive.id)).toEqual([8, 9]);
+
+    const distinct = replay({ ...same, job_url: 'https://jobs.example.org/postings/124' });
+    expect(distinct.step).toMatchObject({ kind: 'theme', basis: expect.stringContaining('2 个岗位') });
+    expect(rehearsalSources(distinct.step).map(row => 'archive' in row && row.archive.id)).toEqual([9, 8]);
+    expect(replay({ ...same, job_url: '' }).step?.kind).toBe('theme');
+    expect(replay({ ...same, position_name: '设计师' }).step?.kind).toBe('theme');
+  });
+
+  it('does not count a known duplicate with a contradictory result toward a recurring issue', () => {
+    const first = { ...apps[0], job_url: 'https://jobs.example.org/postings/123' };
+    const records = [archive(8, 1, outcome(1)), archive(9, 2, outcome(2, { result: 'advanced' })),
+      archive(10, 3, outcome(3))];
+    const summary = deriveReview(sample(records), [first, { ...first, id: 2 }, apps[2]], '');
+    expect(summary.outcomes).toHaveLength(3);
+    expect(summary.step?.kind).toBe('inspect');
+    expect(rehearsalSources(summary.step)).toEqual([]);
+  });
+
   it('prefers the more recent feedback when two themes have equal job coverage', () => {
     const old: Partial<RecordedOutcome> = { stage: 'screening', feedback_tags: ['domain_experience'] };
     const data = sample([
