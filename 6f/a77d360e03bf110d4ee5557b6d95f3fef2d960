@@ -1,0 +1,21 @@
+src/offerpilot/api.py
+  s_7f2bc75bf7c269::t_b02ceb817593c3 1210,1458,1490,1950-1953,1997
+tests/test_chat_api.py
+  s_7f2bc75bf7c269::t_833272b030c943 58-67,126-147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "6fa77d360e03bf110d4ee5557b6d95f3fef2d960",
+  "prompts": {},
+  "sessions": {
+    "s_7f2bc75bf7c269": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f3fc9-102a-7c12-bd59-7b0c567c26b6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wuboxin <wuboxin@xiaohongshu.com>"
+    }
+  }
+}
