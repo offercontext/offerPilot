@@ -150,6 +150,29 @@ describe('retesting the chosen verification objective', () => {
     expect(notes(input, [first])[0]).toMatchObject({ signal: '数字口径待核对', revisit: true });
   });
 
+  it.each(['，', ''])('does not flag a number the candidate denies%j', comma => {
+    const input = { ...session, topic: { ...session.topic, line: '订单查询 P95 延迟降至 80ms。' } };
+    const answer = '我核对了日志。同一口径，发布后订单查询 P95 实际不是 90ms' + comma + '而是 80ms。';
+    const first = { ...ask(input, [])!, answer };
+    expect(ask(input, [first])?.kind).toBe('tradeoff');
+    expect(notes(input, [first])[0]).toMatchObject({ signal: '提及验证线索', retestKind: 'measurement', revisit: false });
+  });
+
+  it('still reconciles the asserted correction if the old value is denied', () => {
+    const input = { ...session, topic: { ...session.topic, line: '订单查询 P95 延迟降至 80ms。' } };
+    const first = { ...ask(input, [])!, answer: '同一口径，发布后订单查询 P95 实际是 90ms，而不是投递版的 80ms。' };
+    expect(ask(input, [first])).toMatchObject({ kind: 'reconcile' });
+    expect(ask(input, [first])?.question).toContain('90ms');
+    expect(notes(input, [first])[0].signal).toBe('数字口径待核对');
+  });
+
+  it.each(['，', ''])('does not compare a later P99 result with P95%j', comma => {
+    const input = { ...session, topic: { ...session.topic, line: '订单查询 P95 延迟降至 80ms。' } };
+    const first = { ...ask(input, [])!, answer: '同一口径，发布后订单查询 P95 为 80ms' + comma + '而 P99 实际为 130ms。' };
+    expect(ask(input, [first])?.kind).toBe('measurement');
+    expect(notes(input, [first])[0]).toMatchObject({ signal: '有待核实', retestKind: 'measurement' });
+  });
+
   it.each(['我只记得 90ms。', '简历是 80ms，发布后 P95.5 实测是 90ms。', '另一个接口的发布后 P95 实测是 90ms。', '我用相同流量回放，环境不明的 P95 为 90ms。'])(
     'asks neutrally when scope is unclear: %s', answer => {
       const input = { ...session, topic: { ...session.topic, line: '订单查询 P95 延迟降至 80ms。' } };

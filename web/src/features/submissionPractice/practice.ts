@@ -88,8 +88,9 @@ function focusedNumbers(source: string, answer: string) {
   }).map(normalized));
   if (!added.size) return {};
   const clauses = answer.split(/[，,；;。！？!?\n]|\.(?=\s|$)/);
-  const percentile = /\bp\d{2}(?:\.\d+)?\b/i;
-  const cited = percentile.exec(source)?.[0]?.toLowerCase();
+  const percentiles = (value: string) =>
+    [...new Set(value.toLowerCase().match(/\bp\d{2}(?:\.\d+)?\b/g))];
+  const cited = percentiles(source);
   const sameReference = /同一口径|相同口径|\bsame (?:metric|scope)\b/i.test(answer)
     || (/简历|投递版|\bresume\b|résumé/i.test(answer) && values.some(value => matchesStated(focusedValue(value))));
   const sourceHasOutcome = /降至|降到|提升|增长|发布后|上线后|\b(?:to|after)\b/i.test(source);
@@ -105,6 +106,8 @@ function focusedNumbers(source: string, answer: string) {
       const value = hit[0];
       if (!added.has(normalized(value))) continue;
       const left = clause.slice(index ? matches[index - 1].index + matches[index - 1][0].length : 0, hit.index);
+      // Negation qualifies this figure, not the whole reply.
+      if (/(?:不是|并非|不等于|\bnot)\s*(?:简历(?:里|上)?的|投递版的)?\s*$/i.test(left)) continue;
       const right = clause.slice(hit.index + value.length, matches[index + 1]?.index ?? clause.length);
       // A marker just before the next figure belongs to that figure. A suffix
       // qualifies this one only when it is directly attached to the number.
@@ -113,8 +116,12 @@ function focusedNumbers(source: string, answer: string) {
         continue;
       }
       if (baseline.test(left) || separate.test(left) || /^\s*(?:作(?:为)?基线|是基线|的流量|\b(?:as (?:a |the )?baseline|of (?:the )?traffic)\b)/i.test(right)) continue;
-      const metric = percentile.exec(clause)?.[0]?.toLowerCase();
-      if (!differentScope && sameReference && sourceHasOutcome && outcome.test(left) && cited && cited === metric) {
+      // Prefer the percentile next to this figure. Inherit it only when
+      // the clause prefix mentions exactly one metric.
+      const local = percentiles(left);
+      const scope = local.length ? local : percentiles(clause.slice(0, hit.index));
+      if (!differentScope && sameReference && sourceHasOutcome && outcome.test(left)
+          && cited.length === 1 && scope.length === 1 && cited[0] === scope[0]) {
         discrepancy ??= value;
       } else {
         unclear = true;
