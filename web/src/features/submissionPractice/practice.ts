@@ -75,18 +75,39 @@ function focusedValue(token: string) {
   const exponent = coefficient ? (seconds ? 3 : 0) - fraction.length + digits.length - coefficient.length : 0;
   return { dimension: seconds ? 'ms' : rawUnit, number: (coefficient || '0') + 'e' + exponent };
 }
+
+// Only resolve two figures when the archived wording explicitly links a
+// before/after pair. A list of values cannot establish the expected outcome.
+function archivedOutcome(source: string) {
+  const figures = Array.from(source.matchAll(measure));
+  if (figures.length === 1) return figures[0][0];
+  if (figures.length !== 2) return undefined;
+  const [before, after] = figures;
+  if (focusedValue(before[0]).dimension !== focusedValue(after[0]).dimension
+      || /目标|假设|预计|预期|没能|未能|尚未|而非|不同|\b(?:target|expected|planned|not|different)\b/i.test(source)) return undefined;
+  const start = source.slice(0, before.index);
+  const between = source.slice(before.index + before[0].length, after.index);
+  const linked = /(?:从|\bfrom)\s*$/i.test(start) && /^\s*(?:降(?:至|到)|提升(?:至|到)|升(?:至|到)|增(?:至|到)|to)\s*$/i.test(between);
+  const timed = /(?:发布前|上线前)\s*(?:为|是)?\s*[:：]?\s*$/.test(start)
+    && /^\s*[,，、;；]?\s*(?:发布后|上线后)\s*(?:为|是)?\s*[:：]?\s*$/.test(between);
+  return linked || timed ? after[0] : undefined;
+}
+
 // The focused question explicitly asks for other numbers. Only compare a
 // clearly scoped result with the cited result, not every number in its unit.
 function focusedNumbers(source: string, answer: string) {
   const stated = metrics(source).map(focusedValue);
+  const expected = archivedOutcome(source);
+  const expectedValue = expected && focusedValue(expected);
   const values = metrics(answer);
   const matchesStated = (value: ReturnType<typeof focusedValue>) =>
     stated.some(term => term.dimension === value.dimension && term.number === value.number);
-  const added = new Set(values.filter(token => {
+  const candidates = new Set(values.filter(token => {
     const value = focusedValue(token);
-    return stated.some(term => term.dimension === value.dimension) && !matchesStated(value);
+    return stated.some(term => term.dimension === value.dimension)
+      && (!expectedValue || expectedValue.dimension === value.dimension && expectedValue.number !== value.number);
   }).map(normalized));
-  if (!added.size) return {};
+  if (!candidates.size) return {};
   const clauses = answer.split(/[，,；;。！？!?\n]|\.(?=\s|$)/);
   const percentiles = (value: string) =>
     [...new Set(value.toLowerCase().match(/\bp\d{2}(?:\.\d+)?\b/g))];
@@ -104,7 +125,7 @@ function focusedNumbers(source: string, answer: string) {
     const matches = Array.from(clause.matchAll(measure));
     for (const [index, hit] of matches.entries()) {
       const value = hit[0];
-      if (!added.has(normalized(value))) continue;
+      if (!candidates.has(normalized(value))) continue;
       const left = clause.slice(index ? matches[index - 1].index + matches[index - 1][0].length : 0, hit.index);
       // Negation qualifies this figure, not the whole reply.
       if (/(?:不是|并非|不等于|\bnot)\s*(?:简历(?:里|上)?的|投递版的)?\s*$/i.test(left)) continue;
@@ -120,7 +141,7 @@ function focusedNumbers(source: string, answer: string) {
       // the clause prefix mentions exactly one metric.
       const local = percentiles(left);
       const scope = local.length ? local : percentiles(clause.slice(0, hit.index));
-      if (!differentScope && sameReference && sourceHasOutcome && outcome.test(left)
+      if (expected && !differentScope && sameReference && sourceHasOutcome && outcome.test(left)
           && cited.length === 1 && scope.length === 1 && cited[0] === scope[0]) {
         discrepancy ??= value;
       } else {
@@ -128,7 +149,7 @@ function focusedNumbers(source: string, answer: string) {
       }
     }
   }
-  return { discrepancy, unclear };
+  return { discrepancy, unclear, expected };
 }
 
 const unsure = /记不清|不确定|忘了|不记得|不清楚|不知道|没做过|并非我|不是我|不归我|不由我|我没(?:有)?(?:做|参与|负责)|不方便透露|未参与|不属实|不负责|无法确认|\b(?:unsure|not sure|wasn.t me|don.t know|can.t recall|didn.t work|not my)\b/i;
@@ -175,7 +196,7 @@ export function ask({ topic, jd, objective }: Session, turns: Turn[]): Prompt | 
     ? focusedNumbers(topic.line, last) : undefined;
   const delta = focused ? focused.discrepancy : different(stated, numbers);
   if (!uncertain && delta && !seen('reconcile')) return prompt('reconcile',
-    t('投递版写的是 {source}，刚才你提到 {number}。两者的对象、时间窗口和统计口径分别是什么？不确定的部分请标出来。', { source: stated.join(' / '), number: delta }));
+    t('投递版写的是 {source}，刚才你提到 {number}。两者的对象、时间窗口和统计口径分别是什么？不确定的部分请标出来。', { source: focused?.expected ?? stated.join(' / '), number: delta }));
   if (!uncertain && focused?.unclear) return prompt('measurement',
     t('刚提到的数字各指什么？请区分基线、目标和实际结果。不确定的话，说说你会查哪份记录。'));
   if (turns.length === rounds - 2) return prompt('pressure', pressure(topic.line));
