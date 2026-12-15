@@ -182,4 +182,40 @@ describe('retesting the chosen verification objective', () => {
     },
   );
 
+  it.each([
+    ['订单查询 P95 从 240ms 降至 90ms。', '240ms', '90ms'],
+    ['订单查询 P95 从 240ms 降至 90ms。', '0.24 秒', '90ms'],
+    ['订单查询 P95 发布前 240ms，发布后 90ms。', '240ms', '90ms'],
+    ['Reduced order-query P95 from 0.24 seconds to 90 ms.', '240ms', '90 ms'],
+  ])('compares the revised outcome only against the archived outcome: %s / %s', (line, actual, archived) => {
+    const input = { ...session, topic: { ...session.topic, line } };
+    const first = { ...ask(input, [])!, answer: '我重新核对日志，同一口径发布后的订单查询 P95 实测为 ' + actual + '。' };
+    const next = ask(input, [first])!;
+    expect(next.kind).toBe('reconcile');
+    expect(next.question).toContain('投递版写的是 ' + archived + '，');
+    expect(next.question).toContain('刚才你提到 ' + actual);
+    expect(notes(input, [first])[0]).toMatchObject({ signal: '数字口径待核对', retestKind: 'reconcile', revisit: true });
+  });
+
+  it.each(['我看了日志，发布前是 240ms，发布后 P95 是 0.09 秒。', '我看了日志，发布前 240ms 是基线。'])(
+    'keeps a correct restatement or baseline-only reply out of conflict review: %s', answer => {
+      const input = { ...session, topic: { ...session.topic, line: '订单查询 P95 从 240ms 降至 90ms。' } };
+      const first = { ...ask(input, [])!, answer };
+      expect(ask(input, [first])?.kind).toBe('tradeoff');
+      expect(notes(input, [first])[0]).toMatchObject({ signal: '提及验证线索', retestKind: 'measurement', revisit: false });
+    },
+  );
+
+  it.each([
+    '订单查询 P95：240ms / 90ms。',
+    '订单查询 P95 预计从 240ms 降至 90ms。',
+    '订单查询 P95 从 240ms 降至 90ms，另一窗口 100ms。',
+    '订单查询 P95 在两个地区分别降至 240ms、90ms。',
+  ])('does not guess which archived figure was the observed result: %s', line => {
+    const input = { ...session, topic: { ...session.topic, line } };
+    const first = { ...ask(input, [])!, answer: '我查了日志，同一口径发布后订单查询 P95 实测 240ms。' };
+    expect(ask(input, [first])?.kind).toBe('measurement');
+    expect(notes(input, [first])[0]).toMatchObject({ signal: '有待核实', retestKind: 'measurement', revisit: true });
+  });
+
 });
