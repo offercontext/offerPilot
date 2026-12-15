@@ -3,6 +3,7 @@ import { Button, Modal } from 'antd';
 import { t, useLocale } from '@/i18n';
 import { deleteRetest, focusLabel, readRetest, submitRetest, type Retest } from './retest';
 import css from './Practice.module.css';
+import RetestNextStep from './RetestNextStep';
 
 export default function RetestEntry() {
   useLocale();
@@ -47,6 +48,7 @@ export default function RetestEntry() {
         {!busy && !card && !error && <p>{t('没有待复测的题目。可从投递版模拟面试的复盘里留一题。')}</p>}
         {card && <>
           <p>{t('档案 #')}{card.archive} · {focusLabel(card.focus)}</p>
+          <p>{t('以下是虚构情境，其中的数字不代表你的实际成果。')}</p>
           <h3>{card.nextQuestion}</h3>
           {card.second === undefined ? <>
             <p>{t('先独立回答，提交后再看上次的原答。')}</p>
@@ -62,6 +64,7 @@ export default function RetestEntry() {
               <section><h4>{t('本次换题原答')}</h4><blockquote className={css.retestAnswer}>{card.second}</blockquote></section>
             </div>
             <p>{t('两题场景不同，供你检查是否讲得更具体，不当作能力评分。')}</p>
+            <RetestNextStep key={card.id} focus={card.focus} />
           </>}
           <Button danger type="text" disabled={busy} onClick={() => { setError(undefined); setPending('remove'); }}>{t('移除这项复测')}</Button>
         </>}
