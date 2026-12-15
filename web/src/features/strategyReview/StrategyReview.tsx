@@ -10,12 +10,12 @@ import { RESULT_LABELS } from '@/lib/applicationCommunicationDraft';
 import { readStrategyReview, type ReviewData, type ReviewPeriod } from '@/services/strategyReview';
 import type { Application } from '@/types/application';
 import type { ApplicationOutcomeResult } from '@/types/applicationOutcome';
-import { deriveReview, directions, type Fact } from './review';
+import { deriveReview, directions, rehearsalSources, type Fact } from './review';
 import EvidenceDialog, { momentLabel } from './EvidenceDialog';
 import css from './Review.module.css';
 
 type Props = { apps: Application[]; openJob: (id: number) => void };
-type Group = 'basis' | 'submissions' | 'interviews' | 'outcomes' | 'missing' | ApplicationOutcomeResult;
+type Group = 'basis' | 'practice' | 'submissions' | 'interviews' | 'outcomes' | 'missing' | ApplicationOutcomeResult;
 const periods: ReviewPeriod[] = ['30d', '90d', 'all'];
 const outcomes: ApplicationOutcomeResult[] = ['advanced', 'offer_received', 'rejected', 'no_response', 'withdrawn', 'other'];
 
@@ -40,8 +40,10 @@ function Report({ apps, data, direction, openJob }: Props & { data: ReviewData; 
   const groups = outcomes.map(key => ({
     key, title: RESULT_LABELS[key], rows: report.outcomes.filter(row => row.result.result === key),
   })).filter(group => group.rows.length);
+  const practice = rehearsalSources(step);
   const all: { key: Group; title: string; rows: Fact[] }[] = [
     ...counters, ...groups, { key: 'basis', title: t('复盘依据'), rows: step.facts },
+    { key: 'practice', title: t('选择一份投递版练习'), rows: practice },
     { key: 'missing', title: t('未记录结果的档案'), rows: missing },
   ];
   const current = all.find(group => group.key === show && group.rows.length);
@@ -64,6 +66,8 @@ function Report({ apps, data, direction, openJob }: Props & { data: ReviewData; 
         <button type="button" className={css.open} aria-haspopup="dialog" onClick={() => setShow('basis')}>
           {t('核对 {n} 条依据', { n: step.facts.length })} <ArrowRightOutlined aria-hidden />
         </button>
+        {!!practice.length && <button type="button" className={css.open} aria-haspopup="dialog"
+          onClick={() => setShow('practice')}>{t('选一份投递版练习')} <ArrowRightOutlined aria-hidden /></button>}
       </section>
       <section className={css.results}>
         <h3>{t('已记录的结果')}</h3>
@@ -81,7 +85,8 @@ function Report({ apps, data, direction, openJob }: Props & { data: ReviewData; 
         </button>}
       </section>
     </div>
-    {current && <EvidenceDialog title={current.title} facts={current.rows} close={() => setShow(undefined)} openJob={openJob} />}
+    {current && <EvidenceDialog key={current.key} title={current.title} facts={current.rows} practice={current.key === 'practice'}
+      objective={current.key === 'practice' ? step.objective : undefined} close={() => setShow(undefined)} openJob={openJob} />}
   </>;
 }
 
@@ -125,7 +130,7 @@ export default function StrategyReview({ apps, openJob }: Props) {
         <div className={css.footer}>
           <span><CheckCircleOutlined aria-hidden />{data.since ? momentLabel(data.since) + ' – ' : t('截至')} {momentLabel(data.as_of)}</span>
           <details><summary>{t('查看统计口径')}</summary>
-            <p>{t('时间段和岗位筛选仅影响本次复盘。按当前岗位名称精确筛选，岗位数按投递编号去重。')}</p>
+            <p>{t('时间段和岗位筛选仅影响本次复盘。岗位名称精确匹配；同公司、同岗位且保存了完全相同的招聘链接时，只算一个岗位。投递档案和结果仍分别保留。')}</p>
             <p>{t('投递按档案的实际投递时间计数。面试仅计已标记完成且安排时间已到的场次，不凭阶段推断，也不自动归到某份简历。')}</p>
             <p>{t('结果按发生时间计数，须关联同一投递的档案且不早于投递。未记录结果与明确记录的暂无回复分开计算。')}</p>
             <p>{t('反馈标签来自记录者。同一阶段至少两个岗位的未通过记录都有反馈原文和相同标签，才提示重复主题。优先展示涉及岗位多的主题，数量相同时优先展示近期反馈。')}</p>

@@ -7,11 +7,12 @@ import { listApplicationOutcomes, listSubmissionSnapshots } from '@/services/app
 import type { ApplicationSubmissionSnapshot } from '@/types/applicationOutcome';
 import { ArchiveContent, visibleRows } from '../interviewReadiness/SavedSubmissionMaterials';
 import archiveStyles from '../interviewReadiness/InterviewReadinessCenter.module.css';
+import type { PracticeObjective } from '../submissionPractice/practice';
 import { tagNames, type Fact } from './review';
 import css from './Review.module.css';
 
 type ArchiveFact = Exclude<Fact, { kind: 'interview' }>;
-type Source = { kind: 'archive'; fact: ArchiveFact } | { kind: 'feedback'; fact: Extract<Fact, { kind: 'outcome' }> };
+type Source = { kind: 'archive'; fact: ArchiveFact; objective?: PracticeObjective } | { kind: 'feedback'; fact: Extract<Fact, { kind: 'outcome' }> };
 type Read = { status: 'loading' | 'failed' } | { status: 'feedback'; text: string }
   | { status: 'archive'; row: ApplicationSubmissionSnapshot };
 
@@ -74,12 +75,12 @@ function Detail({ source }: { source: Source }) {
       <blockquote>{state.text}</blockquote>
     </>}
     {state.status === 'archive' && <div className={archiveStyles.savedSubmission}>
-      <ArchiveContent row={state.row} />
+      <ArchiveContent row={state.row} objective={source.kind === 'archive' ? source.objective : undefined} />
     </div>}
   </>;
 }
 
-function Line({ fact, open, go }: { fact: Fact; open: (source: Source) => void; go: () => void }) {
+function Line({ fact, open, go, practice }: { fact: Fact; open: (source: Source) => void; go: () => void; practice: boolean }) {
   const names = tagNames();
   return <article className={css.fact}>
     <strong>{fact.app.company_name} · {fact.app.position_name}</strong>
@@ -98,14 +99,14 @@ function Line({ fact, open, go }: { fact: Fact; open: (source: Source) => void; 
     <div className={css.factLinks}>
       {fact.kind === 'outcome' && fact.result.has_external_feedback &&
         <Button onClick={() => open({ kind: 'feedback', fact })}>{t('核对原始反馈')}</Button>}
-      {fact.kind !== 'interview' && <Button onClick={() => open({ kind: 'archive', fact })}>{t('查看投递版')}</Button>}
+      {fact.kind !== 'interview' && <Button onClick={() => open({ kind: 'archive', fact })}>{practice ? t('选这份档案') : t('查看投递版')}</Button>}
       <Button type="link" onClick={go}>{t('打开投递')} <ArrowRightOutlined aria-hidden /></Button>
     </div>
   </article>;
 }
 
-export default function EvidenceDialog({ title, facts, close, openJob }: {
-  title: string; facts: Fact[]; close: () => void; openJob: (id: number) => void;
+export default function EvidenceDialog({ title, facts, close, openJob, practice = false, objective }: {
+  title: string; facts: Fact[]; practice?: boolean; objective?: PracticeObjective; close: () => void; openJob: (id: number) => void;
 }) {
   const [active, setActive] = useState<Source>();
   const [count, setCount] = useState(8);
@@ -118,12 +119,13 @@ export default function EvidenceDialog({ title, facts, close, openJob }: {
     <div className={css.evidence}>
       <div ref={top} />
       {source ? <>
-        <Button type="link" icon={<ArrowLeftOutlined />} onClick={() => setActive(undefined)}>{t('返回复盘依据')}</Button>
+        <Button type="link" icon={<ArrowLeftOutlined />} onClick={() => setActive(undefined)}>{practice ? t('返回选择档案') : t('返回复盘依据')}</Button>
         <Detail key={keyFor(source.fact)} source={source} />
       </> : <>
-        <p>{t('共 {n} 条，可逐条核对来源。', { n: facts.length })}</p>
-        {facts.slice(0, count).map(item => <Line key={keyFor(item)} fact={item}
-          open={setActive}
+        <p>{practice ? t('只列出支撑这条建议的历史档案。先选一份，再由你决定是否开始练习。')
+          : t('共 {n} 条，可逐条核对来源。', { n: facts.length })}</p>
+        {facts.slice(0, count).map(item => <Line key={keyFor(item)} fact={item} practice={practice}
+          open={next => setActive(next.kind === 'archive' && practice ? { ...next, objective } : next)}
           go={() => { close(); openJob(item.app.id); }} />)}
         {count < facts.length && <Button onClick={() => setCount(count + 8)}>{t('查看更多记录')}</Button>}
       </>}

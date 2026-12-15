@@ -4,7 +4,7 @@ import { createApiClient } from './http';
 
 export type ReviewPeriod = '30d' | '90d' | 'all';
 export type RecordedOutcome = Pick<ApplicationOutcome, 'id' | 'stage' | 'result' | 'occurred_at' | 'feedback_tags'>
-  & { has_external_feedback: boolean };
+  & { has_external_feedback: boolean; interview_event_id?: number | null };
 export interface ReviewArchive {
   id: number;
   application_id: number;
@@ -67,6 +67,8 @@ function valid(data: ReviewData, period: ReviewPeriod) {
     for (const record of row.outcomes) {
       const time = utc(record?.occurred_at);
       if (!outcome(record?.id) || !(time >= Math.max(since, submitted) && time <= now)
+        || (record.interview_event_id != null
+          && (!validId(record.interview_event_id) || record.stage !== 'interview'))
         || typeof record.has_external_feedback !== 'boolean' || !Array.isArray(record.feedback_tags)
         || !record.feedback_tags.every(tag => tags.includes(tag))
         || typeof record.stage !== 'string' || typeof record.result !== 'string'

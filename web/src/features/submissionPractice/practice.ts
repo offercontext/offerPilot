@@ -5,7 +5,8 @@ import { clauses, compareEvidence } from '../personalFit/evidence';
 type Archive = Pick<ApplicationSubmissionSnapshot, 'application_id' | 'id' | 'resume_id' | 'jd_version_id'
   | 'jd_version_number' | 'jd_snapshot' | 'resume_snapshot'>;
 type Topic = { section: 'projects' | 'experience'; title: string; line: string };
-export type Session = { topic: Topic; jd: string };
+export type PracticeObjective = 'verify_impact';
+export type Session = { topic: Topic; jd: string; objective?: PracticeObjective };
 type Kind = 'opening' | 'ownership' | 'boundary' | 'measurement' | 'reconcile' | 'impact' | 'tradeoff' | 'pressure' | 'transfer';
 type Prompt = { kind: Kind; question: string; quote: string };
 export type Turn = Prompt & { answer: string | null };
@@ -85,12 +86,16 @@ function pressure(line: string) {
 
 // Each decision uses only the selected pair and prior replies from this run.
 // A difference is an invitation to check scope, never a verdict about truth.
-export function ask({ topic, jd }: Session, turns: Turn[]): Prompt | null {
+export function ask({ topic, jd, objective }: Session, turns: Turn[]): Prompt | null {
   if (turns.length >= rounds) return null;
   const last = turns[turns.length - 1]?.answer ?? '';
   const quote = short(last, 82);
   const prompt = (kind: Kind, question: string): Prompt => ({ kind, question, quote });
   const seen = (kind: Kind) => turns.some(turn => turn.kind === kind);
+  if (!turns.length && objective === 'verify_impact') return prompt('measurement',
+    t('投递版写到「{line}」。你怎么验证这项改动的效果？说说对照基线、观察了多久，以及怎样区分其他同时变化的影响。没有可核对的数据就直接说明，并说说你会查什么。', {
+      line: short(topic.line, 94).replace(/[。.]$/, ''),
+    }));
   if (!turns.length) return prompt('opening', t('简历里写到「{line}」。当时要解决什么问题？请分开讲团队的目标和你亲手做的一步。', { line: short(topic.line, 94).replace(/[。.]$/, '') }));
   if (turns.length === rounds - 1) return prompt('transfer',
     t('这份岗位要求「{jd}」。刚才的做法哪些可以复用，哪些必须重新验证？你会先问清什么？', { jd: short(jd, 104) }));
@@ -137,21 +142,24 @@ export function notes(session: Session, turns: Turn[]) {
     const number = answer && different(stated, metrics(answer).filter(value => !mentioned.has(normalized(value))));
     if (number) mentioned.add(normalized(number));
     const uncertain = !!answer && unsure.test(answer);
+    // An explicit focus belongs to this question, not to keywords in its answer.
+    // Adaptive follow-ups and their own retests can still cover responsibility.
+    const chosenMeasurement = index === 0 && session.objective === 'verify_impact' && kind === 'measurement';
     const follow = turns[index + 1];
     const reply = follow?.answer;
     const revisited = reply && !unsure.test(reply);
-    if (answer && !uncertain && !number && revisited && follow.kind === 'ownership' && individual.test(reply)) {
+    if (!chosenMeasurement && answer && !uncertain && !number && revisited && follow.kind === 'ownership' && individual.test(reply)) {
       return { index, signal: t('第 {n} 问补充了个人动作', { n: index + 2 }),
         advice: t('下次开场就把团队目标和自己完成的那一步放在一起讲。'), retestKind: 'ownership' as const, revisit: false };
     }
     const advice = number && revisited && follow.kind === 'reconcile'
       ? t('对照第 {n} 问的解释，核实两组数字的来源和时间范围。', { n: index + 2 })
-      : number ? next.reconcile : uncertain ? next.boundary
+      : number ? next.reconcile : uncertain && !chosenMeasurement ? next.boundary
         : kind === 'opening' && answer && !individual.test(answer) ? next.ownership : next[kind];
     const signal = !answer ? t('已跳过') : uncertain ? t('有待核实') : number ? t('数字口径待核对')
       : kind === 'opening' && !individual.test(answer) ? t('再讲讲本人负责的部分')
         : proof.test(answer) ? t('提及验证线索') : t('已作答');
-    const retestKind = number ? 'reconcile' : uncertain ? 'boundary' : kind;
+    const retestKind = number ? 'reconcile' : uncertain && !chosenMeasurement ? 'boundary' : kind;
     return { index, signal, advice, retestKind, revisit: !answer || uncertain || !!number };
   });
 }

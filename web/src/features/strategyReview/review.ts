@@ -4,14 +4,16 @@ import type { Application } from '@/types/application';
 import type { ApplicationFeedbackTag, ApplicationOutcomeStage } from '@/types/applicationOutcome';
 import type { RecordedOutcome, ReviewArchive, ReviewData, ReviewInterview } from '@/services/strategyReview';
 
-type Owner = Pick<Application, 'id' | 'company_name' | 'position_name' | 'status'>;
+import type { PracticeObjective } from '../submissionPractice/practice';
+
+type Owner = Pick<Application, 'id' | 'company_name' | 'position_name' | 'status' | 'job_url'>;
 type Submission = { kind: 'submission'; app: Owner; archive: ReviewArchive };
 type Interview = { kind: 'interview'; app: Owner; event: ReviewInterview };
 type Outcome = { kind: 'outcome'; app: Owner; archive: ReviewArchive; result: RecordedOutcome };
 export type Fact = Submission | Interview | Outcome;
 export type Step = {
   kind: 'theme' | 'stage' | 'inspect' | 'progress' | 'missing' | 'follow' | 'notes';
-  title: string; basis: string; action: string; check: string; facts: Fact[];
+  title: string; basis: string; action: string; check: string; facts: Fact[]; objective?: PracticeObjective;
 };
 export const tagNames = (): Record<ApplicationFeedbackTag, string> => ({
   communication: t('沟通表达'), technical_depth: t('技术深度'), system_design: t('系统设计'),
@@ -20,7 +22,7 @@ export const tagNames = (): Record<ApplicationFeedbackTag, string> => ({
 
 function actionFor(tag: ApplicationFeedbackTag) {
   return {
-    technical_depth: t('选一条投递版项目指标，练习解释基线、测量窗口，以及你如何排除其他变化。'),
+    technical_depth: t('选一条投递版经历，练习解释用什么做对照、观察了多久、怎么区分其他变化。没有数据就说明还能查什么。'),
     communication: t('选一个项目，先用一句话讲结果，再用一分钟说明你的动作和依据。'),
     system_design: t('用投递版的一个系统画出关键路径，准备一个故障场景和回退条件。'),
     domain_experience: t('把岗位的行业要求和你做过的相似流程并排，标清能迁移和需要补课的部分。'),
@@ -30,10 +32,37 @@ function actionFor(tag: ApplicationFeedbackTag) {
   }[tag];
 }
 
-const jobCount = (facts: Fact[]) => new Set(facts.map(fact => fact.app.id)).size;
+// Only an exact saved HTTP(S) link within the same employer and role reduces
+// evidence independence. Do not infer identity from titles or rewrite URLs;
+// each application and its archives remain independently selectable.
+function recurrenceKey(app: Owner) {
+  const url = app.job_url?.trim();
+  if (!url || !/^https?:\/\//i.test(url)) return 'app:' + app.id;
+  try {
+    const parsed = new URL(url);
+    if (parsed.username || parsed.password || (parsed.pathname === '/' && !parsed.search)) return 'app:' + app.id;
+  } catch {
+    return 'app:' + app.id;
+  }
+  return 'posting:' + JSON.stringify([app.company_name.trim(), app.position_name.trim(), url]);
+}
+const jobCount = (facts: Fact[]) => new Set(facts.map(fact => recurrenceKey(fact.app))).size;
 const byNewest = (a: Outcome, b: Outcome) => Date.parse(b.result.occurred_at) - Date.parse(a.result.occurred_at)
   || b.result.id - a.result.id;
 const stages: ApplicationOutcomeStage[] = ['screening', 'written_test', 'interview'];
+
+// Distinct owned interview events let a prior advance and later rejection
+// coexist, but only within one exact submission. Never infer a round from dates.
+function isPriorInterviewProgress(earlier: Outcome, later: Outcome) {
+  const first = earlier.result.interview_event_id;
+  const next = later.result.interview_event_id;
+  return earlier.result.result === 'advanced' && earlier.result.stage === 'interview'
+    && later.result.stage === 'interview' && earlier.app.id === later.app.id
+    && earlier.archive.id === later.archive.id
+    && typeof first === 'number' && Number.isSafeInteger(first) && first > 0
+    && typeof next === 'number' && Number.isSafeInteger(next) && next > 0 && next !== first
+    && Date.parse(earlier.result.occurred_at) < Date.parse(later.result.occurred_at);
+}
 
 // A tag belongs to a user-entered record, not necessarily to a particular
 // sentence of feedback. A repeated tag is a prompt to inspect, never a cause.
@@ -42,8 +71,16 @@ function recurring(outcomes: Outcome[]): Step | undefined {
   const groups: { stage: ApplicationOutcomeStage; tag?: ApplicationFeedbackTag; facts: Outcome[]; jobs: number }[] = [];
   for (const stage of stages) {
     const rows = outcomes.filter(row => row.result.stage === stage);
-    const mixed = new Set(rows.filter(row => !['rejected', 'no_response'].includes(row.result.result)).map(row => row.app.id));
-    const rejected = rows.filter(row => row.result.result === 'rejected' && !mixed.has(row.app.id));
+    const otherOutcomes = new Map<string, Outcome[]>();
+    for (const row of rows) {
+      if (['rejected', 'no_response'].includes(row.result.result)) continue;
+      const key = recurrenceKey(row.app);
+      const samePosting = otherOutcomes.get(key) ?? [];
+      samePosting.push(row);
+      otherOutcomes.set(key, samePosting);
+    }
+    const rejected = rows.filter(row => row.result.result === 'rejected'
+      && !(otherOutcomes.get(recurrenceKey(row.app)) ?? []).some(other => !isPriorInterviewProgress(other, row)));
     const jobs = jobCount(rejected);
     if (jobs < 2) continue;
     groups.push({ stage, facts: rejected, jobs });
@@ -67,6 +104,7 @@ function recurring(outcomes: Outcome[]): Step | undefined {
     title: t('先核对「{tag}」相关反馈', { tag: names[tag] }),
     basis: t('{jobs} 个岗位在{stage}阶段的未通过记录中，都有反馈原文和这个标签。标签不代表未通过的原因。', { jobs, stage: name }),
     action: actionFor(tag),
+    objective: stage === 'interview' && tag === 'technical_depth' ? 'verify_impact' : undefined,
   };
   return {
     kind: 'stage', facts, check,
@@ -135,6 +173,20 @@ function suggest(outcomes: Outcome[], interviews: Interview[], missing: Submissi
     action: t('选一次面试或结果，写下一条希望保留的做法和一件下次想确认的事。'),
     check: t('等有相近岗位的记录后再比较，不急着改变方向。'),
   };
+}
+
+// This is a navigation choice, not a diagnosis or an automatic practice
+// source. Only recommendations supported by recorded interview-stage outcomes qualify.
+export function rehearsalSources(step: Step | undefined): Fact[] {
+  if (!step || !['theme', 'stage'].includes(step.kind) || jobCount(step.facts) < 2
+    || !step.facts.every(fact => fact.kind === 'outcome' && fact.result.stage === 'interview')) return [];
+  const archives = new Map<string, Fact>();
+  for (const fact of step.facts) {
+    if (fact.kind !== 'outcome') continue;
+    const key = fact.app.id + '/' + fact.archive.id;
+    if (!archives.has(key)) archives.set(key, { kind: 'submission', app: fact.app, archive: fact.archive });
+  }
+  return [...archives.values()];
 }
 
 function owners(apps: Application[]) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Modal } from 'antd';
+import { Button, Checkbox, Modal } from 'antd';
 import {
   ArrowRightOutlined, CheckOutlined, CopyOutlined, FileTextOutlined, MessageOutlined,
   ReadOutlined, RedoOutlined, RightOutlined, ThunderboltOutlined,
@@ -8,7 +8,7 @@ import { t, useLocale } from '@/i18n';
 import type { ApplicationSubmissionSnapshot } from '@/types/applicationOutcome';
 import {
   ask, jobLines, labels, linkedRequirement, metrics, notes, rounds, short, topics, transcript,
-  type Session, type Turn,
+  type PracticeObjective, type Session, type Turn,
 } from './practice';
 import css from './Practice.module.css';
 import { focusFor, focusLabel, retestQuestion, RetestWorkspaceChanged, saveRetest, type Retest } from './retest';
@@ -20,7 +20,10 @@ function sectionName(topic: Topic) {
   return topic.section === 'projects' ? t('项目经历') : t('工作经历');
 }
 
-function Picker({ items, lines, start }: { items: Topic[]; lines: string[]; start: (session: Session) => void }) {
+function Picker({ items, lines, objective, start }: {
+  items: Topic[]; lines: string[]; objective?: PracticeObjective; start: (session: Session) => void;
+}) {
+  const [useObjective, setUseObjective] = useState(Boolean(objective));
   const [index, setIndex] = useState(0);
   const [jd, setJd] = useState(() => linkedRequirement(items[0], lines));
   const topic = items[index];
@@ -47,9 +50,12 @@ function Picker({ items, lines, start }: { items: Topic[]; lines: string[]; star
       </select>
     </label>
     {jd && <p>{jd}</p>}
+    {objective === 'verify_impact' && <Checkbox checked={useObjective} onChange={event => setUseObjective(event.target.checked)}>
+      {t('按复盘重点练习：讲清怎么验证效果')}
+    </Checkbox>}
     <div className={css.bottom}>
       <span>{t('本地规则追问，回答仅在本次窗口保留。')}</span>
-      <Button type="primary" disabled={!jd} onClick={() => start({ topic, jd })}>{t('开始追问')} <ArrowRightOutlined aria-hidden /></Button>
+      <Button type="primary" disabled={!jd} onClick={() => start({ topic, jd, objective: useObjective ? objective : undefined })}>{t('开始追问')} <ArrowRightOutlined aria-hidden /></Button>
     </div>
   </div>;
 }
@@ -129,7 +135,9 @@ function Review({ row, session, turns, replay, reset }: {
   </section>;
 }
 
-function Exercise({ row, items, lines, close }: { row: Row; items: Topic[]; lines: string[]; close: () => void }) {
+function Exercise({ row, items, lines, objective, close }: {
+  row: Row; items: Topic[]; lines: string[]; objective?: PracticeObjective; close: () => void;
+}) {
   const locale = useLocale();
   const [session, setSession] = useState<Session>();
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -162,7 +170,7 @@ function Exercise({ row, items, lines, close }: { row: Row; items: Topic[]; line
     keyboard={pending === undefined} onCancel={() => dirty ? setPending('exit') : close()}
     title={<div className={css.title}>{t('投递版模拟面试')} <span>{t('档案 #')}{row.id} · {t('简历 #{id}', { id: row.resume_id })} · JD v{row.jd_version_number}</span></div>}>
     <div className={css.panel} ref={panel}>
-      {!session ? <Picker items={items} lines={lines} start={setSession} />
+      {!session ? <Picker items={items} lines={lines} objective={objective} start={setSession} />
         : <div className={css.layout}>
           <Source session={session} />
           {prompt ? <section className={css.interview}>
@@ -195,7 +203,7 @@ function Exercise({ row, items, lines, close }: { row: Row; items: Topic[]; line
   </Modal>;
 }
 
-export default function PracticeEntry({ row }: { row: Row }) {
+export default function PracticeEntry({ row, objective }: { row: Row; objective?: PracticeObjective }) {
   useLocale();
   const [open, setOpen] = useState(false);
   const items = useMemo(() => topics(row), [row]);
@@ -209,6 +217,6 @@ export default function PracticeEntry({ row }: { row: Row }) {
       <div><strong>{t('投递版模拟面试')}</strong><span>{t('围绕本次简历里的职责、数据和取舍，连续追问 5 轮。')}</span></div>
       <Button onClick={() => setOpen(true)}>{t('用投递版练习')} <ArrowRightOutlined aria-hidden /></Button>
     </div>
-    {open && <Exercise row={row} items={items} lines={lines} close={() => setOpen(false)} />}
+    {open && <Exercise row={row} items={items} lines={lines} objective={objective} close={() => setOpen(false)} />}
   </>;
 }

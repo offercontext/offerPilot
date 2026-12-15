@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { computeFunnel, computeKpis, computeMomentum } from '@/lib/insights';
 import type { Application } from '@/types/application';
 import type { RecordedOutcome, ReviewArchive, ReviewData, ReviewInterview } from '@/services/strategyReview';
-import { deriveReview, directions } from './review';
+import { deriveReview, directions, rehearsalSources } from './review';
 
 const time = '2026-11-19T10:00:00Z';
 export const apps = [
@@ -74,9 +74,38 @@ describe('next experiment based only on attributable history', () => {
     expect(focus.basis).toContain('2 个岗位');
     expect(focus.title).toContain('技术深度');
     expect(focus.facts).toHaveLength(3);
-    expect(focus.action).toContain('指标');
+    expect(focus.action).toContain('没有数据就说明还能查什么');
     expect(focus.check).not.toMatch(/能力不足|成功率|一定|导致/);
   });
+  it('keeps separate archives without treating the same saved posting as independent evidence', () => {
+    const records = [archive(8, 1, outcome(1)), archive(9, 2, outcome(2))];
+    const first = { ...apps[0], job_url: 'https://jobs.example.org/postings/123' };
+    const same = { ...first, id: 2 };
+    const replay = (second: Application) => deriveReview(sample(records), [first, second], '');
+    const duplicate = replay(same);
+    expect(duplicate.jobs).toBe(1);
+    expect(duplicate.step?.kind).toBe('inspect');
+    expect(rehearsalSources(duplicate.step)).toEqual([]);
+    expect(duplicate.outcomes.map(row => row.archive.id)).toEqual([9, 8]);
+    expect(duplicate.submissions.map(row => row.archive.id)).toEqual([8, 9]);
+
+    const distinct = replay({ ...same, job_url: 'https://jobs.example.org/postings/124' });
+    expect(distinct.step).toMatchObject({ kind: 'theme', basis: expect.stringContaining('2 个岗位') });
+    expect(rehearsalSources(distinct.step).map(row => 'archive' in row && row.archive.id)).toEqual([9, 8]);
+    expect(replay({ ...same, job_url: '' }).step?.kind).toBe('theme');
+    expect(replay({ ...same, position_name: '设计师' }).step?.kind).toBe('theme');
+  });
+
+  it('does not count a known duplicate with a contradictory result toward a recurring issue', () => {
+    const first = { ...apps[0], job_url: 'https://jobs.example.org/postings/123' };
+    const records = [archive(8, 1, outcome(1)), archive(9, 2, outcome(2, { result: 'advanced' })),
+      archive(10, 3, outcome(3))];
+    const summary = deriveReview(sample(records), [first, { ...first, id: 2 }, apps[2]], '');
+    expect(summary.outcomes).toHaveLength(3);
+    expect(summary.step?.kind).toBe('inspect');
+    expect(rehearsalSources(summary.step)).toEqual([]);
+  });
+
   it('prefers the more recent feedback when two themes have equal job coverage', () => {
     const old: Partial<RecordedOutcome> = { stage: 'screening', feedback_tags: ['domain_experience'] };
     const data = sample([
@@ -120,4 +149,56 @@ describe('next experiment based only on attributable history', () => {
     expect(review.step?.facts[0]).not.toHaveProperty('archive');
     expect(deriveReview(sample([]), apps, '').step).toBeUndefined();
   });
+});
+
+const firstRound = '2026-10-28T10:00:00Z';
+const secondRound = '2026-11-19T10:00:00Z';
+const advanced = (id: number, eventId: number | null, when = firstRound) => ({
+  ...outcome(id, { result: 'advanced', occurred_at: when, has_external_feedback: false }),
+  interview_event_id: eventId,
+});
+const rejected = (id: number, eventId: number) => ({
+  ...outcome(id, { occurred_at: secondRound }),
+  interview_event_id: eventId,
+});
+
+it('keeps the same later interview evidence and exact archived practice in 30 and 90 days', () => {
+  const mine = rejected(17, 123);
+  const theirs = rejected(18, 456);
+  const recent = sample([
+    { ...archive(71, 1, mine), in_period: false },
+    { ...archive(72, 2, theirs), in_period: false },
+  ]);
+  const extended: ReviewData = {
+    ...recent, period: '90d', since: '2026-09-02T16:30:00Z',
+    archives: [
+      { ...archive(71, 1, mine, advanced(9, 122)), submitted_at: '2026-10-10T10:00:00Z' },
+      { ...archive(72, 2, theirs, advanced(10, 455)), submitted_at: '2026-10-11T10:00:00Z' },
+    ],
+  };
+  const outcomes = recent.archives.map((row, index) => ({ ...row, submitted_at: extended.archives[index].submitted_at }));
+  const short = deriveReview({ ...recent, archives: outcomes }, apps, '');
+  const long = deriveReview(extended, apps, '');
+  expect(long.outcomes).toHaveLength(4);
+  for (const report of [short, long]) {
+    expect(report.step?.kind).toBe('theme');
+    expect(report.step?.title).toContain('技术深度');
+    expect(report.step?.facts.flatMap(f => f.kind === 'outcome' ? [f.result.id] : [])).toEqual([18, 17]);
+    expect(rehearsalSources(report.step).flatMap(f => f.kind === 'submission' ? [f.archive.id] : [])).toEqual([72, 71]);
+  }
+});
+
+it.each([
+  ['same interview', advanced(9, 123)],
+  ['unknown event', advanced(9, null)],
+  ['invalid event', advanced(9, -1)],
+  ['reversed chronology', advanced(9, 122, '2026-11-20T10:00:00Z')],
+  ['same recorded instant', advanced(9, 122, secondRound)],
+  ['different kind of result', { ...advanced(9, 122), result: 'withdrawn' as const }],
+] as const)('retains conservative review for %s', (_label, conflicting) => {
+  const data = sample([archive(71, 1, rejected(17, 123), conflicting), archive(72, 2, rejected(18, 456))]);
+  const report = deriveReview(data, apps, '');
+  expect(report.outcomes).toHaveLength(3);
+  expect(report.step?.kind).toBe('inspect');
+  expect(rehearsalSources(report.step)).toEqual([]);
 });
