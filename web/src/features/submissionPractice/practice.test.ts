@@ -125,6 +125,38 @@ describe('retesting the chosen verification objective', () => {
     const first = { ...ask(session, [])!, answer: '团队做了缓存。' };
     const later: Turn = { kind: 'ownership', quote: '', question: '你做了什么？', answer: '我实现了随机过期策略。' };
     expect(notes(session, [first, later])[0].retestKind).toBe('measurement');
-    expect(notes(session, [{ ...first, answer: '我记得是 70ms。' }])[0].retestKind).toBe('reconcile');
+    expect(notes(session, [{ ...first, answer: '我记得是 70ms。' }])[0]).toMatchObject({ signal: '有待核实', retestKind: 'measurement' });
   });
+  it.each([
+    ['订单查询 P95 延迟降至 80ms', '我用发布前 120ms 作基线，采用相同流量；发布后 P95 是 80ms，连续观察两周。'],
+    ['订单查询 P95 延迟降至 80ms', '我核对了日志，P95 从 120ms 降至 80ms。'],
+    ['转化率提升 10%', '我用 5% 的流量做实验，转化率提升了 10%。'],
+    ['订单查询 P95 延迟降至 80ms', 'I used logs: baseline was 120 ms; P95 after release was 80 ms.'],
+    ['订单查询 P95 延迟降至 80ms', '我的目标是 70ms，日志里发布后 P95 是 80ms。'],
+    ['订单查询 P95 延迟降至 80ms', '我在日志里看到简历对应的发布后 P95 是 80.0ms。'],
+    ['订单查询 P95 延迟降至 80ms', '我在日志里看到简历对应的发布后 P95 是 0.08 秒。'],
+  ])('keeps explicitly distinct figures as measurement evidence: %s / %s', (line, answer) => {
+    const input = { ...session, topic: { ...session.topic, line } };
+    const first = { ...ask(input, [])!, answer };
+    expect(ask(input, [first])?.kind).toBe('tradeoff');
+    expect(notes(input, [first])[0]).toMatchObject({ signal: '提及验证线索', retestKind: 'measurement', revisit: false });
+  });
+
+  it.each(['90ms', '0.09 秒'])('clarifies a corrected result even when the candidate quotes the old result: %s', number => {
+    const input = { ...session, topic: { ...session.topic, line: '订单查询 P95 延迟降至 80ms。' } };
+    const first = { ...ask(input, [])!, answer: `简历写的是 80ms，发布后 P95 实测是 ${number}。` };
+    expect(ask(input, [first])).toMatchObject({ kind: 'reconcile' });
+    expect(ask(input, [first])?.question).toContain(number);
+    expect(notes(input, [first])[0]).toMatchObject({ signal: '数字口径待核对', revisit: true });
+  });
+
+  it.each(['我只记得 90ms。', '简历是 80ms，发布后 P95.5 实测是 90ms。', '另一个接口的发布后 P95 实测是 90ms。', '我用相同流量回放，环境不明的 P95 为 90ms。'])(
+    'asks neutrally when scope is unclear: %s', answer => {
+      const input = { ...session, topic: { ...session.topic, line: '订单查询 P95 延迟降至 80ms。' } };
+      const first = { ...ask(input, [])!, answer };
+      expect(ask(input, [first])?.kind).toBe('measurement');
+      expect(notes(input, [first])[0]).toMatchObject({ signal: '有待核实', retestKind: 'measurement', revisit: true });
+    },
+  );
+
 });

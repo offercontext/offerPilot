@@ -197,17 +197,20 @@ it.each(['before selection', 'after selection'])('does not rebind an open worksp
   expect(body()).not.toContain('已保存。可在「自主练习」中继续。');
 });
 
-it('keeps the same archived measurement prompt through explicit save and reopening independent practice', async () => {
+it.each([
+  ['我不确定是否保留了基线。我会查相同流量在发布前后的日志。', '哪一步是自己参与的', '有待核实'],
+  ['我用发布前 120ms 作基线，发布后是 90ms，看了两周日志。', '当时还有哪条路可走', '提及验证线索'],
+])('keeps the same archived measurement prompt through save and reopening: %s', async (answer, followUp, signal) => {
   act(() => root.render(<PracticeEntry row={snapshot} objective="verify_impact" />));
   await click('用投递版练习');
   await click('开始追问');
   const question = document.querySelector('h3[aria-live="polite"]')!.textContent;
-  const answer = '我不确定是否保留了基线。我会查相同流量在发布前后的日志。';
   input(answer);
   await click('回答并继续');
-  expect(body()).toContain('哪一步是自己参与的');
+  expect(body()).toContain(followUp);
   for (let i = 0; i < 4; i++) await click('跳过这题');
-  expect(body()).toContain('有待核实');
+  expect(body()).toContain(signal);
+  expect(body()).not.toContain('数字口径待核对');
   const first = [...document.querySelectorAll('details')].find(node => node.textContent?.includes(answer))!;
   await act(async () => { first.open = true; });
   await click('留作下次复测');

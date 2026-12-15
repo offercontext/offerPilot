@@ -64,6 +64,66 @@ function different(source: string[], reply: string[]) {
     && !source.some(term => normalized(term) === normalized(number)));
 }
 
+// Exact decimal comparison without floating-point rounding; preserve the
+// original figure for display. Only seconds and milliseconds share a unit.
+function focusedValue(token: string) {
+  const match = /^(\d+)(?:\.(\d+))?(.+)$/.exec(normalized(token))!;
+  const [, whole, fraction = '', rawUnit] = match;
+  const seconds = /^(?:秒|s|secs?|seconds?)$/.test(rawUnit);
+  const digits = (whole + fraction).replace(/^0+/, '');
+  const coefficient = digits.replace(/0+$/, '');
+  const exponent = coefficient ? (seconds ? 3 : 0) - fraction.length + digits.length - coefficient.length : 0;
+  return { dimension: seconds ? 'ms' : rawUnit, number: (coefficient || '0') + 'e' + exponent };
+}
+// The focused question explicitly asks for other numbers. Only compare a
+// clearly scoped result with the cited result, not every number in its unit.
+function focusedNumbers(source: string, answer: string) {
+  const stated = metrics(source).map(focusedValue);
+  const values = metrics(answer);
+  const matchesStated = (value: ReturnType<typeof focusedValue>) =>
+    stated.some(term => term.dimension === value.dimension && term.number === value.number);
+  const added = new Set(values.filter(token => {
+    const value = focusedValue(token);
+    return stated.some(term => term.dimension === value.dimension) && !matchesStated(value);
+  }).map(normalized));
+  if (!added.size) return {};
+  const clauses = answer.split(/[，,；;。！？!?\n]|\.(?=\s|$)/);
+  const percentile = /\bp\d{2}(?:\.\d+)?\b/i;
+  const cited = percentile.exec(source)?.[0]?.toLowerCase();
+  const sameReference = /同一口径|相同口径|\bsame (?:metric|scope)\b/i.test(answer)
+    || (/简历|投递版|\bresume\b|résumé/i.test(answer) && values.some(value => matchesStated(focusedValue(value))));
+  const sourceHasOutcome = /降至|降到|提升|增长|发布后|上线后|\b(?:to|after)\b/i.test(source);
+  const differentScope = /另(?:一个|一项|一组)|不同|(?:压测|测试|预发)环境|\b(?:different|another|staging)\b/i.test(answer);
+  const outcome = /发布后|上线后|实测|实际|降至|降到|提升(?:了|至)?|(?:after (?:release|deploy)|actual|\bto)\b/i;
+  const baseline = /发布前|上线前|基线|从\s*$|\b(?:baseline|before|from)\b/i;
+  const separate = /目标|假设|预计|预期|分配(?:了)?\s*$|\b(?:target|allocation|sample)\b/i;
+  let unclear = false;
+  let discrepancy: string | undefined;
+  for (const clause of clauses) {
+    const matches = Array.from(clause.matchAll(measure));
+    for (const [index, hit] of matches.entries()) {
+      const value = hit[0];
+      if (!added.has(normalized(value))) continue;
+      const left = clause.slice(index ? matches[index - 1].index + matches[index - 1][0].length : 0, hit.index);
+      const right = clause.slice(hit.index + value.length, matches[index + 1]?.index ?? clause.length);
+      // A marker just before the next figure belongs to that figure. A suffix
+      // qualifies this one only when it is directly attached to the number.
+      if (outcome.test(left) && (baseline.test(left) || separate.test(left))) {
+        unclear = true;
+        continue;
+      }
+      if (baseline.test(left) || separate.test(left) || /^\s*(?:作(?:为)?基线|是基线|的流量|\b(?:as (?:a |the )?baseline|of (?:the )?traffic)\b)/i.test(right)) continue;
+      const metric = percentile.exec(clause)?.[0]?.toLowerCase();
+      if (!differentScope && sameReference && sourceHasOutcome && outcome.test(left) && cited && cited === metric) {
+        discrepancy ??= value;
+      } else {
+        unclear = true;
+      }
+    }
+  }
+  return { discrepancy, unclear };
+}
+
 const unsure = /记不清|不确定|忘了|不记得|不清楚|不知道|没做过|并非我|不是我|不归我|不由我|我没(?:有)?(?:做|参与|负责)|不方便透露|未参与|不属实|不负责|无法确认|\b(?:unsure|not sure|wasn.t me|don.t know|can.t recall|didn.t work|not my)\b/i;
 const individual = /(?:^|[^我])我(?!们)|本人|独立|亲自|\b(?:i|my|personally)\b/i;
 const proof = /压测|日志|监控|对照|回放|抽样|埋点|访谈|实验|统计|复测|报表|看板|样本|基线|复查|验收|调研|记录|问卷|反馈|benchmark|baseline|monitor|log[s]?\b|sample|experiment|survey|A\/B/i;
@@ -104,9 +164,13 @@ export function ask({ topic, jd, objective }: Session, turns: Turn[]): Prompt | 
     t('先放下不确定的部分。你能确认哪一步是自己参与的，哪一步要向同事核实？如果没有直接参与，请说明你实际接触到的部分。'));
   const stated = metrics(topic.line);
   const numbers = metrics(last);
-  const delta = different(stated, numbers);
+  const focused = objective === 'verify_impact' && turns.length === 1 && turns[0].kind === 'measurement'
+    ? focusedNumbers(topic.line, last) : undefined;
+  const delta = focused ? focused.discrepancy : different(stated, numbers);
   if (!uncertain && delta && !seen('reconcile')) return prompt('reconcile',
     t('投递版写的是 {source}，刚才你提到 {number}。两者的对象、时间窗口和统计口径分别是什么？不确定的部分请标出来。', { source: stated.join(' / '), number: delta }));
+  if (!uncertain && focused?.unclear) return prompt('measurement',
+    t('刚提到的数字各指什么？请区分基线、目标和实际结果。不确定的话，说说你会查哪份记录。'));
   if (turns.length === rounds - 2) return prompt('pressure', pressure(topic.line));
   if (!uncertain && !individual.test(last) && !seen('ownership') && !seen('boundary')) return prompt('ownership',
     t('把团队成果拆开看，你负责了哪个决定或交付物？其他人做了什么，又是谁验收的？'));
@@ -139,12 +203,14 @@ export function notes(session: Session, turns: Turn[]) {
   const stated = metrics(session.topic.line);
   const mentioned = new Set<string>();
   return turns.map(({ answer, kind }, index) => {
-    const number = answer && different(stated, metrics(answer).filter(value => !mentioned.has(normalized(value))));
-    if (number) mentioned.add(normalized(number));
-    const uncertain = !!answer && unsure.test(answer);
     // An explicit focus belongs to this question, not to keywords in its answer.
     // Adaptive follow-ups and their own retests can still cover responsibility.
     const chosenMeasurement = index === 0 && session.objective === 'verify_impact' && kind === 'measurement';
+    const focused = chosenMeasurement && answer ? focusedNumbers(session.topic.line, answer) : undefined;
+    const number = focused ? focused.discrepancy
+      : answer && different(stated, metrics(answer).filter(value => !mentioned.has(normalized(value))));
+    if (number) mentioned.add(normalized(number));
+    const uncertain = !!answer && unsure.test(answer);
     const follow = turns[index + 1];
     const reply = follow?.answer;
     const revisited = reply && !unsure.test(reply);
@@ -156,11 +222,12 @@ export function notes(session: Session, turns: Turn[]) {
       ? t('对照第 {n} 问的解释，核实两组数字的来源和时间范围。', { n: index + 2 })
       : number ? next.reconcile : uncertain && !chosenMeasurement ? next.boundary
         : kind === 'opening' && answer && !individual.test(answer) ? next.ownership : next[kind];
-    const signal = !answer ? t('已跳过') : uncertain ? t('有待核实') : number ? t('数字口径待核对')
-      : kind === 'opening' && !individual.test(answer) ? t('再讲讲本人负责的部分')
-        : proof.test(answer) ? t('提及验证线索') : t('已作答');
+    const signal = !answer ? t('已跳过') : uncertain ? t('有待核实')
+      : number ? t('数字口径待核对') : focused?.unclear ? t('有待核实')
+        : kind === 'opening' && !individual.test(answer) ? t('再讲讲本人负责的部分')
+          : proof.test(answer) ? t('提及验证线索') : t('已作答');
     const retestKind = number ? 'reconcile' : uncertain && !chosenMeasurement ? 'boundary' : kind;
-    return { index, signal, advice, retestKind, revisit: !answer || uncertain || !!number };
+    return { index, signal, advice, retestKind, revisit: !answer || uncertain || !!number || !!focused?.unclear };
   });
 }
 
