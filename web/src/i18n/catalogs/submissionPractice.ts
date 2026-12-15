@@ -23,6 +23,7 @@ export default {
   "先放下不确定的部分。你能确认哪一步是自己参与的，哪一步要向同事核实？如果没有直接参与，请说明你实际接触到的部分。": "Set aside anything uncertain. Which part did you work on and what would you check with a teammate? If you were not directly involved, describe what you observed.",
   "投递版写的是 {source}，刚才你提到 {number}。两者的对象、时间窗口和统计口径分别是什么？不确定的部分请标出来。": "The submitted version says {source}. You mentioned {number}. What did each number measure, over what period and for which group? Flag any uncertainties.",
   "把团队成果拆开看，你负责了哪个决定或交付物？其他人做了什么，又是谁验收的？": "Which decision or deliverable was yours? What did others do and who signed off on the result?",
+  "刚提到的数字各指什么？请区分基线、目标和实际结果。不确定的话，说说你会查哪份记录。": "What does each number refer to? Separate the baseline, target and actual result. If you are unsure, say which record you would check.",
   "关于 {numbers}，改动前后分别怎么测？样本、时间窗口和其他同时发生的变化如何排除？": "For {numbers}, how did you measure before and after the change? How did you account for the sample, time window and other changes?",
   "谁能观察到这一步的效果？给出一个可以回查的交付物、反馈或前后变化，不必补造数字。": "Who could observe the effect? Give an example of a deliverable, feedback or change you could verify. No need to invent a number.",
   "你提到了决策理由。如果最关键的限制消失了，你还会做相同选择吗？代价会怎么变？": "You described why you made that decision. If the main constraint disappeared, would you still choose it? How would the cost change?",
