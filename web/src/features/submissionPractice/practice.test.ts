@@ -207,6 +207,32 @@ describe('retesting the chosen verification objective', () => {
   );
 
   it.each([
+    ['上线后目标 P95 为90ms。', '95ms'],
+    ['上线后目标 P95 为90ms。', '90ms'],
+    ['After release, target P95 was 90ms.', '95ms'],
+    ['After release, P95 was 90ms as a target.', '90ms'],
+    ['上线后 P95 预计为90ms。', '95ms'],
+  ])('treats a single planned figure as a measurement question, not a conflicting observation: %s / %s', (line, measured) => {
+    const input = { ...session, topic: { ...session.topic, line } };
+    const first = { ...ask(input, [])!, answer: `我核对了日志，同一口径上线后 P95 实测为 ${measured}。` };
+    expect(ask(input, [first])?.kind).toBe('measurement');
+    expect(ask(input, [first])?.question).toContain('目标和实际结果');
+    expect(notes(input, [first])[0]).toMatchObject({ signal: '有待核实', retestKind: 'measurement', revisit: true });
+  });
+
+  it.each([
+    '上线后实际 P95 为90ms。',
+    '优化目标接口；上线后实际 P95 为90ms。',
+    '优化目标接口，发布后实测 P95 为90ms。',
+    'The target endpoint was optimized. After release, actual P95 was 90ms.',
+  ])('still checks a distinct observed result even when the target describes the endpoint: %s', line => {
+    const input = { ...session, topic: { ...session.topic, line } };
+    const first = { ...ask(input, [])!, answer: '同一口径上线后 P95 实测为 95ms。' };
+    expect(ask(input, [first])?.kind).toBe('reconcile');
+    expect(notes(input, [first])[0]).toMatchObject({ signal: '数字口径待核对', retestKind: 'reconcile', revisit: true });
+  });
+
+  it.each([
     '订单查询 P95：240ms / 90ms。',
     '订单查询 P95 预计从 240ms 降至 90ms。',
     '订单查询 P95 从 240ms 降至 90ms，另一窗口 100ms。',

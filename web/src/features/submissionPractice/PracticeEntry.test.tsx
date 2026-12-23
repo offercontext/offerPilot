@@ -229,3 +229,26 @@ it.each([
   expect(body()).not.toContain(answer);
   expect(network).not.toHaveBeenCalled();
 });
+
+// A target is not an observation even when the user reports a matching number.
+it.each(['95ms', '90ms'])('keeps an archived target as measurement practice: %s', async (measured) => {
+  const line = '使用 Redis 改造缓存，上线后目标 P95 为90ms。';
+  const row = { ...snapshot, resume_snapshot: { projects: [{ name: '合成项目', highlights: [line] }] } };
+  act(() => root.render(<PracticeEntry row={row} objective="verify_impact" />));
+  await click('用投递版练习');
+  await click('开始追问');
+  expect(body()).toContain(line.replace(/[。.]$/, ''));
+  const answer = `我核对了日志，同一口径上线后 P95 实测为 ${measured}。`;
+  input(answer);
+  await click('回答并继续');
+  expect(body()).toContain('目标和实际结果');
+  for (let i = 0; i < 4; i++) await click('跳过这题');
+  expect(body()).toContain('有待核实');
+  expect(body()).not.toContain('数字口径待核对');
+  const first = [...document.querySelectorAll('details')].find(node => node.textContent?.includes(answer))!;
+  await act(async () => { first.open = true; });
+  await click('留作下次复测');
+  expect(body()).toContain('说明指标和验证方法');
+  expect(localStorage.length).toBe(0);
+  expect(network).not.toHaveBeenCalled();
+});

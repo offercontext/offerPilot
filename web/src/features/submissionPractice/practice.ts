@@ -76,11 +76,23 @@ function focusedValue(token: string) {
   return { dimension: seconds ? 'ms' : rawUnit, number: (coefficient || '0') + 'e' + exponent };
 }
 
+// A lone number can be a target rather than an observation. Scope the
+// qualifier to its clause, and let an explicit later measurement qualify it.
+function plannedArchiveFigure(source: string, figure: RegExpExecArray) {
+  const boundary = /[，,；;。！？!?\n]|\.(?=\s|$)/;
+  const index = figure.index;
+  const left = source.slice(0, index).split(boundary).slice(-1)[0] ?? '';
+  const right = source.slice(index + figure[0].length).split(boundary)[0];
+  const qualifiers = Array.from(left.matchAll(/目标|假设|预计|预期|计划|实测|实际|测得|\b(?:target|expected|planned|forecast|actual|measured|observed)\b/gi));
+  const last = qualifiers.slice(-1)[0]?.[0] ?? '';
+  return /目标|假设|预计|预期|计划|\b(?:target|expected|planned|forecast)\b/i.test(last)
+    || /^\s*(?:[（(]\s*)?(?:是目标|作为目标|目标值|目标|预计|预期|\b(?:(?:as (?:a |the )?)?target|planned|expected)\b)/i.test(right);
+}
+
 // Only resolve two figures when the archived wording explicitly links a
 // before/after pair. A list of values cannot establish the expected outcome.
-function archivedOutcome(source: string) {
-  const figures = Array.from(source.matchAll(measure));
-  if (figures.length === 1) return figures[0][0];
+function archivedOutcome(source: string, figures: RegExpExecArray[]) {
+  if (figures.length === 1) return plannedArchiveFigure(source, figures[0]) ? undefined : figures[0][0];
   if (figures.length !== 2) return undefined;
   const [before, after] = figures;
   if (focusedValue(before[0]).dimension !== focusedValue(after[0]).dimension
@@ -97,9 +109,16 @@ function archivedOutcome(source: string) {
 // clearly scoped result with the cited result, not every number in its unit.
 function focusedNumbers(source: string, answer: string) {
   const stated = metrics(source).map(focusedValue);
-  const expected = archivedOutcome(source);
+  const figures = Array.from(source.matchAll(measure));
+  const expected = archivedOutcome(source, figures);
   const expectedValue = expected && focusedValue(expected);
   const values = metrics(answer);
+  // Even an equal reply cannot make a planned archive figure an observed
+  // result. Ask about the measurement without asserting a contradiction.
+  if (figures.length === 1 && !expected
+      && values.some(value => focusedValue(value).dimension === stated[0].dimension)) {
+    return { unclear: true };
+  }
   const matchesStated = (value: ReturnType<typeof focusedValue>) =>
     stated.some(term => term.dimension === value.dimension && term.number === value.number);
   const candidates = new Set(values.filter(token => {
