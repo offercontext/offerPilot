@@ -148,6 +148,11 @@ function skillClauses(line: string, pattern: RegExp[]) {
       const last = hits[hits.length - 1].label;
       if (!part.trimEnd().endsWith(last)) break;
       if (start === i && !/^\s*(?:或|or\b)/i.test(parts[i]) && /要求|必须|需|require/i.test(part)) break;
+      // A new proficiency predicate starts its own choice list. Keep an
+      // earlier explicit requirement outside it, but let a bare enumeration
+      // ("另需 Java，Python，或 C++ 任意一种") stay together.
+      if (start < i && /要求|必须|需|\b(?:must|required?|need)\b/i.test(part)
+          && /^\s*(?:(?:至少)?(?:熟悉|掌握|精通|了解|具备)|(?:familiar with|proficient in|knowledge of)\b)/i.test(parts[start])) break;
       start--;
     }
     if (start < i) {

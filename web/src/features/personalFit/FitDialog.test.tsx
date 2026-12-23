@@ -121,6 +121,22 @@ it('fails closed on refresh errors and rechecks the source on retry', async () =
   expect(body()).not.toContain('出差安排冲突');
 });
 
+it('shows the independent must-have separately from an already satisfied choice', async () => {
+  api.listConfirmedMemory.mockResolvedValue([]);
+  await render({ jd: '另需 Kafka，熟悉 Java，或 Python 任意一种。' });
+  await waitFor('建议观望');
+  await click('能力缺口 ·');
+  const card = [...document.querySelectorAll('article')].find(node => node.querySelector('h4')?.textContent?.includes('Kafka'))!;
+  expect(card.textContent).toContain('另需 Kafka');
+  expect(card.textContent).not.toContain('任选一项');
+  expect(card.textContent).not.toContain('加分或备选');
+  expect(write).not.toHaveBeenCalled();
+  await render({ jd: '另需 Kafka，熟悉 Java，或 Python 任意一种。', resumes: [{ ...resume,
+    content_json: { projects: [{ highlights: ['用 Java 开发订单服务', '用 Kafka 实现消息投递'] }] } }] });
+  await click('匹配概览 ·');
+  await waitFor('优先推进');
+});
+
 it('separates evidence and drafts, never hands personal text to another task, and copies only on request', async () => {
   await render();
   await waitFor('谨慎考虑');

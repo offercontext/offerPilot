@@ -56,6 +56,40 @@ describe('role requirements beyond skill hits', () => {
     expect(analyze('Java。五年以上 Java 开发经验，Kafka 加分。').verdict).toBe('wait');
     expect(analyze('要求 Java，Kafka 优先。').verdict).toBe('advance');
   });
+  it.each([
+    '另需 Kafka，熟悉 Java，或 Python 任意一种。',
+    '另需 Kafka, 熟悉 Java, 或 Python 任意一种。',
+    '另需 Kafka，熟悉 Java，C++，或 Python 任意一种。',
+    '另需 Kafka；熟悉 Java，或 Python 任意一种。',
+  ])('does not absorb an independent requirement into a new choice list: %s', jd => {
+    const check = (projects: string[], verdict: string, requiredMissing: string[]) => {
+      const content: ResumeContent = { projects: [{ highlights: projects }] };
+      const result = analyze(jd, content);
+      expect(result.verdict).toBe(verdict);
+      expect(result.nodes.gaps.filter(x => x.blocking).map(x => x.label)).toEqual(requiredMissing);
+      const tailored = compareRequirements({ title: '示例', content, hints: [], jd });
+      expect(tailored.filter(x => !x.optional && x.state !== 'covered').map(x => x.label)).toEqual(requiredMissing);
+      expect(reviewRows({ content, jd_text: jd } as Candidate)).toEqual(tailored);
+      expect([...result.nodes.skills, ...result.nodes.gaps].every(x => jd.includes(x.evidence[0].text))).toBe(true);
+    };
+    check(['用 Java 开发订单服务'], 'wait', ['Kafka']);
+    check(['用 Python 开发订单服务'], 'wait', ['Kafka']);
+    check(['用 Kafka 实现消息投递'], 'wait', ['Java']);
+    check(['用 Kafka 实现消息投递', '用 Java 开发订单服务'], 'advance', []);
+  });
+  it.each([
+    '另需 Java，Python，或 C++ 任意一种。',
+    '另需熟悉 Java，Python，或 C++ 任意一种。',
+    '另需掌握包括但不限于 Java，Python，或 C++ 任意一种。',
+  ])('does not split a single choice introduced by 另需: %s', jd => {
+    const content: ResumeContent = { projects: [{ highlights: ['用 Python 开发订单服务'] }] };
+    const result = analyze(jd, content);
+    expect(result.verdict).toBe('advance');
+    expect(result.nodes.gaps.some(x => x.blocking)).toBe(false);
+    const tailored = compareRequirements({ title: '示例', content, hints: [], jd });
+    expect(tailored.filter(x => !x.optional).map(x => x.label)).toEqual(['Python']);
+    expect(reviewRows({ content, jd_text: jd } as Candidate)).toEqual(tailored);
+  });
   it('accepts a complete stack but not pieces of two different stacks', () => {
     const jd = '掌握（Java 和 Kafka）或（Python 和 Redis）。';
     const work = (line: string) => analyze(jd, { projects: [{ highlights: [line] }] });
