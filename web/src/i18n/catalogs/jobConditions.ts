@@ -1,4 +1,5 @@
 export default {
+  "至少一门编程语言": "At least one programming language",
   "学历要求": "Degree requirement",
   "这个岗位的学历要求是否可以用相关工作经验替代？": "Can relevant experience substitute for the degree requirement?",
   "经验年限": "Years of experience",

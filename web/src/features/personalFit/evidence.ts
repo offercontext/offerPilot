@@ -120,12 +120,60 @@ function savedTerms(content: ResumeContent, skills: unknown[], pattern: RegExp[]
   return { proof, mentions };
 }
 
+// An explicitly open programming-language example is one requirement, not a
+// list of mandatory named skills. Only bounded language terms with existing
+// experience evidence count; a bare skill tag remains a mention.
+const languageExample = String.raw`[a-z][a-z0-9.+#-]{0,23}`;
+const languageKeys = /^(?:java(?:script)?|typescript|python|kotlin|swift|go|rust|php|ruby|scala|c\+\+|c#)$/i;
+const anyLanguageLabel = () => t('至少一门编程语言');
+function languageUse(name: string, citation: Citation) {
+  if (!languageKeys.test(name) || !work.test(citation.text)) return false;
+  const literal = name === 'go' ? 'go(?:lang)?' : name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const term = '(?<![a-z0-9])(?:' + literal + ')(?![a-z0-9])';
+  return new RegExp(String.raw`(?:使用|用|采用|基于|通过|以|\b(?:used|using|in|with)\b)\s*` + term +
+    '|' + term + String.raw`\s*(?:开发|实现|编写|构建|编程|维护)`, 'i').test(citation.text);
+}
+function addLanguageEvidence(proof: Map<string, Citation>, mentions: Map<string, Citation>, replace = false) {
+  const key = termKey(anyLanguageLabel());
+  if (replace) {
+    proof.delete(key);
+    mentions.delete(key);
+  }
+  const examples = [...proof].filter(([name, citation]) => languageUse(name, citation));
+  const example = examples.find(([, citation]) => citation.source !== 'raw_text') ?? examples[0];
+  if (example) proof.set(key, example[1]);
+  const mention = [...mentions, ...proof].find(([name]) => languageKeys.test(name));
+  if (mention) mentions.set(key, mention[1]);
+}
+
+// Match only the explicit category + example construction. A separate
+// requirement before or after the examples still goes through skillClauses.
+function openLanguageClauses(line: string) {
+  const pattern = new RegExp(
+    String.raw`(?:^|[，,])\s*((?:另需\s*)?(?:掌握|熟悉|了解|具备)?\s*至少(?:掌握|熟悉|了解)?\s*一[门种]\s*编程语言(?:的(?:基础使用|基础知识|基本用法|使用))?\s*[，,]\s*(?:例如|比如|如)\s*(?:` +
+    languageExample + String.raw`)(?:\s*[、，,]\s*(?:` + languageExample +
+    String.raw`))*(?:\s*等(?=\s*(?:[，,]|$))|(?=\s*(?:$|[，,]\s*(?:另需|还需|必须|要求|需要|熟悉|掌握|具备)))))`, 'gi',
+  );
+  const parts: { text: string; open: boolean }[] = [];
+  let offset = 0;
+  for (const hit of line.matchAll(pattern)) {
+    const start = hit.index!;
+    if (start > offset) parts.push({ text: line.slice(offset, start), open: false });
+    parts.push({ text: hit[1], open: true });
+    offset = start + hit[0].length;
+  }
+  if (offset < line.length) parts.push({ text: line.slice(offset), open: false });
+  return parts;
+}
+
 // Reuse the graph's negation, action and exact word rules for private, local clues.
 export function clueMatcher(content: ResumeContent, selected: string[]) {
   const pattern = vocabulary(Array.isArray(content.skills) ? content.skills : [], selected);
-  return (text: string, raw: boolean) => savedTerms(
-    raw ? { raw_text: text } : { projects: [text] }, [], pattern,
-  ).proof.keys();
+  return (text: string, raw: boolean) => {
+    const { proof, mentions } = savedTerms(raw ? { raw_text: text } : { projects: [text] }, [], pattern);
+    addLanguageEvidence(proof, mentions);
+    return proof.keys();
+  };
 }
 
 const either = /或|任选|至少(?:掌握|熟悉)?一种|任意一|其中一种|\bor\b/i;
@@ -187,25 +235,39 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
   const requirements = new Map<string, Term & { optional: boolean; choice?: string }>();
   const hasExample = ({ key }: Term) => proof.has(key) && proof.get(key)?.source !== 'raw_text';
   for (const line of clauses(jd)) {
-    for (const part of skillClauses(line, pattern)) {
-      const hits = scan(part, 'jd', pattern);
-      const stack = stackChoice(part, pattern, hasExample);
-      const alternative = !stack && hits.length > 1 && either.test(part) && !together.test(part);
-      const primary = alternative ? (hits.find(hasExample) ?? hits.find(hit => proof.has(hit.key) || mentions.has(hit.key)) ?? hits[0]) : null;
-      const choice = primary ? [...new Set(hits.map(hit => hit.label))].join(' / ') : stack?.choice;
-      for (const hit of hits) {
-        const optional = !!primary && hit.key !== primary.key || !!stack && !stack.keys.has(hit.key)
-          || /加分|优先|可选|更佳|preferred|bonus|nice to have/i.test(part);
-        // A review badge belongs to the exact clause, not to every occurrence
-        // of the same skill in the job description.
-        if (cited.some(ref => ref.keys.has(hit.key)
-          && (ref.text.includes(hit.evidence.text) || hit.evidence.text.includes(ref.text)))) {
-          hit.evidence.review = citations?.stage;
+    for (const { text, open } of openLanguageClauses(line)) {
+      if (open) {
+        addLanguageEvidence(proof, mentions, true);
+        const label = anyLanguageLabel();
+        const key = termKey(label);
+        const evidence: Citation = { source: 'jd', text };
+        if (cited.some(ref => ref.text.trim() && (text.includes(ref.text) || ref.text.includes(text)))) evidence.review = citations?.stage;
+        const previous = requirements.get(key);
+        if (!previous || (!previous.evidence.review && evidence.review)) {
+          requirements.set(key, { key, label, evidence, optional: false });
         }
-        const previous = requirements.get(hit.key);
-        if (previous && !previous.optional && optional) continue;
-        if (previous?.optional === optional && (previous.evidence.review || !hit.evidence.review)) continue;
-        requirements.set(hit.key, { ...hit, optional, choice: !optional ? choice : undefined });
+        continue;
+      }
+      for (const part of skillClauses(text, pattern)) {
+        const hits = scan(part, 'jd', pattern);
+        const stack = stackChoice(part, pattern, hasExample);
+        const alternative = !stack && hits.length > 1 && either.test(part) && !together.test(part);
+        const primary = alternative ? (hits.find(hasExample) ?? hits.find(hit => proof.has(hit.key) || mentions.has(hit.key)) ?? hits[0]) : null;
+        const choice = primary ? [...new Set(hits.map(hit => hit.label))].join(' / ') : stack?.choice;
+        for (const hit of hits) {
+          const optional = !!primary && hit.key !== primary.key || !!stack && !stack.keys.has(hit.key)
+            || /加分|优先|可选|更佳|preferred|bonus|nice to have/i.test(part);
+          // A review badge belongs to the exact clause, not to every occurrence
+          // of the same skill in the job description.
+          if (cited.some(ref => ref.keys.has(hit.key)
+            && (ref.text.includes(hit.evidence.text) || hit.evidence.text.includes(ref.text)))) {
+            hit.evidence.review = citations?.stage;
+          }
+          const previous = requirements.get(hit.key);
+          if (previous && !previous.optional && optional) continue;
+          if (previous?.optional === optional && (previous.evidence.review || !hit.evidence.review)) continue;
+          requirements.set(hit.key, { ...hit, optional, choice: !optional ? choice : undefined });
+        }
       }
     }
   }

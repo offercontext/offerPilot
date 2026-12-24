@@ -137,6 +137,26 @@ it('shows the independent must-have separately from an already satisfied choice'
   await waitFor('优先推进');
 });
 
+it('shows one general language requirement rather than gaps for examples', async () => {
+  api.listConfirmedMemory.mockResolvedValue([]);
+  const jd = '掌握至少一门编程语言的基础使用，如 Python、JavaScript、Java 等。';
+  await render({ jd });
+  await waitFor('优先推进');
+  await click('技能匹配 ·');
+  expect(body()).toContain('至少一门编程语言');
+  expect(body()).toContain('用 Java 实现支付对账');
+  expect(body()).toContain('如 Python、JavaScript、Java 等');
+  await render({ jd, resumes: [{ ...resume, content_json: { skills: ['Java'] } }] });
+  await click('匹配概览 ·');
+  await waitFor('建议观望');
+  await click('能力缺口 ·');
+  const cards = [...document.querySelectorAll('article')];
+  const requirement = cards.find(node => node.querySelector('h4')?.textContent?.includes('至少一门编程语言'));
+  expect(requirement?.textContent).toContain('如 Python、JavaScript、Java 等');
+  expect(cards.some(node => /^(Python|JavaScript)/.test(node.querySelector('h4')?.textContent ?? ''))).toBe(false);
+  expect(write).not.toHaveBeenCalled();
+});
+
 it('separates evidence and drafts, never hands personal text to another task, and copies only on request', async () => {
   await render();
   await waitFor('谨慎考虑');
