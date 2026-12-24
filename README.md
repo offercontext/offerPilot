@@ -8,7 +8,10 @@ OfferPilot 把岗位描述（JD）、简历版本、面试日程和 Offer 放在
 
 ## 快速开始
 
-任选一种方式启动。打开「投递 → 添加投递」，填入公司、岗位和 JD 并保存。需要 AI 辅助时，在「设置 → AI 与模型」[配置模型服务](docs/product-manual/产品说明书.md#start)。
+任选一种方式启动，再按你现在想做的事开始：
+
+- **有岗位要跟进：**打开「投递 → 添加投递」，填入公司、岗位和 JD。需要 AI 辅助时，在「设置 → AI 与模型」[配置模型服务](docs/product-manual/产品说明书.md#start)。
+- **只想先练一题：**从「面试 → 自主练习」打开[专项学习：幂等与重试](docs/product-manual/产品说明书.md#standalone-learning)。无需岗位、简历或模型配置。
 
 | 启动方式 | 准备条件 | 默认数据位置 |
 |---|---|---|
@@ -65,6 +68,7 @@ Docker 和源码版启动后，访问 [http://localhost:8080](http://localhost:8
 | 岗位匹配图谱 | 在「投递详情 → 与你的匹配情况」选择简历，对照 JD、经历与记忆画像，查看匹配依据和缺口 |
 | 简历与材料准备 | [导入简历](docs/product-manual/产品说明书.md#s02)，[为岗位生成新版本](docs/product-manual/产品说明书.md#s04)，保留原简历 |
 | 面试准备与模拟 | [按岗位练习问答](docs/product-manual/产品说明书.md#s06)，也可以直接开始快速模拟 |
+| 自主专项学习 | [练习幂等与重试](docs/product-manual/产品说明书.md#standalone-learning)，无需岗位、简历或模型 |
 | 面试复盘 | [记录问题与反馈](docs/product-manual/产品说明书.md#s07)，选出下一轮的练习重点 |
 | Offer 对比与谈薪 | [比较薪酬、福利和答复期限](docs/product-manual/产品说明书.md#s10)，准备谈薪提纲 |
 | Pilot 求职 Agent | [核对、确认或拒绝写入建议](docs/product-manual/产品说明书.md#s11)，回到业务页查看结果 |

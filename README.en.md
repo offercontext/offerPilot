@@ -8,7 +8,12 @@ Pilot can look up records, draft materials and schedule interviews. Changes to i
 
 ## Getting started
 
-Choose one option. Once the app is running, add a company, role and job description under Applications. The [first-use guide](docs/product-manual/产品说明书.md#start) and [troubleshooting guide](docs/product-manual/产品说明书.md#常见情况怎么处理) are in Chinese.
+Choose one way to launch the app, then start with what you want to do:
+
+- **Track a role:** Add a company, role, and job description under Applications. See the [first-use guide](docs/product-manual/产品说明书.md#start) (Chinese).
+- **Try a practice lesson:** Open the [idempotency and retries lesson](docs/product-manual/产品说明书.md#standalone-learning) from the interview area. No job description, résumé, or model setup required. The linked walkthrough is in Chinese.
+
+See also the [troubleshooting guide](docs/product-manual/产品说明书.md#常见情况怎么处理) (Chinese).
 
 | Option | Requirements | Default data location |
 |---|---|---|
@@ -64,7 +69,8 @@ Features below describe the source edition. The Windows test build may differ. M
 | Application tracking | [Track roles and stages](docs/product-manual/产品说明书.md#s03), [interviews](docs/product-manual/产品说明书.md#s05) and [job email](docs/product-manual/产品说明书.md#job-mail) |
 | Job fit map | Open an application and select a resume to compare its experience with the job description, your goals and preferences |
 | Resume and material preparation | [Import a resume](docs/product-manual/产品说明书.md#s02) and [create a job-specific version](docs/product-manual/产品说明书.md#s04) while keeping the original |
-| Mock interviews | [Practice for a role](docs/product-manual/产品说明书.md#s06) or start a standalone session |
+| Mock interviews | [Practice for a role](docs/product-manual/产品说明书.md#s06) or start an AI mock interview with your own job description and résumé |
+| Independent study | [Practice idempotency and retries](docs/product-manual/产品说明书.md#standalone-learning) without a role, résumé, or model setup |
 | Interview reviews | [Record feedback](docs/product-manual/产品说明书.md#s07) and choose what to practice next |
 | Offer comparison and negotiation preparation | [Compare pay, benefits and deadlines](docs/product-manual/产品说明书.md#s10) and draft talking points |
 | Pilot agent | [Review, approve or reject a proposed change](docs/product-manual/产品说明书.md#s11) and check the saved record |
