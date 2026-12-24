@@ -252,3 +252,32 @@ it.each(['95ms', '90ms'])('keeps an archived target as measurement practice: %s'
   expect(localStorage.length).toBe(0);
   expect(network).not.toHaveBeenCalled();
 });
+
+// Answer the clarification too: skipping it cannot catch a fallback to the
+// generic unit-only numeric comparison on subsequent turns.
+it.each([undefined, 'verify_impact'] as const)('never reconciles a target as an observation across turns: %s', async (objective) => {
+  const line = '使用 Redis 改造缓存，上线后目标 P95 为90ms。';
+  const row = { ...snapshot, resume_snapshot: { projects: [{ name: '合成项目', highlights: [line] }] } };
+  act(() => root.render(<PracticeEntry row={row} objective={objective} />));
+  await click('用投递版练习');
+  await click('开始追问');
+  const answer = '我核对了日志，同一口径上线后 P95 实测为95ms。';
+  input(answer);
+  await click('回答并继续');
+  expect(document.querySelector('h3[aria-live="polite"]')!.textContent).toContain('目标和实际结果');
+  const clarification = '目标是90ms；同一口径上线后日志实测为95ms。';
+  input(clarification);
+  await click('回答并继续');
+  const third = document.querySelector('h3[aria-live="polite"]')!.textContent;
+  expect(third).not.toContain('投递版写的是');
+  expect(third).not.toContain('目标和实际结果'); // don't repeat the same clarification indefinitely
+  for (let i = 0; i < 3; i++) await click('跳过这题');
+  expect(body()).not.toContain('数字口径待核对');
+  const second = [...document.querySelectorAll('details')].find(node => node.textContent?.includes(clarification))!;
+  expect(second.textContent).toContain(clarification);
+  await act(async () => { second.open = true; });
+  await click('留作下次复测');
+  expect(body()).toContain('说明指标和验证方法');
+  expect(localStorage.length).toBe(0);
+  expect(network).not.toHaveBeenCalled();
+});

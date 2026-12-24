@@ -212,12 +212,31 @@ describe('retesting the chosen verification objective', () => {
     ['After release, target P95 was 90ms.', '95ms'],
     ['After release, P95 was 90ms as a target.', '90ms'],
     ['上线后 P95 预计为90ms。', '95ms'],
+    ['上线后 P95 如能降至90ms，则扩大灰度。', '95ms'],
+    ['上线后 P95 未达到90ms。', '95ms'],
   ])('treats a single planned figure as a measurement question, not a conflicting observation: %s / %s', (line, measured) => {
     const input = { ...session, topic: { ...session.topic, line } };
     const first = { ...ask(input, [])!, answer: `我核对了日志，同一口径上线后 P95 实测为 ${measured}。` };
     expect(ask(input, [first])?.kind).toBe('measurement');
     expect(ask(input, [first])?.question).toContain('目标和实际结果');
     expect(notes(input, [first])[0]).toMatchObject({ signal: '有待核实', retestKind: 'measurement', revisit: true });
+  });
+
+  it.each([undefined, 'verify_impact'] as const)('does not change a clarified target to reconciliation: %s', objective => {
+    const input = { ...session, objective, topic: { ...session.topic, line: '上线后目标 P95 为90ms。' } };
+    const first = { ...ask(input, [])!, answer: '同一口径上线后 P95 实测为95ms。' };
+    const second = { ...ask(input, [first])!, answer: '目标是90ms；同一口径上线后日志实测为95ms。' };
+    expect(second.kind).toBe('measurement');
+    expect(ask(input, [first, second])?.kind).not.toBe('reconcile');
+    expect(notes(input, [first, second]).map(row => row.retestKind)).toEqual(['measurement', 'measurement']);
+    expect(notes(input, [first, second]).some(row => row.signal === '数字口径待核对')).toBe(false);
+  });
+
+  it.each([undefined, 'verify_impact'] as const)('still reconciles a stated observation: %s', objective => {
+    const input = { ...session, objective, topic: { ...session.topic, line: '上线后实际 P95 为90ms。' } };
+    const first = { ...ask(input, [])!, answer: '同一口径上线后 P95 实测为95ms。' };
+    expect(ask(input, [first])?.kind).toBe('reconcile');
+    expect(notes(input, [first])[0]).toMatchObject({ signal: '数字口径待核对', retestKind: 'reconcile' });
   });
 
   it.each([

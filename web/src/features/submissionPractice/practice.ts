@@ -76,23 +76,30 @@ function focusedValue(token: string) {
   return { dimension: seconds ? 'ms' : rawUnit, number: (coefficient || '0') + 'e' + exponent };
 }
 
-// A lone number can be a target rather than an observation. Scope the
-// qualifier to its clause, and let an explicit later measurement qualify it.
-function plannedArchiveFigure(source: string, figure: RegExpExecArray) {
+// A lone number can be a target or a threshold rather than an observation.
+// Scope the qualifier to its clause, and let an explicit later measurement qualify it.
+function nonObservedArchiveFigure(source: string, figure: RegExpExecArray) {
   const boundary = /[，,；;。！？!?\n]|\.(?=\s|$)/;
   const index = figure.index;
   const left = source.slice(0, index).split(boundary).slice(-1)[0] ?? '';
   const right = source.slice(index + figure[0].length).split(boundary)[0];
-  const qualifiers = Array.from(left.matchAll(/目标|假设|预计|预期|计划|实测|实际|测得|\b(?:target|expected|planned|forecast|actual|measured|observed)\b/gi));
+  const qualifiers = Array.from(left.matchAll(/目标|假设|预计|预期|计划|如能|若能|未达到|未达|实测|实际|测得|\b(?:target|expected|planned|forecast|actual|measured|observed)\b/gi));
   const last = qualifiers.slice(-1)[0]?.[0] ?? '';
-  return /目标|假设|预计|预期|计划|\b(?:target|expected|planned|forecast)\b/i.test(last)
+  return /目标|假设|预计|预期|计划|如能|若能|未达到|未达|\b(?:target|expected|planned|forecast)\b/i.test(last)
     || /^\s*(?:[（(]\s*)?(?:是目标|作为目标|目标值|目标|预计|预期|\b(?:(?:as (?:a |the )?)?target|planned|expected)\b)/i.test(right);
+}
+
+// The archive is fixed for the entire session. Never use generic numeric
+// mismatch checks to reinterpret a target on later or non-focused turns.
+function singleNonObservedFigure(source: string) {
+  const figures = Array.from(source.matchAll(measure));
+  return figures.length === 1 && nonObservedArchiveFigure(source, figures[0]);
 }
 
 // Only resolve two figures when the archived wording explicitly links a
 // before/after pair. A list of values cannot establish the expected outcome.
 function archivedOutcome(source: string, figures: RegExpExecArray[]) {
-  if (figures.length === 1) return plannedArchiveFigure(source, figures[0]) ? undefined : figures[0][0];
+  if (figures.length === 1) return nonObservedArchiveFigure(source, figures[0]) ? undefined : figures[0][0];
   if (figures.length !== 2) return undefined;
   const [before, after] = figures;
   if (focusedValue(before[0]).dimension !== focusedValue(after[0]).dimension
@@ -211,12 +218,13 @@ export function ask({ topic, jd, objective }: Session, turns: Turn[]): Prompt | 
     t('先放下不确定的部分。你能确认哪一步是自己参与的，哪一步要向同事核实？如果没有直接参与，请说明你实际接触到的部分。'));
   const stated = metrics(topic.line);
   const numbers = metrics(last);
-  const focused = objective === 'verify_impact' && turns.length === 1 && turns[0].kind === 'measurement'
-    ? focusedNumbers(topic.line, last) : undefined;
+  const initialFocused = objective === 'verify_impact' && turns.length === 1 && turns[0].kind === 'measurement';
+  const nonObserved = singleNonObservedFigure(topic.line);
+  const focused = initialFocused || nonObserved ? focusedNumbers(topic.line, last) : undefined;
   const delta = focused ? focused.discrepancy : different(stated, numbers);
   if (!uncertain && delta && !seen('reconcile')) return prompt('reconcile',
     t('投递版写的是 {source}，刚才你提到 {number}。两者的对象、时间窗口和统计口径分别是什么？不确定的部分请标出来。', { source: focused?.expected ?? stated.join(' / '), number: delta }));
-  if (!uncertain && focused?.unclear) return prompt('measurement',
+  if (!uncertain && focused?.unclear && (!nonObserved || initialFocused || !seen('measurement'))) return prompt('measurement',
     t('刚提到的数字各指什么？请区分基线、目标和实际结果。不确定的话，说说你会查哪份记录。'));
   if (turns.length === rounds - 2) return prompt('pressure', pressure(topic.line));
   if (!uncertain && !individual.test(last) && !seen('ownership') && !seen('boundary')) return prompt('ownership',
@@ -248,32 +256,35 @@ const checkpoints = (): Record<Kind, string> => ({
 export function notes(session: Session, turns: Turn[]) {
   const next = checkpoints();
   const stated = metrics(session.topic.line);
+  const nonObserved = singleNonObservedFigure(session.topic.line);
   const mentioned = new Set<string>();
   return turns.map(({ answer, kind }, index) => {
     // An explicit focus belongs to this question, not to keywords in its answer.
     // Adaptive follow-ups and their own retests can still cover responsibility.
     const chosenMeasurement = index === 0 && session.objective === 'verify_impact' && kind === 'measurement';
-    const focused = chosenMeasurement && answer ? focusedNumbers(session.topic.line, answer) : undefined;
-    const number = focused ? focused.discrepancy
+    const focused = (chosenMeasurement || nonObserved && (index === 0 || kind === 'measurement')) && answer
+      ? focusedNumbers(session.topic.line, answer) : undefined;
+    const clarification = nonObserved && !!focused && !!focused.unclear;
+    const number = nonObserved ? undefined : focused ? focused.discrepancy
       : answer && different(stated, metrics(answer).filter(value => !mentioned.has(normalized(value))));
     if (number) mentioned.add(normalized(number));
     const uncertain = !!answer && unsure.test(answer);
     const follow = turns[index + 1];
     const reply = follow?.answer;
     const revisited = reply && !unsure.test(reply);
-    if (!chosenMeasurement && answer && !uncertain && !number && revisited && follow.kind === 'ownership' && individual.test(reply)) {
+    if (!chosenMeasurement && !clarification && answer && !uncertain && !number && revisited && follow.kind === 'ownership' && individual.test(reply)) {
       return { index, signal: t('第 {n} 问补充了个人动作', { n: index + 2 }),
         advice: t('下次开场就把团队目标和自己完成的那一步放在一起讲。'), retestKind: 'ownership' as const, revisit: false };
     }
     const advice = number && revisited && follow.kind === 'reconcile'
       ? t('对照第 {n} 问的解释，核实两组数字的来源和时间范围。', { n: index + 2 })
       : number ? next.reconcile : uncertain && !chosenMeasurement ? next.boundary
-        : kind === 'opening' && answer && !individual.test(answer) ? next.ownership : next[kind];
+        : clarification ? next.measurement : kind === 'opening' && answer && !individual.test(answer) ? next.ownership : next[kind];
     const signal = !answer ? t('已跳过') : uncertain ? t('有待核实')
       : number ? t('数字口径待核对') : focused?.unclear ? t('有待核实')
         : kind === 'opening' && !individual.test(answer) ? t('再讲讲本人负责的部分')
           : proof.test(answer) ? t('提及验证线索') : t('已作答');
-    const retestKind = number ? 'reconcile' : uncertain && !chosenMeasurement ? 'boundary' : kind;
+    const retestKind = number ? 'reconcile' : uncertain && !chosenMeasurement ? 'boundary' : clarification ? 'measurement' : kind;
     return { index, signal, advice, retestKind, revisit: !answer || uncertain || !!number || !!focused?.unclear };
   });
 }
