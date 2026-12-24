@@ -1,44 +1,70 @@
-# OfferPilot — An Open-source, Local-first Job-search Agent
+# OfferPilot · Personal Job Agent
 
-[简体中文](README.md) · [Getting started](#getting-started) · [User guide](docs/product-manual/README.md) · [Screenshots](README.md#真实界面) · [MCP](#mcp) · [Agent index](#agent)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/2026-12/hero-en-dark.webp">
+    <img width="100%" src="docs/assets/readme/2026-12/hero-en-light.webp" alt="OfferPilot — From finding a job to growing your career. An open-source, local-first Personal Job Agent">
+  </picture>
+</p>
 
-OfferPilot keeps each job description, resume version, interview and offer together. You can track applications without AI.
+<p align="center">
+  <a href="https://github.com/offercontext/offerPilot/releases/tag/v0.1.0-desktop.2"><img width="31%" src="docs/assets/readme/2026-12/nav-en-download.svg" alt="Download experimental Windows prerelease"></a>
+  <a href="#getting-started"><img width="31%" src="docs/assets/readme/2026-12/nav-en-start.svg" alt="Quick start"></a>
+  <a href="docs/product-manual/README.md"><img width="31%" src="docs/assets/readme/2026-12/nav-en-guide.svg" alt="User guide"></a>
+</p>
 
-Pilot can look up records, draft materials and schedule interviews. Changes to important job-search records require confirmation by default. OfferPilot does not automatically submit applications or message recruiters. [Privacy and costs](#privacy-and-limitations)
+<p align="center"><sub>Windows v0.1.0-desktop.2 is an unsigned experimental prerelease; the source edition may differ.</sub></p>
+
+<p align="center"><a href="README.md">简体中文</a> · <a href="#screenshots">Screenshots</a> · <a href="#mcp">MCP</a> · <a href="#agent">Agent index</a></p>
+
+**Turn each application, interview, and piece of feedback into a useful next step.** OfferPilot is an open-source, local-first Personal Job Agent for job search and continuous learning. Track applications and study without AI. Pilot assists with analysis, drafting, and interview scheduling; important writes require your confirmation by default. It does not automatically apply or message recruiters.
+
+## Two loops, one personal agent
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/2026-12/loops-en-dark.svg">
+    <img width="100%" src="docs/assets/readme/2026-12/loops-en-light.svg" alt="Job search loop: fit, tailor, archive, interview, review. Growth loop: practice, find gaps, study, retest, compare.">
+  </picture>
+</p>
+
+- **Job search:** [Track roles and check fit](docs/product-manual/产品说明书.md#s03) → [tailor your resume](docs/product-manual/产品说明书.md#s04) → archive the submitted version → [prepare for interviews](docs/product-manual/产品说明书.md#s06) → [review feedback](docs/product-manual/产品说明书.md#s07) → [compare offers and prepare negotiations](docs/product-manual/产品说明书.md#s10).
+- **Growth:** Practice, record feedback, identify gaps, and [study independently](docs/product-manual/产品说明书.md#standalone-learning) before trying another scenario. Start without a job description or resume.
+
+## Screenshots
+
+Real source-edition components with fictional fixtures (Chinese UI). These are demonstrations, not actual hiring outcomes. The Windows prerelease may differ.
+
+| Decide with evidence | Practice from the submitted resume | Learn and retest |
+| --- | --- | --- |
+| [![Job fit map with qualifications and evidence](docs/assets/readme/2026-12/fit.webp)](docs/assets/readme/2026-12/fit.webp) | [![Submitted-version interview practice](docs/assets/readme/2026-12/practice.webp)](docs/assets/readme/2026-12/practice.webp) | [![Independent lesson comparing original answers](docs/assets/readme/2026-12/study.webp)](docs/assets/readme/2026-12/study.webp) |
+| Compare the job description with experience and unresolved requirements. | Practice concrete contributions and results against the archived version. | Compare original answers; feedback on the selected approach is not a competency score. |
+
+[More walkthroughs and historical screenshots](docs/product-manual/README.md) · [Review, approve or reject Pilot proposals](docs/product-manual/产品说明书.md#s11) (Chinese).
 
 ## Getting started
 
-Choose one way to launch the app, then start with what you want to do:
-
-- **Track a role:** Add a company, role, and job description under Applications. See the [first-use guide](docs/product-manual/产品说明书.md#start) (Chinese).
-- **Try a practice lesson:** Open the [idempotency and retries lesson](docs/product-manual/产品说明书.md#standalone-learning) from the interview area. No job description, résumé, or model setup required. The linked walkthrough is in Chinese.
-
-See also the [troubleshooting guide](docs/product-manual/产品说明书.md#常见情况怎么处理) (Chinese).
-
-| Option | Requirements | Default data location |
-|---|---|---|
-| [Windows x64](#windows-x64) | Unsigned test build. Start with test data. | `%APPDATA%\OfferPilot Desktop\data` |
-| [Docker](#docker) | Git and Docker | `offerpilot-data` volume mounted at `/data` |
-| [From source](#from-source) | Git, uv, Python 3.11+, Node.js and npm | `~/.offerpilot`, configurable via `OFFERPILOT_DATA` |
+Launch one way below. To track a role, add it under Applications. To practice without a role, resume or model setup, open the [idempotency and retries lesson](docs/product-manual/产品说明书.md#standalone-learning) from the interview area. [Configure an AI provider](docs/product-manual/产品说明书.md#start) only if needed (Chinese walkthroughs).
 
 ### Windows x64
 
-[Download the experimental prerelease v0.1.0-desktop.2](https://github.com/offercontext/offerPilot/releases/tag/v0.1.0-desktop.2). Get the installer and matching `.sha256` file from Assets. Verify the source and checksum before installing. If your system or browser blocks it, stop and [report the issue](https://github.com/offercontext/offerPilot/issues). Keep security protections enabled.
+[Download experimental prerelease v0.1.0-desktop.2](https://github.com/offercontext/offerPilot/releases/tag/v0.1.0-desktop.2). It is unsigned; start with test data. Download the installer and matching `.sha256`, verify the source and integrity, and stop and [report issues](https://github.com/offercontext/offerPilot/issues) if the system or browser blocks it. Do not bypass security protections.
 
 <details>
-<summary>Verify with PowerShell, install and back up</summary>
+<summary>Verify, install and back up</summary>
 
 ```powershell
 Get-FileHash .\OfferPilot-Desktop-0.1.0-desktop.2-win-x64-setup.exe -Algorithm SHA256
 ```
 
-Compare the hash with the release notes and checksum file. A matching hash checks file integrity only. The installer is unsigned. After verification, run the installer and launch the desktop shortcut. No separate runtime is required.
-
-Updates are manual. Quit the app and back up `%APPDATA%\OfferPilot Desktop\` before changing versions. Uninstalling retains data by default. Desktop and source workspaces are separate. Data does not migrate automatically, and compatibility across versions is not guaranteed. [Desktop validation](docs/architecture/desktop-validation.md) · [Updates](docs/architecture/desktop-updates.md)
+Compare with Release and the checksum file; the hash checks integrity only, not publisher identity. Run the verified installer, no separate runtime needed. Updates are manual. Quit and back up `%APPDATA%\OfferPilot Desktop\` before changing versions. Uninstalling retains data by default. Desktop and source workspaces are separate; no automatic migration or guaranteed cross-version compatibility. [Desktop validation](docs/architecture/desktop-validation.md) · [Updates](docs/architecture/desktop-updates.md)
 
 </details>
 
 ### Docker
+
+<details>
+<summary>Git and Docker (data: offerpilot-data volume)</summary>
 
 ```bash
 git clone https://github.com/offercontext/offerPilot.git offerpilot
@@ -47,7 +73,12 @@ docker build -t offerpilot .
 docker run --rm -p 127.0.0.1:8080:8080 -v offerpilot-data:/data offerpilot
 ```
 
+</details>
+
 ### From source
+
+<details>
+<summary>Git, uv, Python 3.11+, Node.js and npm (data: ~/.offerpilot)</summary>
 
 ```bash
 git clone https://github.com/offercontext/offerPilot.git offerpilot
@@ -58,52 +89,37 @@ npm --prefix web run build
 uv run oc start
 ```
 
-For Docker or source, open [http://localhost:8080](http://localhost:8080). If you changed the port, use the address in the terminal.
+Set `OFFERPILOT_DATA` to change the data directory.
 
-## Features and guides
+</details>
 
-Features below describe the source edition. The Windows test build may differ. Most linked guides are in Chinese.
-
-| Task | Start here |
-|---|---|
-| Application tracking | [Track roles and stages](docs/product-manual/产品说明书.md#s03), [interviews](docs/product-manual/产品说明书.md#s05) and [job email](docs/product-manual/产品说明书.md#job-mail) |
-| Job fit map | Open an application and select a resume to compare its experience with the job description, your goals and preferences |
-| Resume and material preparation | [Import a resume](docs/product-manual/产品说明书.md#s02) and [create a job-specific version](docs/product-manual/产品说明书.md#s04) while keeping the original |
-| Mock interviews | [Practice for a role](docs/product-manual/产品说明书.md#s06) or start an AI mock interview with your own job description and résumé |
-| Independent study | [Practice idempotency and retries](docs/product-manual/产品说明书.md#standalone-learning) without a role, résumé, or model setup |
-| Interview reviews | [Record feedback](docs/product-manual/产品说明书.md#s07) and choose what to practice next |
-| Offer comparison and negotiation preparation | [Compare pay, benefits and deadlines](docs/product-manual/产品说明书.md#s10) and draft talking points |
-| Pilot agent | [Review, approve or reject a proposed change](docs/product-manual/产品说明书.md#s11) and check the saved record |
+Open [http://localhost:8080](http://localhost:8080) after Docker or source startup, or use the port shown in the terminal. [Troubleshooting](docs/product-manual/产品说明书.md#常见情况怎么处理) (Chinese).
 
 <a id="mcp"></a>
-
 ## Connect your own agent with MCP
 
-The source edition supports local stdio MCP clients such as DSH and Claude Code. By default, reads cover only selected applications and events. The resume library and Knowledge each require a separate global read grant. You approve writes in a separate trusted terminal. The agent cannot approve its own proposals.
-
-Run `uv run oc mcp --help` for commands. See [setup, grants and revocation](docs/architecture/external-agent-mcp.md). For DSH, use either the [plugin](plugins/dsh-offerpilot/README.md) or the configuration file.
+The source edition supports local stdio MCP clients such as DSH and Claude Code. Reads are limited to selected applications and events by default. Resume library and Knowledge require separate global read grants; approve writes in a separate trusted terminal, not through the agent itself. Run `uv run oc mcp --help` and see [setup and grants](docs/architecture/external-agent-mcp.md). For DSH use either the [plugin](plugins/dsh-offerpilot/README.md) or configuration file.
 
 <a id="agent"></a>
+## Learn Agent Harness while building
 
-## Agent index
+[Follow one interview from request to calendar](docs/learn/01-record-an-interview.md), [try an example without an API key](docs/learn/examples/README.md), then explore the [learning guide](docs/learn/README.md) and [source walkthrough](docs/learn/advanced/README.md).
 
-Before editing, read [AGENTS.md](AGENTS.md). Use the [code map](docs/architecture/code-map/README.md) to find the feature or symptom, then check the implementation and its tests.
+<details>
+<summary>Agent and developer index: code, contracts, tests and evals</summary>
 
-| Search for | Entry points |
-|---|---|
-| UI, API, CLI | [React pages](web/src/layout/AppShell.tsx) · [Route owners](docs/architecture/code-map/route-coverage.md) · [FastAPI](src/offerpilot/api.py) · [oc commands](src/offerpilot/cli.py) |
-| Memory and job fit | [Memory and Knowledge](docs/architecture/code-map/knowledge-memory.md) · [Fit map and rules](docs/architecture/code-map/opportunity-offers.md#11-个性化岗位决策) |
-| Pilot tools, approvals and recovery | [Runtime](docs/architecture/code-map/pilot-runtime.md) · [Recovery policy](contracts/recovery-policy.v1.json) |
-| Tests and contributions | [Development commands](CONTRIBUTING.md#quality-gates) · [Test selection](scripts/select_tests.py) · [Harness evaluation with `oc eval`](docs/architecture/harness-core-operations.md) · [Release checks](docs/p0-release-checklist.md) |
+Read [AGENTS.md](AGENTS.md) and the [code map](docs/architecture/code-map/README.md) before editing.
+- [React entry](web/src/layout/AppShell.tsx) · [Route owners](docs/architecture/code-map/route-coverage.md) · [FastAPI](src/offerpilot/api.py) · [CLI](src/offerpilot/cli.py)
+- [Memory and Knowledge](docs/architecture/code-map/knowledge-memory.md) · [Job fit](docs/architecture/code-map/opportunity-offers.md#11-个性化岗位决策)
+- [Pilot runtime](docs/architecture/code-map/pilot-runtime.md) · [Recovery policy](contracts/recovery-policy.v1.json)
+- [Contributions and tests](CONTRIBUTING.md#quality-gates) · [Test selection](scripts/select_tests.py) · [Harness evaluation](docs/architecture/harness-core-operations.md) · [Release checks](docs/p0-release-checklist.md)
 
-To [explore the agent](docs/learn/README.md), follow [an interview from request to calendar](docs/learn/01-record-an-interview.md), try [a Python experiment without an API key](docs/learn/examples/README.md) or read the [source walkthrough](docs/learn/advanced/README.md).
+</details>
 
 ## Privacy and limitations
 
-- Workspace data is stored locally. AI features send relevant materials to your configured model service and may incur provider fees. External agents use their own models and may also send data off-device. Check generated details, dates and numbers. Decisions about applications, offers and negotiation remain yours.
-- Standard interview audio stays in the browser. [Offline Whisper](web/public/offline-whisper-NOTICE.md) downloads to the browser cache on request. [Real-time voice](voice-runtime/README.md) requires separate consent and sends audio to a speech process on the device or server running OfferPilot. It does not save raw recordings.
-- [offerContext Hub](https://hub.offercontext.cn) is a separate online service with its own features and data practices.
+Local workspace storage; AI sends relevant materials to your configured model service and may incur fees. External agents use their own models. Verify generated details, dates and numbers; you decide whether to apply, accept or negotiate. Standard interview audio stays in the browser; [offline Whisper](web/public/offline-whisper-NOTICE.md) downloads on request. [Experimental real-time voice](voice-runtime/README.md) requires separate consent and sends audio to the speech process on the device or server running OfferPilot, without saving raw audio. [offerContext Hub](https://hub.offercontext.cn) is a separate online service.
 
 ## License
 
-The project uses [AGPLv3](LICENSE). You can hide the optional Haru character in settings. Live2D Inc. owns the Haru sample, model data and Cubism Core. Their [separate terms](README.md#第三方角色与运行时) apply.
+[AGPLv3](LICENSE). The header illustration is an original conceptual navigator, not an installed avatar. The optional Haru receptionist, model data and Cubism Core belong to Live2D Inc. and are governed by [separate terms](README.md#第三方角色与运行时), outside AGPLv3.
