@@ -17,7 +17,7 @@
 
 <p align="center"><a href="README.md">简体中文</a> · <a href="#screenshots">Screenshots</a> · <a href="#mcp">MCP</a> · <a href="#agent">Agent index</a></p>
 
-**Turn each application, interview, and piece of feedback into a useful next step.** OfferPilot is an open-source, local-first Personal Job Agent for job search and continuous learning. Track applications and study without AI. Pilot assists with analysis, drafting, and interview scheduling; important writes require your confirmation by default. It does not automatically apply or message recruiters.
+**Turn each application, interview, and piece of feedback into a useful next step.** OfferPilot is an open-source, local-first Personal Job Agent for job search and continuous learning. Track applications and study without AI. The built-in Pilot job search agent assists with analysis, drafting, and interview scheduling; writes require your confirmation by default. It does not automatically apply or message recruiters.
 
 ## Two loops, one personal agent
 
