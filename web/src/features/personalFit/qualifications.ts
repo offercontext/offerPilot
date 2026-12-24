@@ -32,6 +32,16 @@ const degrees = [
   /博士|ph[. ]?d\b|doctorate/i,
 ];
 
+// "Master's or above" sets the same lower bound as "master's and above".
+// Ignore only that connector when identifying alternative routes. Keep the
+// original clause, other alternatives, and additional restrictions intact.
+function hasAlternative(source: string) {
+  const withoutLowerBound = source
+    .replace(/((?:大专|专科|本科|学士|硕士|博士)(?:研究生|学历|学位)?)\s*或(?:者)?\s*以上(?=\s*(?:学历|学位|研究生|[（(]|$))/g, '$1及以上')
+    .replace(/(\b(?:associate|bachelor|master|doctorate|ph[. ]?d)(?:['’]s)?(?:\s+degree)?)\s+or\s+(?:above|higher)(?:\s+degree)?(?=\s*(?:[（(]|$))/gi, '$1');
+  return alternatives.test(withoutLowerBound);
+}
+
 function rank(value: string) {
   return degrees.findIndex(test => test.test(value));
 }
@@ -90,7 +100,7 @@ export function assessConditions(jd: string, content: ResumeContent): Condition[
       const preferred = optional.test(source) && !required.test(source);
       // Alternative credentials and relaxed entry routes require interpretation.
       // A language list such as "5 years of Java or Python" still has one tenure condition.
-      if (alternatives.test(source) && (level >= 0 || cert || intake || /放宽|亦可|也可|equivalent/i.test(source))) {
+      if (hasAlternative(source) && (level >= 0 || cert || intake || /放宽|亦可|也可|equivalent/i.test(source))) {
         add('alternative', source, preferred);
         continue;
       }

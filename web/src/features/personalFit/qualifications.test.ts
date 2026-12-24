@@ -40,6 +40,43 @@ describe('role requirements beyond skill hits', () => {
     ] }).verdict).toBe('wait');
     expect(analyze('Java。硕士学历。', { ...cv, education: [], raw_text: '硕士', contact: { notes: '硕士' } }).verdict).toBe('wait');
   });
+  it.each([
+    ['硕士或以上学历', '博士优先'],
+    ['硕士及以上学历', '博士优先'],
+    ['硕士或者以上学位', '博士优先'],
+    ["Master's degree or higher", 'PhD preferred'],
+    ["Master’s degree or above", 'PhD preferred'],
+  ])('recognizes %s as a lower bound, not a replacement route', (source, preference) => {
+    const jd = source + '，' + preference + '。需要 Java。';
+    const evaluate = (education: { degree: string }[], supported: boolean) => {
+      const result = analyze(jd, { ...cv, education });
+      expect(result.conditions).toMatchObject([
+        { kind: 'degree', source, supported, optional: false, evidence: education.map(row => row.degree) },
+        { kind: 'degree', source: preference, optional: true },
+      ]);
+      expect(result.verdict).toBe(supported ? 'advance' : 'wait');
+      expect(prepare(result, 'hr')).not.toContain('这几项要求可以怎样互相替代');
+      if (supported) expect(prepare(result, 'hr')).not.toContain('学历要求是否');
+    };
+    evaluate([{ degree: '本科' }], false);
+    evaluate([{ degree: '硕士' }], true);
+    evaluate([{ degree: '博士' }], true);
+    evaluate([{ degree: '本科' }, { degree: '硕士在读' }], false);
+  });
+  it('keeps true exceptions, restricted degrees and independent tenure unresolved', () => {
+    const content = { ...cv, education: [{ degree: '硕士' }] };
+    expect(analyze('硕士或以上学历（或特别优秀的本科生）。Java。', content).conditions)
+      .toMatchObject([{ kind: 'alternative', supported: false, optional: false }]);
+    expect(analyze("Master's degree or higher professional qualification. Java.", content).conditions)
+      .toMatchObject([{ kind: 'alternative', supported: false, optional: false }]);
+    expect(analyze('硕士或以上学历（仅限985高校）。Java。', content).conditions)
+      .toMatchObject([{ kind: 'degree', supported: false, optional: false }]);
+    const result = analyze('硕士或以上学历，至少5年工作经验。Java。', content);
+    expect(result.conditions).toMatchObject([
+      { kind: 'degree', supported: true }, { kind: 'years', supported: false },
+    ]);
+    expect(result.verdict).toBe('wait');
+  });
   it.each(['至少掌握 Java，C++，Python，C# 或 Go 中的一种。','至少掌握 Java、C++、Python、C# 或 Go 中的一种。',
     'Experience programming in Java, C++, Python, C# or Go.'])('treats alternatives consistently across surfaces %s', jd => {
     const result = analyze(jd);

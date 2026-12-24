@@ -209,6 +209,22 @@ it('lets a user verify or reopen a condition only for this comparison, keeping c
   expect(props.onMaterials).not.toHaveBeenCalled();
 });
 
+it('shows a supported degree lower bound and an optional doctorate rather than a phantom alternative', async () => {
+  api.listConfirmedMemory.mockResolvedValue([]);
+  const jd = '硕士或以上学历，博士优先。需要 Java。';
+  await render({ jd, resumes: [{ ...resume, content_json: { ...resume.content_json, education: [{ degree: '硕士' }] } }] });
+  await waitFor('优先推进');
+  await click('任职条件 ·');
+  expect(body()).toContain('硕士或以上学历');
+  expect(body()).toContain('教育经历 · 硕士');
+  expect(body()).toContain('博士优先');
+  expect(body()).not.toContain('可替代条件');
+  await click('帮我问 HR');
+  expect(body()).not.toContain('学历要求是否');
+  expect(body()).not.toContain('这几项要求可以怎样互相替代');
+  expect(write).not.toHaveBeenCalled();
+});
+
 it('does not present unused alternatives as shortcomings', async () => {
   api.listConfirmedMemory.mockResolvedValue([]);
   await render({ jd: '熟悉 Java 或 Go。Kafka 加分。' });
