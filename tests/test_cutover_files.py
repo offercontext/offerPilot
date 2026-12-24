@@ -38,39 +38,45 @@ def test_readme_describes_python_first_runtime():
 def test_readme_states_the_product_boundary_and_core_capabilities():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
+    # The approved README uses a two-loop overview instead of the old capability table.
+    # Keep each user-facing capability and boundary explicit in both languages.
     for text in [
-        "# OfferPilot — 开源、本地优先的求职 Agent",
-        "| 投递管理 |",
-        "| 简历与材料准备 |",
-        "| 面试准备与模拟 |",
-        "| 面试复盘 |",
-        "| Offer 对比与谈薪 |",
-        "| Pilot 求职 Agent |",
+        "# OfferPilot · Personal Job Agent",
+        "开源、本地优先的个人求职 Agent",
+        "岗位与投递管理、匹配依据",
+        "简历定制与材料准备",
+        "面试准备与模拟",
+        "面试复盘",
+        "Offer 对比与谈薪准备",
+        "Pilot 求职 Agent",
+        "自主专项学习",
         "本地工作区",
-        "相关资料会发送给你配置的模型服务",
+        "相关资料发送给你配置的模型服务并可能产生费用",
         "不自动向招聘方投递或发送消息",
         "默认需要用户确认",
-        "仍由你决定",
+        "投递、接受 Offer 或谈薪的决定由你做",
         "[AGPLv3](LICENSE)",
-        "[English](README.en.md)",
+        '<a href="README.en.md">English</a>',
     ]:
         assert text in readme
     english = (ROOT / "README.en.md").read_text(encoding="utf-8")
     for text in (
-        "# OfferPilot — An Open-source, Local-first Job-search Agent",
-        "local-first",
-        "| Pilot agent |",
-        "| Application tracking |",
-        "| Resume and material preparation |",
-        "| Mock interviews |",
-        "| Interview reviews |",
-        "| Offer comparison and negotiation preparation |",
-        "Workspace data is stored locally",
-        "AI features send relevant materials to your configured model service",
-        "may incur provider fees",
-        "Changes to important job-search records require confirmation by default",
-        "does not automatically submit applications or message recruiters",
-        "Decisions about applications, offers and negotiation remain yours",
+        "# OfferPilot · Personal Job Agent",
+        "open-source, local-first Personal Job Agent",
+        "Pilot job search agent",
+        "Track applications and check fit",
+        "tailor your resume and prepare materials",
+        "prepare and practice mock interviews",
+        "review interviews and feedback",
+        "compare offers and prepare negotiations",
+        "study independently",
+        "Local workspace storage",
+        "AI sends relevant materials to your configured model service",
+        "may incur fees",
+        "writes require your confirmation by default",
+        "does not automatically apply or message recruiters",
+        "you decide whether to apply, accept or negotiate",
+        '<a href="README.md">简体中文</a>',
     ):
         assert text.casefold() in english.casefold()
     assert "[AGPLv3](LICENSE)" in english

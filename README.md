@@ -17,7 +17,7 @@
 
 <p align="center"><a href="README.en.md">English</a> · <a href="#真实界面">真实界面</a> · <a href="#mcp">MCP 接入</a> · <a href="#agent">Agent 检索</a></p>
 
-**不只是帮你准备一份简历，而是把每次投递、面试和反馈串起来。** OfferPilot 是开源、本地优先的个人求职 Agent，贯穿求职流程和持续学习。无需 AI 即可管理投递或自主学习；内置 Pilot 求职 Agent 辅助分析、起草材料和安排面试，写入默认需要用户确认，不自动向招聘方投递或发消息。
+**不只是帮你准备一份简历，而是把每次投递、面试和反馈串起来。** OfferPilot 是开源、本地优先的个人求职 Agent，贯穿求职流程和持续学习。无需 AI 即可管理投递或自主学习；内置 Pilot 求职 Agent 辅助分析、起草材料和安排面试，写入默认需要用户确认，不自动向招聘方投递或发送消息。
 
 ## 两条主线，一个逐渐懂你的伙伴
 
@@ -28,7 +28,7 @@
   </picture>
 </p>
 
-- **求职闭环：** [岗位管理与匹配依据](docs/product-manual/产品说明书.md#s03) → [简历定制](docs/product-manual/产品说明书.md#s04) → 投递归档 → [面试准备](docs/product-manual/产品说明书.md#s06) → [复盘](docs/product-manual/产品说明书.md#s07) → [Offer 对比与谈薪准备](docs/product-manual/产品说明书.md#s10)。
+- **求职闭环：** [岗位与投递管理、匹配依据](docs/product-manual/产品说明书.md#s03) → [简历定制与材料准备](docs/product-manual/产品说明书.md#s04) → 投递归档 → [面试准备与模拟](docs/product-manual/产品说明书.md#s06) → [面试复盘](docs/product-manual/产品说明书.md#s07) → [Offer 对比与谈薪准备](docs/product-manual/产品说明书.md#s10)。
 - **成长闭环：** 练习、记录反馈、核对短板，再进行[自主专项学习](docs/product-manual/产品说明书.md#standalone-learning)，换一个场景复测。没有岗位或简历也能开始。
 
 ## 真实界面
@@ -118,7 +118,7 @@ Docker 和源码版启动后访问 [http://localhost:8080](http://localhost:8080
 
 ## 隐私、费用与使用限制
 
-数据工作区在本地；AI 会将相关资料发送给配置的模型服务并可能产生费用，外部 Agent 使用自己的模型。请自行核对经历、数字和日期，投递、接受 Offer 或谈薪的决定由你做。标准面试语音在浏览器处理，[离线 Whisper](web/public/offline-whisper-NOTICE.md) 按需下载；[实时语音](voice-runtime/README.md) 属可选实验，需单独授权，音频送往运行 OfferPilot 的设备或服务器语音进程，不保存原始录音。 [offerContext Hub](https://hub.offercontext.cn) 是独立在线服务。
+数据保存在本地工作区；AI 会将相关资料发送给你配置的模型服务并可能产生费用，外部 Agent 使用自己的模型。请自行核对经历、数字和日期，投递、接受 Offer 或谈薪的决定由你做。标准面试语音在浏览器处理，[离线 Whisper](web/public/offline-whisper-NOTICE.md) 按需下载；[实时语音](voice-runtime/README.md) 属可选实验，需单独授权，音频送往运行 OfferPilot 的设备或服务器语音进程，不保存原始录音。 [offerContext Hub](https://hub.offercontext.cn) 是独立在线服务。
 
 ## 许可证
 

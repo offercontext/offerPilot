@@ -28,7 +28,7 @@
   </picture>
 </p>
 
-- **Job search:** [Track roles and check fit](docs/product-manual/产品说明书.md#s03) → [tailor your resume](docs/product-manual/产品说明书.md#s04) → archive the submitted version → [prepare for interviews](docs/product-manual/产品说明书.md#s06) → [review feedback](docs/product-manual/产品说明书.md#s07) → [compare offers and prepare negotiations](docs/product-manual/产品说明书.md#s10).
+- **Job search:** [Track applications and check fit](docs/product-manual/产品说明书.md#s03) → [tailor your resume and prepare materials](docs/product-manual/产品说明书.md#s04) → archive the submitted version → [prepare and practice mock interviews](docs/product-manual/产品说明书.md#s06) → [review interviews and feedback](docs/product-manual/产品说明书.md#s07) → [compare offers and prepare negotiations](docs/product-manual/产品说明书.md#s10).
 - **Growth:** Practice, record feedback, identify gaps, and [study independently](docs/product-manual/产品说明书.md#standalone-learning) before trying another scenario. Start without a job description or resume.
 
 ## Screenshots
