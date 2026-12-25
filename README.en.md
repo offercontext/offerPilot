@@ -103,7 +103,7 @@ The source edition supports local stdio MCP clients such as DSH and Claude Code.
 <a id="agent"></a>
 ## Learn Agent Harness while building
 
-[Follow one interview from request to calendar](docs/learn/01-record-an-interview.md), [try an example without an API key](docs/learn/examples/README.md), then explore the [learning guide](docs/learn/README.md) and [source walkthrough](docs/learn/advanced/README.md).
+[Start learning Agent Harness (Chinese; no installation required)](docs/learn/README.md) through one interview example. The [optional Python lab](docs/learn/examples/README.md) and [source walkthrough](docs/learn/advanced/README.md) are also in Chinese.
 
 <details>
 <summary>Agent and developer index: code, contracts, tests and evals</summary>

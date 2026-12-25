@@ -1,5 +1,7 @@
 # AI 背后，谁在把这些步骤接起来？
 
+> 旧版深读 · 保留原编号与原始素材；[新版学习入口](README.md)使用不同学习顺序。
+
 [上一篇](06-how-a-task-continues-and-stops.md)把组织输入、工具和执行的程序叫作 Agent Harness。现在把镜头拉远：你、模型、工具和 Harness，怎样一起完成一项任务？
 
 仍用第 1 篇的新增面试：云岚数据 · 测试开发，2026 年 10 月 15 日北京时间 15:00，线上，60 分钟。**下面是分工示意，不是逐字运行日志或完整调用栈。**
@@ -77,6 +79,6 @@ flowchart TD
 
 </details>
 
-短路线到这里结束。试着不看图，解释请求怎样变成日程，以及为什么“记好了”还要有记录佐证。想回顾可看[第 22 篇总览](22-putting-the-harness-together.md)，想动手可做[最小实验](examples/README.md)。其余章节按你遇到的问题阅读。
+旧版短路线到这里结束。试着不看图，解释请求怎样变成日程，以及为什么“记好了”还要有记录佐证。想回顾可看[第 22 篇总览](22-putting-the-harness-together.md)，想动手可做[最小实验](examples/README.md)。其余章节按你遇到的问题阅读。
 
 [上一篇：一次任务，什么时候继续，什么时候停？](06-how-a-task-continues-and-stops.md) · [下一篇：给 AI 写一段要求，能改变什么？](08-what-instructions-can-change.md) · [返回学习入口](README.md)

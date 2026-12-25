@@ -103,7 +103,7 @@ Docker 和源码版启动后访问 [http://localhost:8080](http://localhost:8080
 <a id="agent"></a>
 ## 不仅能用，也能学习 Agent Harness
 
-从[一场面试如何写入日历](docs/learn/01-record-an-interview.md)开始，尝试[无需模型密钥的 Python 实验](docs/learn/examples/README.md)，再看[完整学习路线](docs/learn/README.md)与[源码导读](docs/learn/advanced/README.md)。
+[从零看懂 Agent（学习入口，无需安装）](docs/learn/README.md)：用一场面试看懂模型、工具与 Harness，再按需进入[Python 小实验](docs/learn/examples/README.md)与[源码导读](docs/learn/advanced/README.md)。
 
 <details>
 <summary>开发者与 Agent 检索入口：代码、契约、测试、Eval</summary>
