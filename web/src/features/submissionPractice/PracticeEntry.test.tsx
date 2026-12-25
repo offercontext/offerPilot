@@ -170,11 +170,44 @@ it('saves exactly the confirmed answer and resumes a new scenario from independe
   expect(body()).toContain('先独立回答');
   expect(body()).not.toContain('原答：我们组优化了查询');
   expect(body()).not.toContain('使用 Redis 降低延迟');
+  expect(body()).toContain('虚构情境');
+  expect(body()).not.toContain('选一个下次要补的点');
+  expect(button('复制下次练习动作')).toBeUndefined();
   input('新答：我负责记录基线，每天核对一轮');
   await click('保存复测并对照');
   expect(body()).toContain('上次原答');
   expect(body()).toContain('原答：我们组优化了查询');
   expect(body()).toContain('新答：我负责记录基线，每天核对一轮');
+  expect(body()).toContain('选一个下次要补的点');
+  expect(button('复制下次练习动作')!.disabled).toBe(true);
+  const saved = localStorage.getItem('offerpilot.retest.v1.synthetic-workspace');
+  const choice = document.querySelector<HTMLInputElement>('fieldset input[type=radio]')!;
+  await act(async () => choice.click());
+  expect(body()).toContain('个人交付物');
+  expect(write).not.toHaveBeenCalled();
+  await click('复制下次练习动作');
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write.mock.calls[0][0]).toContain('个人交付物');
+  expect(write.mock.calls[0][0]).not.toMatch(/原答|订单|Redis|档案 #|新答/);
+  expect(body()).toContain('已复制练习动作。');
+  const other = document.querySelectorAll<HTMLInputElement>('fieldset input[type=radio]')[1];
+  await act(async () => other.click());
+  expect(body()).not.toContain('已复制练习动作。');
+  write.mockRejectedValueOnce(new Error('clipboard denied'));
+  await click('复制下次练习动作');
+  expect(body()).toContain('未能复制。可以重试');
+  expect(other.checked).toBe(true);
+  try {
+    await act(async () => setLocale('en-US'));
+    expect(body()).toContain('Choose one thing to work on next');
+    await click('Copy next practice step');
+    expect(write.mock.calls[2][0]).toContain('team result');
+    expect(body()).toContain('Practice step copied.');
+  } finally {
+    await act(async () => setLocale('zh-CN'));
+    localStorage.removeItem(LOCALE_STORAGE_KEY);
+  }
+  expect(localStorage.getItem('offerpilot.retest.v1.synthetic-workspace')).toBe(saved);
   expect(network).not.toHaveBeenCalled();
 });
 
