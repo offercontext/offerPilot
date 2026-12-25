@@ -42,6 +42,50 @@ function hasAlternative(source: string) {
   return alternatives.test(withoutLowerBound);
 }
 
+const listMarker = /^\s*(?:[-*•]|\d{1,2}[、)）.])\s*/;
+
+// Split only an unambiguous trailing preference from a plain degree floor.
+// A comma inside that preference may separate majors, not conditions. Other
+// parentheses (especially exceptions and restrictions) retain legacy parsing.
+function qualificationPieces(clause: string): string[] {
+  clause = clause.replace(listMarker, '');
+  const pieces: string[] = [];
+  const brackets: string[] = [];
+  let start = 0;
+  for (let index = 0; index < clause.length; index++) {
+    const char = clause[index];
+    if (char === '(' || char === '（') brackets.push(char === '(' ? ')' : '）');
+    else if (char === ')' || char === '）') {
+      if (brackets.pop() !== char) return clause.split(/[,，]/);
+    } else if (!brackets.length && /[,，]/.test(char)) {
+      pieces.push(clause.slice(start, index));
+      start = index + 1;
+    }
+  }
+  if (brackets.length) return clause.split(/[,，]/);
+  pieces.push(clause.slice(start));
+
+  return pieces.flatMap(piece => {
+    const match = piece.trim().match(/^([^（()）]+?)\s*(?:（([^（()）]+)）|\(([^（()）]+)\))$/);
+    if (match) {
+      const base = match[1].trim();
+      const preference = (match[2] ?? match[3]).trim();
+      const plainFloor = /^(?:要求|必须|至少|只招)?\s*(?:(?:20\d{2}|\d{2})\s*届\s*)?(?:大专|专科|本科|学士|硕士|博士)(?:研究生|学历|学位)?\s*(?:(?:及|或(?:者)?)以上)?\s*(?:研究生|学历|学位)?$/.test(base)
+        || /^(?:must hold\s+(?:a\s+)?|minimum\s+)?(?:associate|bachelor|master|doctorate|phd)(?:['’]s)?(?:\s+degree)?(?:\s+(?:or (?:higher|above)|and above))?$/i.test(base);
+      const degreePreference = /^(?:大专|专科|本科|学士|硕士|博士)(?:研究生|学历|学位)?\s*(?:优先|加分|更佳)$/.test(preference)
+        || /^(?:associate|bachelor|master|doctorate|phd)(?:['’]s)?(?:\s+degree)?\s+(?:preferred|a plus|optional)$/i.test(preference);
+      const majorPreference = /^[\p{Script=Han}]+(?:[、，,]\s*[\p{Script=Han}]+)*专业\s*(?:优先|加分|更佳)$/u.test(preference)
+        && major.test(preference) && !required.test(preference) && !hasAlternative(preference)
+        && !/要求|须有|另需|还需|仅|只|不|部分|方向|同时|证书|经验|经历|毕业|学位/.test(preference)
+        && rank(preference) < 0;
+      if (plainFloor && rank(base) >= 0 && (degreePreference || majorPreference)) {
+        return [base, preference];
+      }
+    }
+    return piece.split(/[,，]/);
+  });
+}
+
 function rank(value: string) {
   return degrees.findIndex(test => test.test(value));
 }
@@ -86,9 +130,9 @@ export function assessConditions(jd: string, content: ResumeContent): Condition[
       evidence: [...new Set(evidence[kind])].slice(0, 4) });
   }
   for (const clause of clauses(jd)) {
-    const pieces = clause.split(/[,，]/).map(v => v.trim()).filter(Boolean);
+    const pieces = qualificationPieces(clause).map(v => v.trim()).filter(Boolean);
     for (const piece of pieces) {
-      const source = piece.replace(/^\s*(?:[-*•]|\d{1,2}[、)）.])\s*/, '').trim();
+      const source = piece.replace(listMarker, '').trim();
       if (!source || /不要求|不限(?:学历|专业|经验|年限)|(?:学历|专业|年限|经验)不限|无须|无需|不强制|not required|no .{0,40} required/i.test(source)) continue;
       const level = rank(source);
       const needsYears = year.test(source.replace(/(?:19|20)\d{2}\s*年/g, '')) && tenure.test(source);
