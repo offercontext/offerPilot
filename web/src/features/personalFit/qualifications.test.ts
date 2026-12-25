@@ -63,6 +63,44 @@ describe('role requirements beyond skill hits', () => {
     evaluate([{ degree: '博士' }], true);
     evaluate([{ degree: '本科' }, { degree: '硕士在读' }], false);
   });
+  it.each([
+    ['硕士及以上学历（博士优先）', '硕士及以上学历', '博士优先'],
+    ['硕士或以上学历(博士优先)', '硕士或以上学历', '博士优先'],
+    ['1）硕士及以上学历（博士优先）', '硕士及以上学历', '博士优先'],
+    ['- 硕士及以上学历（博士优先）', '硕士及以上学历', '博士优先'],
+    ["Master’s degree or higher (PhD preferred)", "Master’s degree or higher", 'PhD preferred'],
+  ])('preserves the required degree before a parenthetical preference: %s', (jd, source, preference) => {
+    for (const [degree, supported] of [['本科', false], ['硕士', true], ['博士', true], ['硕士在读', false]] as const) {
+      const result = analyze(jd + '。需要 Java。', { ...cv, education: [{ degree }] });
+      expect(result.conditions).toMatchObject([
+        { kind: 'degree', source, supported, optional: false },
+        { kind: 'degree', source: preference, optional: true },
+      ]);
+      expect(result.verdict).toBe(supported ? 'advance' : 'wait');
+    }
+  });
+  it.each(['、', '，', ', '])('keeps intake and degree even with an optional major list delimited by %s', delimiter => {
+    const base = '2027届硕士研究生';
+    const preference = ['计算机', '软件工程', '人工智能', '金融科技等相关专业优先'].join(delimiter);
+    const jd = base + '（' + preference + '），需要 Java。';
+    const result = analyze(jd);
+    expect(result.conditions).toMatchObject([
+      { kind: 'degree', source: base, supported: false, optional: false },
+      { kind: 'intake', source: base, supported: false, optional: false },
+      { kind: 'major', source: preference, optional: true },
+    ]);
+    expect(result.verdict).toBe('wait');
+    expect(analyze(jd, { ...cv, education: [{ degree: '硕士', major: '软件工程' }] }).conditions)
+      .toMatchObject([{ kind: 'degree', supported: true }, { kind: 'intake', optional: false }, { kind: 'major', optional: true }]);
+  });
+  it('does not split a real exception or constrained education into a preference', () => {
+    const content = { ...cv, education: [{ degree: '硕士' }] };
+    expect(analyze('硕士及以上学历（或特别优秀的本科生优先）。Java。', content).conditions)
+      .toMatchObject([{ kind: 'alternative', source: '硕士及以上学历（或特别优秀的本科生优先）', supported: false }]);
+    expect(analyze('硕士及以上学历（仅限985高校或QS世界排名前100院校）。Java。', content).conditions)
+      .toMatchObject([{ kind: 'alternative', supported: false, optional: false }]);
+    expect(analyze('硕士及以上学历（必须持有PMP证书，博士优先）。Java。', content).conditions.some(row => !row.optional && !row.supported)).toBe(true);
+  });
   it('keeps true exceptions, restricted degrees and independent tenure unresolved', () => {
     const content = { ...cv, education: [{ degree: '硕士' }] };
     expect(analyze('硕士或以上学历（或特别优秀的本科生）。Java。', content).conditions)

@@ -17,7 +17,7 @@
 
 <p align="center"><a href="README.md">简体中文</a> · <a href="#screenshots">Screenshots</a> · <a href="#mcp">MCP</a> · <a href="#agent">Agent index</a></p>
 
-**Turn each application, interview, and piece of feedback into a useful next step.** OfferPilot is an open-source, local-first Personal Job Agent for job search and continuous learning. Track applications and study without AI. Pilot assists with analysis, drafting, and interview scheduling; important writes require your confirmation by default. It does not automatically apply or message recruiters.
+**Turn each application, interview, and piece of feedback into a useful next step.** OfferPilot is an open-source, local-first Personal Job Agent for job search and continuous learning. Track applications and study without AI. The built-in Pilot job search agent assists with analysis, drafting, and interview scheduling; writes require your confirmation by default. It does not automatically apply or message recruiters.
 
 ## Two loops, one personal agent
 
@@ -28,7 +28,7 @@
   </picture>
 </p>
 
-- **Job search:** [Track roles and check fit](docs/product-manual/产品说明书.md#s03) → [tailor your resume](docs/product-manual/产品说明书.md#s04) → archive the submitted version → [prepare for interviews](docs/product-manual/产品说明书.md#s06) → [review feedback](docs/product-manual/产品说明书.md#s07) → [compare offers and prepare negotiations](docs/product-manual/产品说明书.md#s10).
+- **Job search:** [Track applications and check fit](docs/product-manual/产品说明书.md#s03) → [tailor your resume and prepare materials](docs/product-manual/产品说明书.md#s04) → archive the submitted version → [prepare and practice mock interviews](docs/product-manual/产品说明书.md#s06) → [review interviews and feedback](docs/product-manual/产品说明书.md#s07) → [compare offers and prepare negotiations](docs/product-manual/产品说明书.md#s10).
 - **Growth:** Practice, record feedback, identify gaps, and [study independently](docs/product-manual/产品说明书.md#standalone-learning) before trying another scenario. Start without a job description or resume.
 
 ## Screenshots
@@ -103,7 +103,7 @@ The source edition supports local stdio MCP clients such as DSH and Claude Code.
 <a id="agent"></a>
 ## Learn Agent Harness while building
 
-[Follow one interview from request to calendar](docs/learn/01-record-an-interview.md), [try an example without an API key](docs/learn/examples/README.md), then explore the [learning guide](docs/learn/README.md) and [source walkthrough](docs/learn/advanced/README.md).
+[Start learning Agent Harness (Chinese; no installation required)](docs/learn/README.md) through one interview example. The [optional Python lab](docs/learn/examples/README.md) and [source walkthrough](docs/learn/advanced/README.md) are also in Chinese.
 
 <details>
 <summary>Agent and developer index: code, contracts, tests and evals</summary>

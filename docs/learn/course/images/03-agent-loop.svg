@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 688" role="img" aria-labelledby="title desc">
+  <title id="title">Agent Loop 的迭代与停止</title>
+  <desc id="desc">判断后请求工具，获准后执行并得到结果，再判断；可以继续，也可以等待或结束。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="11" markerHeight="11" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L9 4 L0 8" fill="#93b9ff"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="740" height="688" rx="26" fill="#122238" stroke="none" stroke-width="2"/>
+  <text x="30" y="46" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="27" font-weight="700" fill="#93b9ff" text-anchor="start">03  /  Agent Loop</text>
+  <text x="30" y="94" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="36" font-weight="700" fill="#f5f7fb" text-anchor="start">查完，再决定下一步</text>
+  <rect x="30" y="136" width="326" height="142" rx="20" fill="#1d3551" stroke="#36516e" stroke-width="2"/>
+  <text x="50" y="170" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="22" font-weight="700" fill="#93b9ff" text-anchor="start">01 · 判断</text>
+  <text x="50" y="214" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="34" font-weight="700" fill="#f5f7fb" text-anchor="start">提出下一步</text>
+  <text x="50" y="252" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="25" font-weight="500" fill="#b6c9dc" text-anchor="start">需要查什么？</text>
+  <rect x="384" y="136" width="326" height="142" rx="20" fill="#1d3551" stroke="#36516e" stroke-width="2"/>
+  <text x="404" y="170" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="22" font-weight="700" fill="#74ddb7" text-anchor="start">02 · 行动</text>
+  <text x="404" y="214" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="34" font-weight="700" fill="#f5f7fb" text-anchor="start">调用工具</text>
+  <text x="404" y="252" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="25" font-weight="500" fill="#b6c9dc" text-anchor="start">获准后执行</text>
+  <rect x="384" y="323" width="326" height="142" rx="20" fill="#1d3551" stroke="#36516e" stroke-width="2"/>
+  <text x="404" y="357" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="22" font-weight="700" fill="#74ddb7" text-anchor="start">03 · 观察</text>
+  <text x="404" y="401" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="34" font-weight="700" fill="#f5f7fb" text-anchor="start">拿到结果</text>
+  <text x="404" y="439" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="25" font-weight="500" fill="#b6c9dc" text-anchor="start">查到了哪些记录？</text>
+  <rect x="30" y="323" width="326" height="142" rx="20" fill="#1d3551" stroke="#36516e" stroke-width="2"/>
+  <text x="50" y="357" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="22" font-weight="700" fill="#93b9ff" text-anchor="start">04 · 再判断</text>
+  <text x="50" y="401" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="34" font-weight="700" fill="#f5f7fb" text-anchor="start">选择下一步</text>
+  <text x="50" y="439" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="25" font-weight="500" fill="#b6c9dc" text-anchor="start">继续、等待或收尾</text>
+  <path d="M356 207 H383" fill="none" stroke="#93b9ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M547 278 V322" fill="none" stroke="#93b9ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M384 394 H357" fill="none" stroke="#93b9ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M193 323 V279" fill="none" stroke="#93b9ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M193 465 V499" fill="none" stroke="#93b9ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="30" y="499" width="680" height="120" rx="20" fill="#293c51" stroke="#4e647a" stroke-width="2"/>
+  <text x="50" y="540" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="30" font-weight="700" fill="#ffce85" text-anchor="start">也可以不再循环</text>
+  <text x="50" y="579" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="27" font-weight="500" fill="#f5f7fb" text-anchor="start">补问或等确认 · 已完成或无法继续</text>
+  <text x="30" y="655" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="24" font-weight="500" fill="#b6c9dc" text-anchor="start">教学示意 · 循环有边界，不是无限重试</text>
+</svg>

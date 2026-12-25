@@ -211,7 +211,7 @@ it('lets a user verify or reopen a condition only for this comparison, keeping c
 
 it('shows a supported degree lower bound and an optional doctorate rather than a phantom alternative', async () => {
   api.listConfirmedMemory.mockResolvedValue([]);
-  const jd = '硕士或以上学历，博士优先。需要 Java。';
+  const jd = '硕士或以上学历（博士优先）。需要 Java。';
   await render({ jd, resumes: [{ ...resume, content_json: { ...resume.content_json, education: [{ degree: '硕士' }] } }] });
   await waitFor('优先推进');
   await click('任职条件 ·');
