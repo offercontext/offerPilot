@@ -236,6 +236,18 @@ it('does not present unused alternatives as shortcomings', async () => {
   expect(body()).toContain('加分项或备选项');
 });
 
+it('shows an explicitly bounded language list as alternatives in the graph', async () => {
+  api.listConfirmedMemory.mockResolvedValue([]);
+  await render({ jd: '熟练掌握至少一门后端编程语言（java/rust/c++/c#/golang 均可）。' });
+  await waitFor('优先推进');
+  expect(body()).not.toContain('能力缺口');
+  await click('加分或备选 ·');
+  expect(body()).toContain('rust');
+  expect(body()).toContain('golang');
+  expect(body()).toContain('java/rust/c++/c#/golang 均可');
+  expect(body()).toContain('加分项或备选项');
+});
+
 it('hands only the selected resume ID to interview preparation after an explicit action', async () => {
   await render();
   await waitFor('谨慎考虑');

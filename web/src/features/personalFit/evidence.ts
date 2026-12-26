@@ -212,6 +212,36 @@ function skillClauses(line: string, pattern: RegExp[]) {
   return [...parts.slice(0, end), ...result.reverse()];
 }
 
+// A bounded parenthetical list with an explicit one-language floor and
+// "均可" is a named alternative, not an illustrative or conjunctive list.
+// Keep commas inside that list and outside requirements separate. Only
+// recognize the complete, known-language list; never infer it from CV tags.
+function namedLanguageChoices(line: string, pattern: RegExp[]) {
+  const named = new RegExp(
+    String.raw`(?:^|[，,])\s*((?:另需\s*)?(?:熟练\s*)?(?:掌握|熟悉|精通|了解|具备)?\s*至少\s*一[门种]\s*(?:后端)?编程语言\s*([（(])\s*(` +
+    languageExample + String.raw`(?:\s*[/／、，,]\s*` + languageExample +
+    String.raw`)+)\s*均可\s*([）)]))(?=\s*(?:[，,]|$))`, 'gi',
+  );
+  const parts: { part: string; choice?: Term[] }[] = [];
+  const ordinary = (value: string) => parts.push(...skillClauses(value, pattern).map(part => ({ part })));
+  let offset = 0;
+  for (const match of line.matchAll(named)) {
+    if ((match[2] === '（' ? '）' : ')') !== match[4]) continue;
+    const labels = match[3].split(/\s*[/／、，,]\s*/);
+    const keys = labels.map(termKey);
+    if (!keys.every(key => languageKeys.test(key)) || new Set(keys).size !== keys.length) continue;
+    const start = match.index!;
+    if (start > offset) ordinary(line.slice(offset, start));
+    const part = match[1];
+    parts.push({ part, choice: labels.map((label, index) => ({
+      key: keys[index], label, evidence: { source: 'jd', text: part },
+    })) });
+    offset = start + match[0].length;
+  }
+  if (offset < line.length) ordinary(line.slice(offset));
+  return parts;
+}
+
 // Only explicit groups count as interchangeable stacks. Do not pool a hit
 // in one stack with another hit in a different stack.
 function stackChoice(part: string, pattern: RegExp[], hasExample: (term: Term) => boolean) {
@@ -248,10 +278,10 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
         }
         continue;
       }
-      for (const part of skillClauses(text, pattern)) {
-        const hits = scan(part, 'jd', pattern);
-        const stack = stackChoice(part, pattern, hasExample);
-        const alternative = !stack && hits.length > 1 && either.test(part) && !together.test(part);
+      for (const { part, choice: named } of namedLanguageChoices(text, pattern)) {
+        const hits = named ?? scan(part, 'jd', pattern);
+        const stack = named ? undefined : stackChoice(part, pattern, hasExample);
+        const alternative = !!named || !stack && hits.length > 1 && either.test(part) && !together.test(part);
         const primary = alternative ? (hits.find(hasExample) ?? hits.find(hit => proof.has(hit.key) || mentions.has(hit.key)) ?? hits[0]) : null;
         const choice = primary ? [...new Set(hits.map(hit => hit.label))].join(' / ') : stack?.choice;
         for (const hit of hits) {

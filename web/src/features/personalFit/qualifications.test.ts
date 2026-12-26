@@ -203,6 +203,52 @@ describe('role requirements beyond skill hits', () => {
     expect(analyze('掌握 Python、JavaScript、Java 中任意一种。', content).verdict).toBe('wait');
     expect(analyze('掌握 Python、JavaScript、Java 中任意一种。', cv).verdict).toBe('advance');
   });
+  it.each([
+    '熟练掌握至少一门后端编程语言（java/rust/c++/c#/golang 均可）。',
+    '熟练掌握至少一种后端编程语言(java、rust、c++、c#、golang 均可)。',
+    '掌握至少一门后端编程语言（java，rust，c++，c#，golang 均可）。',
+  ])('accepts one explicitly listed language without inventing extra requirements: %s', jd => {
+    const check = (content: ResumeContent, expected: string, state: string, verdict: string) => {
+      const result = analyze(jd, content);
+      expect(result.verdict).toBe(verdict);
+      const findings = [...result.nodes.skills, ...result.nodes.gaps];
+      expect(findings.filter(row => !row.optional)).toMatchObject([{ label: expected, choice: 'java / rust / c++ / c# / golang' }]);
+      expect(findings.every(row => jd.includes(row.evidence[0].text) && row.evidence[0].text.includes('均可'))).toBe(true);
+      const tailored = compareRequirements({ title: '示例', content, hints: [], jd });
+      expect(tailored.filter(row => !row.optional)).toMatchObject([{ label: expected, state }]);
+      expect(reviewRows({ content, jd_text: jd } as Candidate)).toEqual(tailored);
+    };
+    for (const [used, label] of [['Java', 'java'], ['Rust', 'rust'], ['C++', 'c++'], ['C#', 'c#'], ['Go', 'golang']]) {
+      check({ projects: [{ highlights: ['用 ' + used + ' 开发订单服务'] }] }, label, 'covered', 'advance');
+    }
+    check({ projects: [{ highlights: ['用 Python 开发订单服务'] }] }, 'java', 'missing', 'wait');
+    check({ skills: ['Rust'] }, 'rust', 'mention', 'wait');
+    check({}, 'java', 'missing', 'wait');
+  });
+  it.each([
+    '另需 Kafka，熟练掌握至少一门后端编程语言（java/rust/c++/c#/golang 均可）。',
+    '熟练掌握至少一门后端编程语言（java，rust，c++，c#，golang 均可），Kafka 必须掌握。',
+  ])('does not absorb independent skills into the parenthetical choice: %s', jd => {
+    const check = (highlights: string[], missing: string[]) => {
+      const content = { projects: [{ highlights }] };
+      const result = analyze(jd, content);
+      expect(result.nodes.gaps.filter(x => x.blocking).map(x => x.label)).toEqual(missing);
+      const tailored = compareRequirements({ title: '示例', content, hints: [], jd });
+      expect(tailored.filter(x => !x.optional && x.state !== 'covered').map(x => x.label)).toEqual(missing);
+      expect(reviewRows({ content, jd_text: jd } as Candidate)).toEqual(tailored);
+    };
+    check(['用 Rust 开发订单服务'], ['Kafka']);
+    check(['用 Kafka 实现消息投递'], ['java']);
+    check(['用 Rust 开发订单服务', '用 Kafka 实现消息投递'], []);
+  });
+  it('does not treat an ambiguous list, a two-language floor or a compound stack as choose one', () => {
+    const content = { projects: [{ highlights: ['用 Java 开发订单服务'] }] };
+    for (const jd of [
+      '熟悉后端编程语言（Java/Rust/C++）。',
+      '熟练掌握至少两门后端编程语言（Java/Rust/C++ 均可）。',
+      '熟练掌握至少一门后端编程语言（Java 和 Kafka / Python 和 Redis 均可）。',
+    ]) expect(analyze(jd, content).verdict).toBe('wait');
+  });
   it('keeps prior language evidence as an unconfirmed tailoring clue', () => {
     const jd = '掌握至少一门编程语言的基础使用，如 Python、JavaScript、Java 等。';
     expect(compareRequirements({ title: '示例', content: {}, jd, hints: [{
