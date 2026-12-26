@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 533" role="img" aria-labelledby="title desc">
+  <title id="title">从已保存便签到本轮上下文</title>
+  <desc id="desc">三条已保存便签，相关短偏好带入，无关 Redis 笔记不相关，相关长笔记超预算不带入；这一轮只给模型短偏好。</desc>
+  <rect x="0" y="0" width="420" height="533" rx="22" fill="#122238" stroke="none" stroke-width="1.5"/>
+  <text x="22" y="34" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#93b9ff" text-anchor="start">05 / Context &amp; Memory</text>
+  <text x="22" y="70" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="25" font-weight="700" fill="#f5f7fb" text-anchor="start">给模型什么，它才看到什么</text>
+  <rect x="20" y="89" width="380" height="50" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <text x="34" y="120" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#f5f7fb" text-anchor="start">当前问题：和 HR 怎么谈固定月薪？</text>
+  <path d="M210 143v15m-5 -6 l5 6 5 -6" fill="none" stroke="#93b9ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="22" y="185" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#93b9ff" text-anchor="start">已保存 → 选择本轮资料</text>
+  <rect x="20" y="202" width="380" height="62" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <text x="32" y="228" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="21" font-weight="700" fill="#f5f7fb" text-anchor="start">固定月薪优先</text>
+  <text x="388" y="228" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="19" font-weight="700" fill="#74ddb7" text-anchor="end">带入</text>
+  <text x="32" y="250" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">相关，且能放下</text>
+  <rect x="20" y="273" width="380" height="62" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <text x="32" y="299" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="21" font-weight="700" fill="#f5f7fb" text-anchor="start">Redis 面试笔记</text>
+  <text x="388" y="299" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="19" font-weight="700" fill="#ffce85" text-anchor="end">不相关</text>
+  <text x="32" y="321" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">与本次问题无关</text>
+  <rect x="20" y="344" width="380" height="62" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <text x="32" y="370" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="21" font-weight="700" fill="#f5f7fb" text-anchor="start">很长的谈薪笔记</text>
+  <text x="388" y="370" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="19" font-weight="700" fill="#ffce85" text-anchor="end">放不下</text>
+  <text x="32" y="392" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">相关，但超出本轮预算</text>
+  <path d="M210 411v15m-5 -6 l5 6 5 -6" fill="none" stroke="#93b9ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="20" y="435" width="380" height="65" rx="16" fill="#21483f" stroke="#396857" stroke-width="1.5"/>
+  <text x="34" y="460" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="19" font-weight="700" fill="#74ddb7" text-anchor="start">这次真正交给模型</text>
+  <text x="34" y="485" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">短谈薪偏好 + 其他必要输入</text>
+  <text x="22" y="523" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">教学示意 · 没带入，不等于删除</text>
+  </svg>

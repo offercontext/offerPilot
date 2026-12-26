@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 574" role="img" aria-labelledby="title desc">
+  <title id="title">先找缺的能力，再选择扩展</title>
+  <desc id="desc">MCP解决连接，Skill整理方法，Workflow安排顺序，多 Agent 负责复杂子任务分工。连接并不赋予授权。</desc>
+  <rect x="0" y="0" width="420" height="574" rx="22" fill="#122238" stroke="none" stroke-width="1.5"/>
+  <text x="22" y="34" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#93b9ff" text-anchor="start">06 / Extend when needed</text>
+  <text x="22" y="70" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="25" font-weight="700" fill="#f5f7fb" text-anchor="start">缺的究竟是什么？</text>
+  <rect x="20" y="91" width="380" height="104" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="104" width="107" height="29" rx="8" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="85.5" y="125" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#74ddb7" text-anchor="middle">连接</text>
+  <text x="151" y="126" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">MCP</text>
+  <text x="32" y="157" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">外部助手查日程</text>
+  <text x="32" y="182" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">接通已有的授权工具</text>
+  <rect x="20" y="204" width="380" height="104" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="217" width="107" height="29" rx="8" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="85.5" y="238" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#93b9ff" text-anchor="middle">做法</text>
+  <text x="151" y="239" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">Skill</text>
+  <text x="32" y="270" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">每次都要解释准备方法</text>
+  <text x="32" y="295" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">把说明和资料打包复用</text>
+  <rect x="20" y="317" width="380" height="104" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="330" width="107" height="29" rx="8" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="85.5" y="351" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#93b9ff" text-anchor="middle">顺序</text>
+  <text x="151" y="352" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">Workflow</text>
+  <text x="32" y="383" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">查日程 → 整理 → 展示</text>
+  <text x="32" y="408" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">普通程序也能完成</text>
+  <rect x="20" y="430" width="380" height="104" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="443" width="107" height="29" rx="8" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="85.5" y="464" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#ffce85" text-anchor="middle">分工</text>
+  <text x="151" y="465" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">多 Agent</text>
+  <text x="32" y="496" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">两个复杂且相对独立的任务</text>
+  <text x="32" y="521" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">有收益才考虑分开处理</text>
+  <text x="22" y="560" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">教学示意 · 连接和分工不新增授权</text>
+  </svg>

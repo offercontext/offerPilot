@@ -14,15 +14,17 @@ OfferPilot 是一个开源的个人求职 Agent。这门课借它的真实案例
 - **[02 · Agent 背后的四个角色](course/02-model-tools-harness.md)**：模型、工具、Harness 和你分别做什么？
 - **[03 · Agent Loop](course/03-agent-loop.md)**：为什么查完一次资料，它还要判断下一步？
 
-## 第二阶段 · 让它更有能力（后续课程）
+## 第二阶段 · 让它更有能力（已上线）
 
-04 提示词与工具调用 · 05 上下文、记忆与检索 · 06 工作流、Skills、MCP 与多 Agent
+- **[04 · Prompt 和 Tool Calling](course/04-prompt-and-tool-calling.md)**：填对了字段，为什么不一定选对了目标？
+- **[05 · 上下文、记忆与检索](course/05-context-memory-retrieval.md)**：保存了、找到了、送给模型了，有什么区别？
+- **[06 · Workflow、Skills、MCP 和多 Agent](course/06-workflows-skills-mcp.md)**：缺的到底是连接、做法、顺序还是分工？
 
 ## 第三阶段 · 让它更可靠（后续课程）
 
 07 权限与人工确认 · 08 状态、重试、停止与恢复 · 09 运行记录与评估 · 10 动手搭建最小 Harness
 
-后七课正在逐步整理，暂未上线新版正文；目前前三课可以连贯阅读，不必等课程齐全。
+后四课正在逐步整理，暂未上线新版正文；前六课可以连贯阅读，不必等课程齐全。
 
 <a id="按问题继续查阅"></a>
 

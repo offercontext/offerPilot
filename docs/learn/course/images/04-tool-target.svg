@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 517" role="img" aria-labelledby="title desc">
+  <title id="title">编号存在，不等于目标正确</title>
+  <desc id="desc">工具调用的参数校验与业务目标校验：无编号不完整；编号2存在但对应后端开发；编号1对应测试开发，可以提出建议。</desc>
+  <rect x="0" y="0" width="420" height="517" rx="22" fill="#122238" stroke="none" stroke-width="1.5"/>
+  <text x="22" y="34" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#93b9ff" text-anchor="start">04 / Tool Calling</text>
+  <text x="22" y="70" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="25" font-weight="700" fill="#f5f7fb" text-anchor="start">编号存在，不等于选对</text>
+  <text x="22" y="104" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="19" font-weight="500" fill="#b6c9dc" text-anchor="start">你的目标：云岚数据 · 测试开发</text>
+  <rect x="20" y="124" width="380" height="112" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="136" width="34" height="30" rx="8" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="49" y="158" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="19" font-weight="700" fill="#ffce85" text-anchor="middle">01</text>
+  <text x="77" y="158" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="21" font-weight="700" fill="#ffce85" text-anchor="start">缺少信息</text>
+  <text x="32" y="192" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">编号未填 / 99</text>
+  <text x="32" y="220" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="500" fill="#b6c9dc" text-anchor="start">无法定位有效投递</text>
+  <rect x="20" y="249" width="380" height="112" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="261" width="34" height="30" rx="8" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="49" y="283" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="19" font-weight="700" fill="#ffce85" text-anchor="middle">02</text>
+  <text x="77" y="283" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="21" font-weight="700" fill="#ffce85" text-anchor="start">有效但不正确</text>
+  <text x="32" y="317" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">编号 2 · 后端开发</text>
+  <text x="32" y="345" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="500" fill="#b6c9dc" text-anchor="start">编号存在，岗位没选对</text>
+  <rect x="20" y="374" width="380" height="112" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="386" width="34" height="30" rx="8" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="49" y="408" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="19" font-weight="700" fill="#74ddb7" text-anchor="middle">03</text>
+  <text x="77" y="408" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="21" font-weight="700" fill="#74ddb7" text-anchor="start">正确目标</text>
+  <text x="32" y="442" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">编号 1 · 测试开发</text>
+  <text x="32" y="470" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="500" fill="#b6c9dc" text-anchor="start">可形成建议，还未执行</text>
+  <text x="22" y="507" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">教学示意 · 不是运行记录</text>
+  </svg>
