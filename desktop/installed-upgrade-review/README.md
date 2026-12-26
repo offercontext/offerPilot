@@ -28,14 +28,15 @@
 | B. 建立简历 | 素材库 → 简历 → 新建空白简历；标题 `Upgrade QA Synthetic`，姓名使用虚构标记，技能填 `合成技能标记 20261226`，保存；记录真实返回的 resume ID。 |
 | C. 建立投递 | 今日 → 概览 → 添加第一个投递；虚构公司/岗位，JD 原文选择现在填写／粘贴 JD，原文 `合成 JD 只读 20261226`；核对并检查重复 → 确认保存。核对真实 POST 响应、详情与唯一应用 ID；进入投递列表确认唯一行。 |
 | D. 冻结 | 在应用详情的“本次投递材料”选定上一步真实简历：“选择简历” → “选择本次投递的简历” → “用于本次投递”；核对正文与 JD、确认勾选实际投递（仅测试标记）→ “确认已投递并归档”。等待服务端成功；与 UI 中“查看档案”打开的 `submission-archive-record` 对照，核对唯一档案 ID、原文和技能。 |
+| D2. 区分当前版和归档（对照） | .2 保持相同简历 ID，通过正常简历编辑 UI 将唯一技能 `合成技能标记 20261226` 替换为 `合成技能更新后 20261226`，保存但不重新归档。重新打开当前简历核对仅新标记；在同一投递档案核对仅旧标记、档案 ID 与 D 的冻结字段一致。若此路径无法可靠执行，单独记录该对照未覆盖，不称已验证新旧版本区分。 |
 | E. 退出和备份 | 从真实界面退出（不能仅关闭窗口留在托盘），核实已记录的 main/backend 进程与端口全部关闭。在唯一 synthetic profile 的离线副本保留备份，原 profile 不修改；记录文件存在和散列，不上传数据库或配置。 |
-| F. 升级 .3 | 只在同一测试安装目录/同一 profile 安装精确候选；确认包内版本已变、实际路径/Profile 没有改变。进入投递列表搜索唯一记录，精确同一 ID；查看同一档案，完整 JD 与简历标记可见。 |
-| G. 再次打开 | 正常退出且进程已停，重启 .3，重复 F 的只读核对，不创建新记录。禁止旧 .2 重新打开已升级的数据。 |
+| F. 升级 .3 | 只在同一测试安装目录/同一 profile 安装精确候选；确认包内版本已变、实际路径/Profile 没有改变。进入投递列表搜索唯一记录，精确同一 ID；查看同一档案，完整 JD 与旧简历标记可见；如果 D2 成功，再打开当前简历验证相同简历 ID 仅包含新标记，归档仅包含旧标记。 |
+| G. 再次打开 | 正常退出且进程已停，重启 .3，重复 F 的只读核对（包括已执行的 D2 新旧标记对照），不创建新记录。禁止旧 .2 重新打开已升级的数据。 |
 | H. 新功能对照（独立新夹具） | 另建虚构岗位与简历，不修改升级档案；JD “另需 Kafka，熟悉 Java，或 Python 任意一种。”，Java 有实际经历、无 Kafka 证据时需核对唯一 Kafka 硬缺口；补充 Kafka 实际项目后不得保留缺口。只针对候选包含的修复，不将后续 master 的括号任选修复算入 .3。 |
 
 源码参考：两个快照的 `web/src/components/AddApplicationForm.tsx`、`web/src/features/submissionPlan/SubmissionCard.tsx` / `PlanDialog.tsx` / `Checks.tsx`、`web/src/features/interviewReadiness/SavedSubmissionMaterials.tsx`；历史 `desktop/installed-ui/smoke.mjs` 的退出和列表定位、[历史原生导出测试](https://github.com/offercontext/offerPilot/blob/9d422d14c7722ca9b3d9186d0f3313bf392a4e30/desktop/resume-export-native/run.mjs) 的实际安装器与 UI 操作。
 
-D/F/G 各自的 UI 档案打开后，通过相同已安装 renderer 的正常应用读取接口 `GET /api/applications/{id}/submission-snapshots` 核对原始成功响应（不打印响应正文、凭据、请求头）。调用 `frozenArchive` 只保留稳定字段，比较 D/F/G 必须全部相同，源材料的派生状态或 .3 新客户端 workspace 注解不参与冻结内容比较。不能用直接写 DB、mock HTTP、复制 .3 记录模拟 .2 升级或只检查文字截图代替。
+D/F/G 各自的 UI 档案打开后，通过相同已安装 renderer 的正常应用读取接口 `GET /api/applications/{id}/submission-snapshots` 核对原始成功响应（不打印响应正文、凭据、请求头）。调用 `frozenArchive` 只保留稳定字段，比较 D/F/G 必须全部相同，源材料的派生状态或 .3 新客户端 workspace 注解不参与冻结内容比较。D2 与其后的当前版/归档对照参考 [旧版归档回归测试](https://github.com/offercontext/offerPilot/blob/bcf357282a6d21dd67348aef40ec8682ffb6589a/tests/test_submission_plan.py#L82-L101)：源码测试编辑当前简历后历史快照仍保留原技能。仅证明源码测试的预期，不是安装迁移实测。不能用直接写 DB、mock HTTP、复制 .3 记录模拟 .2 升级或只检查文字截图代替。
 
 ## 分开记录验收结论
 
