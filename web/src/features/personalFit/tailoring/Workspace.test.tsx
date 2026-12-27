@@ -221,3 +221,18 @@ it('can compare and edit a literal JD term that is an object prototype name', as
   await appear('实现 constructor 入参校验');
   expect(api.save).not.toHaveBeenCalled();
 });
+
+it('shows a practice requirement awaiting clarification without a resume-edit action for that row', async () => {
+  const clause = '有断点恢复、沙箱执行或运行链路追踪中的至少一项实践经验';
+  const jd = '需要 Java。' + clause + '。';
+  api.read.mockResolvedValue({ ...source, jd });
+  await render(jd);
+  await appear('岗位要求待核对');
+  await click('查看 ' + clause);
+  expect(document.body.textContent).toContain('不代表缺少经历');
+  expect(document.querySelector('#tailor-line')).toBeNull();
+  expect(button('采纳这条修改')).toBeUndefined();
+  await click('查看 Java');
+  expect(document.querySelector('#tailor-line')).not.toBeNull();
+  expect(api.save).not.toHaveBeenCalled();
+});

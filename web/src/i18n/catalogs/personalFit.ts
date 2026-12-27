@@ -1,5 +1,9 @@
 export default {
   "personalFit.check": "Verify",
+  "岗位要求待核对": "Verify job requirement",
+  "这项实践要求暂不能自动判断，请核对原文，不代表缺少经历。": "This practical experience requirement needs clarification. It does not establish a gap in your experience.",
+  "先核对岗位原文中的实践要求，再决定是否推进。": "Clarify the practice requirement in the job description before deciding.",
+  "请问岗位原文中「{requirement}」具体认可哪些项目实践？": "What project experience would meet this requirement: {requirement}?",
   "先和 HR 确认「{topic}」是否有调整空间。": "Ask HR if there is flexibility on {topic}.",
   "先核对「{topic}」，再决定是否推进。": "Clarify {topic} before deciding.",
   "优先补充 {skill} 的项目证据。": "Start with a project example for {skill}.",

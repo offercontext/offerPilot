@@ -48,9 +48,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Surface({ mode }: { mode: Mode }) {
+function Surface({ mode, target = job }: { mode: Mode; target?: typeof job }) {
   const writer = usePlanWriter(job.appId);
-  return <PlanDialog job={job} writer={writer} resumes={[resume, { ...resume, id: 12 }]} mode={mode}
+  return <PlanDialog job={target} writer={writer} resumes={[resume, { ...resume, id: 12 }]} mode={mode}
     blocked={false} close={vi.fn()} />;
 }
 const render = (mode: Mode = 'current') => act(async () => {
@@ -153,4 +153,19 @@ it('leaves the kit out by default and refuses a different archive after a replay
   expect(document.body.textContent).toContain('当前选用版本随后又发生了变化');
   expect(document.body.textContent).not.toContain('已保存投递档案 #18');
   expect(api.archives).not.toHaveBeenCalled();
+});
+
+it('keeps unparsed practice requirements distinct from missing experience without changing the consent gate', async () => {
+  const clause = '有断点恢复、沙箱执行或运行链路追踪中的至少一项实践经验';
+  const jd = '需要 Java。' + clause + '。';
+  api.read.mockResolvedValue({ ...plan, candidate: { ...plan.candidate!, jd_text: jd } });
+  await act(async () => root.render(<QueryClientProvider client={client}>
+    <Surface mode="current" target={{ ...job, jd }} />
+  </QueryClientProvider>));
+  const row = [...document.querySelectorAll('details')].find(node => node.querySelector('summary')?.textContent?.includes(clause))!;
+  expect(row.querySelector('summary')?.textContent).toContain('岗位要求待核对');
+  expect(row.textContent).toContain('不代表缺少经历');
+  expect(row.textContent).not.toContain('未找到回应');
+  expect(btn('确认已投递并归档').disabled).toBe(true);
+  expect(api.write).not.toHaveBeenCalled();
 });

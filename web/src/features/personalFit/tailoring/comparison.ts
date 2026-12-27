@@ -7,7 +7,7 @@ export type Clue = { kind: 'story' | 'history' | 'raw'; title: string; text: str
 export interface Requirement {
   key: string;
   label: string;
-  state: 'covered' | 'clue' | 'mention' | 'missing';
+  state: 'covered' | 'clue' | 'mention' | 'missing' | 'review';
   jd: string;
   current?: Destination & { line: number; text: string };
   mention?: string;
@@ -38,8 +38,8 @@ export function compareRequirements(source: Pick<TailoringSource, 'title' | 'con
   const { skills, gaps } = compareEvidence(source.jd, content, undefined, selected);
   const groups = sections(content);
   const lookup = new Map<string, Clue[]>();
-  const match = clueMatcher(content, selected);
-  const known = new Set(gaps.map(row => termKey(row.label)));
+  const match = clueMatcher(source.jd, selected);
+  const known = new Set(gaps.filter(row => !row.unresolved).map(row => termKey(row.label)));
   function add(clue: Clue) {
     if (!clue.text || Array.from(clue.text).length > 400 || /[\r\n]|\S+@\S+|1[3-9]\d{9}/.test(clue.text)) return;
     for (const key of match(clue.text, clue.kind === 'raw')) {
@@ -69,11 +69,11 @@ export function compareRequirements(source: Pick<TailoringSource, 'title' | 'con
     const clues = lookup.get(key) ?? [];
     result.push({
       key, label: requirement.label, jd: jd.text, optional: !!requirement.optional, choice: requirement.choice,
-      state: current ? 'covered' : clues.length ? 'clue' : example ? 'mention' : 'missing',
+      state: requirement.unresolved ? 'review' : current ? 'covered' : clues.length ? 'clue' : example ? 'mention' : 'missing',
       current, clues, mention: !current ? example?.text : undefined,
     });
   }
-  const priority = { clue: 0, mention: 1, missing: 2, covered: 3 };
+  const priority = { review: -1, clue: 0, mention: 1, missing: 2, covered: 3 };
   return result.sort((a, b) => Number(a.optional) - Number(b.optional) || priority[a.state] - priority[b.state]);
 }
 

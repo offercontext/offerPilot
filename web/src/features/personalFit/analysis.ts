@@ -35,12 +35,14 @@ export function analyzeFit({ position, jd, content, memories, now, citations, ma
   const conflict = preferences.find(row => row.state === 'conflict');
   const pending = [...preferences, ...goal].find(row => row.blocking);
   const gap = gaps.find(row => row.blocking);
+  const unknown = gaps.find(row => row.unresolved);
   const matched = skills.filter(row => row.state === 'match');
   const rawOnly = skills.find(row => row.state === 'check' && (!row.optional || !matched.length));
-  const verdict = conflict ? 'caution' : unresolved.length || gap || pending || rawOnly || !matched.length ? 'wait' : 'advance';
+  const verdict = conflict ? 'caution' : unresolved.length || gap || unknown || pending || rawOnly || !matched.length ? 'wait' : 'advance';
   const reason = conflict ? t('先和 HR 确认「{topic}」是否有调整空间。', { topic: conflict.label })
     : unresolved.length ? t('先核对{topics}，再决定是否推进。', { topics: [...new Set(unresolved.map(row => row.label))].slice(0, 3).join(' / ') })
     : pending ? t('先核对「{topic}」，再决定是否推进。', { topic: pending.label })
+    : unknown ? t('先核对岗位原文中的实践要求，再决定是否推进。')
     : gap?.choice ? t('从 {skills} 中任选一项核对项目经历。', { skills: gap.choice })
     : gap ? t('优先补充 {skill} 的项目证据。', { skill: gap.label })
     : rawOnly ? t('请先把 {skill} 的原文线索核对到可导出的简历中。', { skill: rawOnly.label })
@@ -65,13 +67,15 @@ export function practiceQuestion(skill: string) {
 
 export function prepare(result: Analysis, action: Preparation): string {
   const { skills: findings, preferences, experience } = result.nodes;
-  const gaps = result.nodes.gaps.filter(row => !row.optional);
+  const unknown = result.nodes.gaps.filter(row => row.unresolved);
+  const gaps = result.nodes.gaps.filter(row => !row.optional && !row.unresolved);
   if (action === 'hr') {
     const questions = new Set<string>();
     for (const row of result.conditions) {
       const mark = result.marks.get(conditionId(row));
       if (mark !== 'prepare' && needsReview(row, mark)) questions.add(row.question);
     }
+    for (const row of unknown) if (row.question) questions.add(row.question);
     for (const row of [...preferences].sort((a, b) => Number(b.state === 'conflict') - Number(a.state === 'conflict'))) {
       if (row.question) questions.add(row.question);
     }
@@ -84,7 +88,8 @@ export function prepare(result: Analysis, action: Preparation): string {
   // must never quote its raw text as an existing line of the saved resume.
   const skills = findings.filter(row => row.state === 'match');
   const toCheck = result.conditions.filter(row => result.marks.get(conditionId(row)) === 'prepare');
-  const reminder = toCheck.length ? t('需准备') + ' · ' + toCheck.map(row => row.label).join(' / ') : '';
+  const reminder = [toCheck.length ? t('需准备') + ' · ' + toCheck.map(row => row.label).join(' / ') : '',
+    unknown.length ? t('先核对岗位原文中的实践要求，再决定是否推进。') + '\n' + list(unknown) : ''].filter(Boolean).join('\n');
   const clues = findings.filter(row => row.state === 'check');
   if (action === 'resume') {
     const example = experience.find(row => row.state === 'match')?.evidence[0]?.text;

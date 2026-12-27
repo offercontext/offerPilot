@@ -31,7 +31,8 @@ export default function Review({ source, rows, choices, extra, saved }: Props) {
   const current = primary.length ? primary.filter(row => row.state === 'covered').length : covered.length;
   const gained = covered.filter(row => rows.some(old => old.key === row.key && old.state !== 'covered'));
   const open = compared.filter(row => row.state !== 'covered');
-  const pending = open.filter(row => !row.optional);
+  const verify = open.filter(row => row.state === 'review');
+  const pending = open.filter(row => !row.optional && row.state !== 'review');
   const optional = open.filter(row => row.optional);
   const lost = rows.filter(row => row.state === 'covered' && !covered.some(item => item.key === row.key));
   const practice = rows.filter(row => choices.get(row.key)?.practice);
@@ -53,6 +54,7 @@ export default function Review({ source, rows, choices, extra, saved }: Props) {
     <div className={css.outcome}>
       {!!gained.length && <p className={css.accepted}><strong>{t('新增回应')}</strong>{labels(gained)}</p>}
       {!!lost.length && <p role="alert"><strong>{t('修改后不再体现')}</strong>{labels(lost)}</p>}
+      {!!verify.length && <p><strong>{t('岗位要求待核对')}</strong>{labels(verify)}</p>}
       {!!pending.length && <p><strong>{t('仍需准备')}</strong>{labels(pending)}</p>}
       {!!optional.length && <p><strong>{t('加分或备选')}</strong>{labels(optional)}</p>}
       {!open.length && <p>{t('已识别的要求都有对应经历，仍请对照岗位原文核实。')}</p>}

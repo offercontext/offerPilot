@@ -15,6 +15,7 @@ export type Finding = {
   note: string;
   evidence: Citation[];
   blocking?: boolean;
+  unresolved?: boolean;
   optional?: boolean;
   choice?: string;
   question?: string;
@@ -37,15 +38,16 @@ export function termKey(text: string) {
 type Term = { key: string; label: string; evidence: Citation };
 // Explicit JD phrases run separately. Adding "Java 开发" must never consume
 // a "Java" match and silently move an accepted edit to another line.
-function vocabulary(skills: unknown[], selected: string[] = []) {
+// Discover new literal names only from explicit, single-token JD requirements,
+// never from the candidate's skill tags. Longer or ambiguous clauses still
+// require a bounded grammar or an explicit original-JD selection.
+function vocabulary(jd: string, selected: string[] = []) {
   const extra = new Set<string>();
-  for (const value of skills) {
-    if (typeof value !== 'string') continue;
-    const word = value.trim();
-    if (/^(?:[a-z][\w.+#-]{2,23}|[\p{Script=Han}]{3,12})$/iu.test(word) && !word.match(terms)) {
-      extra.add(word.replace(/[.*+?^$()|[\]\\]/g, '\\$&'));
-      if (extra.size === 80) break;
-    }
+  const single = /^(?:要求\s*(?:熟悉|掌握|精通|了解)?|熟悉|掌握|精通|了解|需要|必须掌握|experience with|familiar with|proficient in)\s*([a-z][\w.+#-]{2,23})$/i;
+  for (const clause of clauses(jd)) for (const part of clause.split(/[，,]/)) {
+    const word = single.exec(part.trim())?.[1];
+    if (!word || word.match(terms) || extra.size >= 80) continue;
+    extra.add(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   }
   const base = extra.size ? new RegExp(terms.source + '|(?<![a-z0-9])(?:' + [...extra].join('|') + ')(?![a-z0-9])', 'gi') : terms;
   const patterns = [base];
@@ -167,8 +169,8 @@ function openLanguageClauses(line: string) {
 }
 
 // Reuse the graph's negation, action and exact word rules for private, local clues.
-export function clueMatcher(content: ResumeContent, selected: string[]) {
-  const pattern = vocabulary(Array.isArray(content.skills) ? content.skills : [], selected);
+export function clueMatcher(jd: string, selected: string[]) {
+  const pattern = vocabulary(jd, selected);
   return (text: string, raw: boolean) => {
     const { proof, mentions } = savedTerms(raw ? { raw_text: text } : { projects: [text] }, [], pattern);
     addLanguageEvidence(proof, mentions);
@@ -257,14 +259,36 @@ function stackChoice(part: string, pattern: RegExp[], hasExample: (term: Term) =
 
 export function compareEvidence(jd: string, content: ResumeContent, citations?: ReviewCitations, selected: string[] = []) {
   const names = content.skills && typeof content.skills === 'object' ? Object.values(content.skills).flat() : [content.skills];
-  const pattern = vocabulary(names, selected);
+  const jdPatterns = vocabulary(jd);
+  const pattern = selected.length ? vocabulary(jd, selected) : jdPatterns;
   const { proof, mentions } = savedTerms(content, names, pattern);
   const cited = (citations?.excerpts ?? []).filter(text => jd.includes(text)).map(text => ({
     text, keys: new Set(scan(text, 'jd', pattern).map(hit => hit.key)),
   }));
   const requirements = new Map<string, Term & { optional: boolean; choice?: string }>();
+  const unparsed = new Map<string, Finding>();
   const hasExample = ({ key }: Term) => proof.has(key) && proof.get(key)?.source !== 'raw_text';
   for (const line of clauses(jd)) {
+    // Preserve an explicitly required practice group when a member is not a
+    // known literal skill. Do not flatten the examples or count a tag as use.
+    // A manually selected phrase must not silently resolve the whole clause.
+    const practice = /^(?:有|具备)(.+)中的至少[一1]项实践经验$/.exec(line);
+    if (practice && /[、或]/.test(practice[1])) {
+      const options = practice[1].split(/、|或者?/).map(x => x.trim());
+      if (options.some(option => !scan(option, 'jd', jdPatterns).some(hit => termKey(option) === hit.key))) {
+        const evidence: Citation = { source: 'jd', text: line };
+        if (cited.some(ref => ref.text.trim() && (line.includes(ref.text) || ref.text.includes(line)))) evidence.review = citations?.stage;
+        unparsed.set(termKey(line), { label: line, state: 'check', unresolved: true, blocking: false,
+          evidence: [evidence], note: t('这项实践要求暂不能自动判断，请核对原文，不代表缺少经历。'),
+          question: t('请问岗位原文中「{requirement}」具体认可哪些项目实践？', { requirement: line }) });
+        // Explicit original-JD selections can still help tailor a resume,
+        // but are supplementary and never satisfy this unparsed group.
+        for (const hit of scan(line, 'jd', pattern.slice(1))) {
+          if (hit.key !== termKey(line) && !requirements.has(hit.key)) requirements.set(hit.key, { ...hit, optional: true });
+        }
+        continue;
+      }
+    }
     for (const { text, open } of openLanguageClauses(line)) {
       if (open) {
         addLanguageEvidence(proof, mentions, true);
@@ -302,7 +326,7 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
     }
   }
   const skills: Finding[] = [];
-  const gaps: Finding[] = [];
+  const gaps: Finding[] = [...unparsed.values()];
   const experience: Finding[] = [];
   const projects = new Map<string, Finding>();
   for (const { key, label, evidence, optional, choice } of requirements.values()) {

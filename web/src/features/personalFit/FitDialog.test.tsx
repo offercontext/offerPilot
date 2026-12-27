@@ -374,3 +374,22 @@ it('only carries the frozen JD and the reviewed resume from an active deep revie
   await openDrawer(8);
   expect(button('查看匹配图谱')).toBeUndefined();
 });
+
+it('keeps an unrecognized practical choice visible and offers clarification rather than alleged skill gaps', async () => {
+  api.listConfirmedMemory.mockResolvedValue([]);
+  const clause = '有断点恢复、沙箱执行或运行链路追踪中的至少一项实践经验';
+  const jd = '需要 Java。' + clause + '。';
+  await render({ jd, resumes: [{ ...resume, content_json: {
+    projects: [{ highlights: ['用 Java 开发订单服务'] }], skills: ['断点恢复', '沙箱执行'],
+  } }] });
+  await waitFor('建议观望');
+  expect(body()).toContain('先核对岗位原文中的实践要求');
+  await click('岗位要求待核对 ·');
+  const cards = [...document.querySelectorAll('article')];
+  expect(cards).toHaveLength(1);
+  expect(cards[0].textContent).toContain(clause);
+  expect(cards[0].textContent).toContain('不代表缺少经历');
+  await click('帮我问 HR');
+  expect(body()).toContain('具体认可哪些项目实践');
+  expect(write).not.toHaveBeenCalled();
+});

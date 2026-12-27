@@ -39,7 +39,9 @@ function optionalOnly(items: Finding[]) {
 function titles(result: Analysis) {
   return {
     goal: t('求职目标'), skills: t('技能匹配'), preferences: t('个人偏好'), experience: t('经历支撑'),
-    gaps: optionalOnly(result.nodes.gaps) ? t('加分或备选') : t('能力缺口'),
+    gaps: optionalOnly(result.nodes.gaps) ? t('加分或备选')
+      : result.nodes.gaps.length && result.nodes.gaps.filter(row => !row.optional).every(row => row.unresolved)
+        ? t('岗位要求待核对') : t('能力缺口'),
     conditions: t('任职条件'),
     resume: t('优化这份简历'), interview: t('准备这场面试'), hr: t('帮我问 HR'), overview: t('匹配概览'),
   };

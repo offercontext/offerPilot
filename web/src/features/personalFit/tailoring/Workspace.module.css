@@ -36,7 +36,7 @@
 .workspace [role=alert]:not(:global(.ant-alert)) { color: var(--red); }
 .workspace [data-state=covered], .workspace [data-state=accepted] { --tone: var(--green); }
 .workspace [data-state=clue] { --tone: var(--blue); }
-.workspace [data-state=mention] { --tone: var(--amber); }
+.workspace [data-state=mention], .workspace [data-state=review] { --tone: var(--amber); }
 .workspace [data-state=missing] { --tone: var(--op-muted); }
 .loading, .empty { min-height: 200px; display: grid; place-content: center; gap: 14px; padding: 24px; }
 .bar, .sideHeading, .controls, .footer, .lineOptions, .summary, .inline, .diff header,

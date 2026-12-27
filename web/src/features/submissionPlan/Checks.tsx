@@ -32,8 +32,9 @@ function Coverage({ item }: { item: Candidate }) {
         {group.map(row => <details key={row.key} className={css.requirement}>
           <summary><strong>{row.choice ? t('任选一项') + ' · ' + row.choice : row.label}</strong>
             <span data-state={row.state}>{row.current ? <><CheckCircleFilled aria-hidden /> {t('有经历回应')}</>
-              : row.mention ? t('仅有提及') : t('未找到回应')}</span></summary>
+              : row.state === 'review' ? t('岗位要求待核对') : row.mention ? t('仅有提及') : t('未找到回应')}</span></summary>
           <p>{row.jd}</p>
+          {row.state === 'review' && <p>{t('这项实践要求暂不能自动判断，请核对原文，不代表缺少经历。')}</p>}
           {(row.current || row.mention) && <blockquote>{row.current?.text ?? row.mention}</blockquote>}
         </details>)}
       </div>;

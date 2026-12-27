@@ -25,7 +25,7 @@ export type Choices = Map<string, Choice>;
 
 function stateName(row: Requirement) {
   return {
-    covered: t('已有经历'), clue: t('发现线索'), mention: t('仅有提及'), missing: t('待补充经历'),
+    covered: t('已有经历'), clue: t('发现线索'), mention: t('仅有提及'), missing: t('待补充经历'), review: t('岗位要求待核对'),
   }[row.state];
 }
 export function clueName(clue: Clue) {
@@ -118,6 +118,13 @@ function question(row: Requirement, clue?: Clue) {
 export function Editor({ row, source, choices, onChange, next }: {
   row: Requirement; source: TailoringSource; choices: Choices; onChange: (choice: Choice) => void; next?: () => void;
 }) {
+  if (row.state === 'review') return <section className={css.editor} aria-label={t('逐条定制')}>
+    <header className={css.requirement} data-state="review">
+      <h3>{row.label}</h3><span>{stateName(row)}</span>
+    </header>
+    <p className={css.quote}><span>{t('岗位原文')}</span>{row.jd}</p>
+    <p>{t('这项实践要求暂不能自动判断，请核对原文，不代表缺少经历。')}</p>
+  </section>;
   const choice = choices.get(row.key) ?? {
     draft: describeDraft(row), clue: row.clues[0], accepted: false, practice: false,
   };

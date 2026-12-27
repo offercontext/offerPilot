@@ -271,3 +271,43 @@ describe('role requirements beyond skill hits', () => {
     expect(analyze('Java 开发。要求英语六级。').verdict).toBe('wait');
   });
 });
+
+describe('job skill requirements independent of resume tags', () => {
+  const practice = '有断点恢复、沙箱执行或运行链路追踪中的至少一项实践经验';
+  const jd = '精通 Python。' + practice + '。';
+  it('keeps the unparsed mandatory practice clause visible rather than adding or dropping hard keywords', () => {
+    for (const skills of [[], ['断点恢复'], ['断点恢复', '沙箱执行', '运行链路追踪']]) {
+      for (const highlights of [['用 Python 开发服务'], ['用 Python 开发服务', '实现断点恢复']]) {
+        const content: ResumeContent = { skills, projects: [{ highlights }] };
+        const result = analyze(jd, content);
+        expect(result.verdict).toBe('wait');
+        expect(result.nodes.skills.map(x => x.label)).toEqual(['Python']);
+        expect(result.nodes.gaps).toMatchObject([{ unresolved: true, blocking: false, evidence: [{ source: 'jd', text: practice }] }]);
+        expect(result.nodes.gaps).toHaveLength(1);
+        const tailored = compareRequirements({ title: '示例', content, hints: [], jd });
+        expect(tailored.find(x => x.jd === practice)).toMatchObject({ state: 'review', optional: false, clues: [] });
+        expect(tailored).toHaveLength(2);
+        expect(reviewRows({ content, jd_text: jd } as Candidate)).toEqual(tailored);
+      }
+    }
+  });
+  it('allows an explicit supplemental phrase but does not resolve the group or swallow a separate must-have', () => {
+    const text = jd + 'Kafka 必须掌握。';
+    const content = { projects: [{ highlights: ['用 Python 开发服务', '实现断点恢复'] }] };
+    const rows = compareRequirements({ title: '示例', content, hints: [], jd: text }, ['断点恢复']);
+    expect(rows.find(x => x.jd === practice && x.state === 'review')).toBeDefined();
+    expect(rows.find(x => x.label === '断点恢复')).toMatchObject({ state: 'covered', optional: true });
+    expect(rows.find(x => x.label === 'Kafka')).toMatchObject({ state: 'missing', optional: false });
+    expect(analyze(text, content).verdict).toBe('wait');
+    expect(analyze('熟悉 Java 或 Python。', content).verdict).toBe('advance');
+  });
+  it('does not create extra JD rows from tags in a descriptive clause, but supports a literal explicit requirement without tags', () => {
+    const jd = '需要 Java。团队使用 RabbitX。要求熟悉 AcmeQL。';
+    const input = (skills: string[]) => ({ skills, projects: [{ highlights: ['使用 Java 开发订单服务', '使用 AcmeQL 开发查询'] }] });
+    const rows = (skills: string[]) => compareRequirements({ title: '示例', content: input(skills), jd, hints: [] });
+    expect(rows([])).toEqual(rows(['RabbitX', 'AcmeQL']));
+    expect(rows([]).map(x => [x.label, x.state])).toEqual([['Java', 'covered'], ['AcmeQL', 'covered']]);
+    const tagsOnly = compareRequirements({ title: '示例', content: { skills: ['AcmeQL'] }, jd, hints: [] });
+    expect(tagsOnly.find(x => x.label === 'AcmeQL')?.state).toBe('mention');
+  });
+});
