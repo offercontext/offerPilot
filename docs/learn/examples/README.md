@@ -12,16 +12,16 @@
 2. 明确确认之后，有几条？
 3. 将同一个操作的确认重复一次，又有几条？
 
-初学者无需克隆仓库。按[第 10 课](../course/10-build-mini-harness.md)下载单个 [mini_harness.py](mini_harness.py) 文件，在该文件所在目录运行 `python mini_harness.py --confirm` 即可。
-
-如果你已经下载完整教程仓库、后续还想运行 unittest，则在**包含本实验文件的教程 checkout 根目录**运行下面的命令，路径从这里开始计算。它应能看到 `docs/learn/examples/mini_harness.py`；不要切到旧产品源码快照寻找新实验。
+初学者无需克隆仓库。按[第 10 课](../course/10-build-mini-harness.md)下载单个 [mini_harness.py](mini_harness.py) 文件。打开该文件所在目录的终端，核对 Python 版本，再依次试这三种选择：
 
 ```sh
 python --version
-python docs/learn/examples/mini_harness.py --confirm
+python mini_harness.py --confirm
+python mini_harness.py --reject
+python mini_harness.py
 ```
 
-若系统把 Python 3 命令命名为 `python3`，相应替换即可。`--confirm` 明确选择在实验中模拟用户确认；脚本随后重复的是同一份确认，不会重新请模型生成建议。
+若系统把 Python 3 命令命名为 `python3`，相应替换即可。第一种选择明确模拟用户确认；脚本随后重复的是同一份确认，不会重新请模型生成建议。
 
 关键输出应为：
 
@@ -35,14 +35,7 @@ python docs/learn/examples/mini_harness.py --confirm
 
 ## 换一个决定
 
-不带参数时，只形成建议并停在待确认；`--reject` 则模拟拒绝：
-
-```sh
-python docs/learn/examples/mini_harness.py
-python docs/learn/examples/mini_harness.py --reject
-```
-
-两次运行都应保持 0 条日程。再次启动带 `--confirm` 的脚本会建立另一个全新实验，不是让上一次已拒绝的操作复活。程序内部也拒绝确认已拒绝的操作。
+在同一文件夹尝试上面另外两条命令：`--reject` 模拟拒绝，不带参数则只形成建议、停在待确认。两次运行都应保持 0 条日程。再次启动带 `--confirm` 的脚本会建立另一个全新实验，不是让上一次已拒绝的操作复活。程序内部也拒绝确认已拒绝的操作。
 
 ## 顺着三个地方读代码
 
@@ -60,9 +53,12 @@ python docs/learn/examples/mini_harness.py --reject
 
 ## 自动核对，而不是只看打印
 
-从同一个仓库根目录运行：
+如果你想继续运行自动测试，需要下载完整教程仓库。在**包含本实验文件的教程 checkout 根目录**打开终端，它应能看到 `docs/learn/examples/mini_harness.py`。不必切到旧产品源码快照。完整仓库也可以直接运行三种选择：
 
 ```sh
+python docs/learn/examples/mini_harness.py --confirm
+python docs/learn/examples/mini_harness.py --reject
+python docs/learn/examples/mini_harness.py
 python -m unittest discover -s docs/learn/examples -p "test_*.py" -v
 ```
 

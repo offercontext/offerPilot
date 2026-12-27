@@ -15,7 +15,8 @@
 
 <p align="center"><sub>Windows v0.1.0-desktop.2 为未签名实验性预发行版；源码版功能可能不同。</sub></p>
 
-<p align="center"><a href="README.en.md">English</a> · <a href="#真实界面">真实界面</a> · <a href="#mcp">MCP 接入</a> · <a href="#agent">Agent 检索</a></p>
+<p align="center"><a href="README.en.md">English</a> · <a href="#真实界面">真实界面</a> · <a href="#mcp">MCP 接入</a><br>
+  <a href="docs/learn/README.md"><strong>Agent 十课 · 无需安装</strong></a> · <a href="#agent">开发者索引</a></p>
 
 **不只是帮你准备一份简历，而是把每次投递、面试和反馈串起来。** OfferPilot 是开源、本地优先的个人求职 Agent，贯穿求职流程和持续学习。无需 AI 即可管理投递或自主学习；内置 Pilot 求职 Agent 辅助分析、起草材料和安排面试，写入默认需要用户确认，不自动向招聘方投递或发送消息。
 
