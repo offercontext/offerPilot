@@ -20,11 +20,14 @@ OfferPilot 是一个开源的个人求职 Agent。这门课借它的真实案例
 - **[05 · 上下文、记忆与检索](course/05-context-memory-retrieval.md)**：保存了、找到了、送给模型了，有什么区别？
 - **[06 · Workflow、Skills、MCP 和多 Agent](course/06-workflows-skills-mcp.md)**：缺的到底是连接、做法、顺序还是分工？
 
-## 第三阶段 · 让它更可靠（后续课程）
+## 第三阶段 · 让它更可靠（已上线）
 
-07 权限与人工确认 · 08 状态、重试、停止与恢复 · 09 运行记录与评估 · 10 动手搭建最小 Harness
+- **[07 · 权限与人工确认](course/07-permissions-and-approval.md)**：确认过的建议，为什么还要核对版本？
+- **[08 · 状态、重试、停止与恢复](course/08-state-retry-recovery.md)**：断线后能直接再试一次吗？
+- **[09 · 运行记录与 Eval](course/09-traces-and-eval.md)**：两句一样的“已经改期”，如何辨别对错？
+- **[10 · 动手搭建最小 Harness](course/10-build-mini-harness.md)**：试一份无模型密钥的 Python 小实验。
 
-后四课正在逐步整理，暂未上线新版正文；前六课可以连贯阅读，不必等课程齐全。
+十课完整上线，从第 1 课顺着读即可。第 10 课运行实验是可选项，不安装也能读完。
 
 <a id="按问题继续查阅"></a>
 

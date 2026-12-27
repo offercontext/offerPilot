@@ -12,7 +12,9 @@
 2. 明确确认之后，有几条？
 3. 将同一个操作的确认重复一次，又有几条？
 
-在**包含本实验文件的教程 checkout 根目录**运行下面的命令，路径从这里开始计算。它应能看到 `docs/learn/examples/mini_harness.py`；不要切到旧产品源码快照寻找新实验。
+初学者无需克隆仓库。按[第 10 课](../course/10-build-mini-harness.md)下载单个 [mini_harness.py](mini_harness.py) 文件，在该文件所在目录运行 `python mini_harness.py --confirm` 即可。
+
+如果你已经下载完整教程仓库、后续还想运行 unittest，则在**包含本实验文件的教程 checkout 根目录**运行下面的命令，路径从这里开始计算。它应能看到 `docs/learn/examples/mini_harness.py`；不要切到旧产品源码快照寻找新实验。
 
 ```sh
 python --version

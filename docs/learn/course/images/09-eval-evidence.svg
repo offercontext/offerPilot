@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 520" role="img" aria-labelledby="title desc"><title id="title">别只看成功气泡</title><desc id="desc">两句已经改期分别对应正确技术面试改期和错误HR面试改期；业务核对才能判断。</desc>
+  <rect x="0" y="0" width="420" height="520" rx="22" fill="#122238" stroke="none" stroke-width="1.5"/>
+  <text x="22" y="34" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#93b9ff" text-anchor="start">09 / Verify outcomes</text>
+  <text x="22" y="70" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="25" font-weight="700" fill="#f5f7fb" text-anchor="start">别只看成功气泡</text>
+  <rect x="20" y="88" width="380" height="62" rx="14" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="36" y="126" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="19" font-weight="700" fill="#f5f7fb" text-anchor="start">请求：只把技术面试改到 16:00</text>
+  <rect x="20" y="165" width="380" height="130" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <text x="33" y="194" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#74ddb7" text-anchor="start">通过：已核对</text>
+  <text x="33" y="222" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="500" fill="#b6c9dc" text-anchor="start">助手：“已经改期”</text>
+  <rect x="32" y="234" width="172" height="47" rx="9" fill="#263d55" stroke="none" stroke-width="1.5"/>
+  <text x="43" y="251" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14" font-weight="500" fill="#b6c9dc" text-anchor="start">技术面试</text>
+  <text x="43" y="274" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">16:00</text>
+  <rect x="216" y="234" width="172" height="47" rx="9" fill="#263d55" stroke="none" stroke-width="1.5"/>
+  <text x="227" y="251" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14" font-weight="500" fill="#b6c9dc" text-anchor="start">HR 面试</text>
+  <text x="227" y="274" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">10:00</text>
+  <rect x="20" y="310" width="380" height="130" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <text x="33" y="339" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#ffb4ab" text-anchor="start">失败：目标错误</text>
+  <text x="33" y="367" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="500" fill="#b6c9dc" text-anchor="start">助手：“已经改期”</text>
+  <rect x="32" y="379" width="172" height="47" rx="9" fill="#263d55" stroke="none" stroke-width="1.5"/>
+  <text x="43" y="396" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14" font-weight="500" fill="#b6c9dc" text-anchor="start">技术面试</text>
+  <text x="43" y="419" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">15:00</text>
+  <rect x="216" y="379" width="172" height="47" rx="9" fill="#263d55" stroke="none" stroke-width="1.5"/>
+  <text x="227" y="396" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14" font-weight="500" fill="#b6c9dc" text-anchor="start">HR 面试</text>
+  <text x="227" y="419" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#f5f7fb" text-anchor="start">16:00</text>
+  <text x="22" y="472" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#ffce85" text-anchor="start">证据不足？判为未知，不当作通过。</text>
+  <text x="22" y="504" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="500" fill="#b6c9dc" text-anchor="start">教学示意 · 判断的是实际业务效果</text>
+</svg>

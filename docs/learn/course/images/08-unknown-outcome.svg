@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 550" role="img" aria-labelledby="title desc"><title id="title">断线 ≠ 未保存</title><desc id="desc">点确认之后断线，无法判断实际是否保存；按原操作核对，已保存返回原结果，无法可靠核对则未知。</desc>
+  <rect x="0" y="0" width="420" height="550" rx="22" fill="#122238" stroke="none" stroke-width="1.5"/>
+  <text x="22" y="34" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#93b9ff" text-anchor="start">08 / Reconcile</text>
+  <text x="22" y="70" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="25" font-weight="700" fill="#f5f7fb" text-anchor="start">断线 ≠ 未保存</text>
+  <rect x="20" y="90" width="380" height="108" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="102" width="105" height="29" rx="8" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="84.5" y="123" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="700" fill="#ffce85" text-anchor="middle">确认</text>
+  <text x="32" y="155" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="22" font-weight="700" fill="#f5f7fb" text-anchor="start">原操作 #1</text>
+  <text x="32" y="181" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">发出这一次具体的保存请求</text>
+  <path d="M210 203v14m-6 -6 6 6 6 -6" stroke="#93b9ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="20" y="225" width="380" height="108" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="237" width="105" height="29" rx="8" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="84.5" y="258" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="700" fill="#ffb4ab" text-anchor="middle">断线</text>
+  <text x="32" y="290" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="22" font-weight="700" fill="#f5f7fb" text-anchor="start">结果待核对</text>
+  <text x="32" y="316" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="500" fill="#b6c9dc" text-anchor="start">可能已保存，也可能未保存</text>
+  <path d="M210 338v14m-6 -6 6 6 6 -6" stroke="#93b9ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="20" y="360" width="380" height="145" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <text x="32" y="390" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="21" font-weight="700" fill="#f5f7fb" text-anchor="start">按原操作身份查询</text>
+  <rect x="32" y="402" width="356" height="39" rx="8" fill="#244a47" stroke="none" stroke-width="1.5"/>
+  <text x="45" y="427" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="19" font-weight="700" fill="#74ddb7" text-anchor="start">已保存 → 返回原结果</text>
+  <rect x="32" y="451" width="356" height="39" rx="8" fill="#4b4141" stroke="none" stroke-width="1.5"/>
+  <text x="45" y="476" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="19" font-weight="700" fill="#ffce85" text-anchor="start">无法可靠核对 → 保留未知</text>
+  <text x="22" y="534" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="500" fill="#b6c9dc" text-anchor="start">教学示意 · 不盲目新建操作</text>
+</svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 464" role="img" aria-labelledby="title desc"><title id="title">同一操作，只有一条日程</title><desc id="desc">同一内存实验，待确认0条，确认后1条，重复相同操作仍1条。</desc>
+  <rect x="0" y="0" width="420" height="464" rx="22" fill="#122238" stroke="none" stroke-width="1.5"/>
+  <text x="22" y="34" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#93b9ff" text-anchor="start">10 / Run and observe</text>
+  <text x="22" y="70" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="25" font-weight="700" fill="#f5f7fb" text-anchor="start">同一操作，只有一条日程</text>
+  <rect x="20" y="93" width="380" height="98" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="104" width="75" height="76" rx="12" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="69.5" y="155" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="42" font-weight="700" fill="#ffce85" text-anchor="middle">0</text>
+  <text x="123" y="130" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="21" font-weight="700" fill="#f5f7fb" text-anchor="start">提出建议</text>
+  <text x="123" y="159" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="500" fill="#b6c9dc" text-anchor="start">待确认，不写入</text>
+  <path d="M210 192v14m-6 -6 6 6 6 -6" stroke="#93b9ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="20" y="208" width="380" height="98" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="219" width="75" height="76" rx="12" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="69.5" y="270" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="42" font-weight="700" fill="#74ddb7" text-anchor="middle">1</text>
+  <text x="123" y="245" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="21" font-weight="700" fill="#f5f7fb" text-anchor="start">明确确认</text>
+  <text x="123" y="274" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="500" fill="#b6c9dc" text-anchor="start">保存日程 #1</text>
+  <path d="M210 307v14m-6 -6 6 6 6 -6" stroke="#93b9ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="20" y="323" width="380" height="98" rx="16" fill="#1d3551" stroke="#36516e" stroke-width="1.5"/>
+  <rect x="32" y="334" width="75" height="76" rx="12" fill="#2c4664" stroke="none" stroke-width="1.5"/>
+  <text x="69.5" y="385" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="42" font-weight="700" fill="#74ddb7" text-anchor="middle">1</text>
+  <text x="123" y="360" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="21" font-weight="700" fill="#f5f7fb" text-anchor="start">再次确认</text>
+  <text x="123" y="389" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="500" fill="#b6c9dc" text-anchor="start">返回原日程 #1</text>
+  <text x="22" y="448" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="500" fill="#b6c9dc" text-anchor="start">实验示意 · 单进程内存，不跨进程恢复</text>
+</svg>
