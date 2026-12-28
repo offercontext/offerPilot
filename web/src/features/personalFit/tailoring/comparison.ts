@@ -1,6 +1,6 @@
 import type { ResumeContent } from '@/types/resume';
 import type { Reference, ResumeEdit, TailoringSource } from '@/services/resumeTailoring';
-import { clauses, clueMatcher, compareEvidence, termKey } from '../evidence';
+import { clauses, clueMatcher, compareEvidence, termKey, type CountChoice } from '../evidence';
 
 export type Destination = Pick<ResumeEdit, 'section' | 'item'>;
 export type Clue = { kind: 'story' | 'history' | 'raw'; title: string; text: string; reference: Reference | null };
@@ -14,6 +14,7 @@ export interface Requirement {
   clues: Clue[];
   optional: boolean;
   choice?: string;
+  countChoice?: CountChoice;
 }
 
 export function sections(content: ResumeContent) {
@@ -62,6 +63,13 @@ export function compareRequirements(source: Pick<TailoringSource, 'title' | 'con
   for (const requirement of [...gaps, ...skills]) {
     const key = termKey(requirement.label);
     const [jd, example] = requirement.evidence;
+    // A counted group is a read-only summary. Its individual option rows
+    // remain editable at their actual source lines; the group has no edit slot.
+    if (requirement.countChoice) {
+      result.push({ key, label: requirement.label, jd: jd.text, optional: false,
+        countChoice: requirement.countChoice, state: requirement.state === 'match' ? 'covered' : 'review', clues: [] });
+      continue;
+    }
     const group = example && groups.find(row => row.section === example.source && row.item === (example.item ?? null));
     const line = example?.line;
     const current = requirement.state === 'match' && group && line != null

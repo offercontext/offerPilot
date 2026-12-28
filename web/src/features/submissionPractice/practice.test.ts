@@ -29,6 +29,11 @@ describe('practice with the exact submitted version', () => {
     expect(topics({ ...frozen, resume_id: -3 })).toEqual([]);
     expect(jobLines({ ...frozen, jd_snapshot: '  ' })).toEqual([]);
   });
+  it('links an individual archived action to a counted JD without requiring the whole group in that topic', () => {
+    const jd = '精通 Java、Go、Python 中至少两种';
+    const [topic] = topics({ ...frozen, resume_snapshot: { projects: [{ highlights: ['使用 Java 开发订单服务'] }] } });
+    expect(linkedRequirement(topic, [jd])).toBe(jd);
+  });
   it('keeps separate projects distinct, leaving out contact lines and unrelated fields', () => {
     const rows = topics({ ...frozen, resume_snapshot: { projects: [
       { name: '东区', description: '优化履约查询\n邮箱 hi@example.com' },

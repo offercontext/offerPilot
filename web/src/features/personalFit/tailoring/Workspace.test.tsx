@@ -236,3 +236,18 @@ it('shows a practice requirement awaiting clarification without a resume-edit ac
   expect(document.querySelector('#tailor-line')).not.toBeNull();
   expect(api.save).not.toHaveBeenCalled();
 });
+
+it('shows the count group as read-only while retaining the actual option line for editing', async () => {
+  const clause = '精通 Java、Go、Python 中至少两种';
+  const jd = clause + '。';
+  api.read.mockResolvedValue({ ...source, jd });
+  await render(jd);
+  await appear('至少 2 项 · 已有 1 项实践依据');
+  await click('查看 ' + clause);
+  expect(document.body.textContent).not.toContain('任选一项');
+  expect(document.querySelector('#tailor-line')).toBeNull();
+  await click('查看 Java');
+  expect(document.querySelector('#tailor-line')).not.toBeNull();
+  expect(document.body.textContent).toContain('用 Java 完成对账');
+  expect(api.save).not.toHaveBeenCalled();
+});

@@ -393,3 +393,25 @@ it('keeps an unrecognized practical choice visible and offers clarification rath
   expect(body()).toContain('具体认可哪些项目实践');
   expect(write).not.toHaveBeenCalled();
 });
+
+it('shows the counted floor and concrete evidence progress rather than a named missing option', async () => {
+  api.listConfirmedMemory.mockResolvedValue([]);
+  const jd = '精通 Java、Go、Python 中至少两种。';
+  await render({ jd, resumes: [{ ...resume, content_json: {
+    projects: [{ highlights: ['使用 Java 实现任务队列，技术栈另列 Python'] }],
+  } }] });
+  await waitFor('建议观望');
+  expect(body()).toContain('至少 2 项 · 已有 1 项实践依据');
+  await click('能力缺口 ·');
+  const cards = [...document.querySelectorAll('article')];
+  const primary = cards.filter(card => !card.querySelector('h4 small')?.textContent?.includes('加分或备选'));
+  expect(primary).toHaveLength(1);
+  expect(primary[0].textContent).toContain('精通 Java、Go、Python 中至少两种');
+  expect(primary[0].textContent).not.toContain('任选一项');
+  await render({ jd, resumes: [{ ...resume, content_json: {
+    projects: [{ highlights: ['使用 Java 实现任务队列', '使用 Python 编写回归脚本'] }],
+  } }] });
+  await click('匹配概览 ·');
+  await waitFor('优先推进');
+  expect(write).not.toHaveBeenCalled();
+});

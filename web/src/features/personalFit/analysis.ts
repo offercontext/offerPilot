@@ -2,7 +2,7 @@ import { t } from '@/i18n';
 import type { ConfirmedMemory } from '@/services/confirmedMemory';
 import type { ReviewCitations } from './reviewCitations';
 import type { ResumeContent } from '@/types/resume';
-import { compareEvidence, type Finding } from './evidence';
+import { compareEvidence, countChoiceLabel, type Finding } from './evidence';
 import { comparePriorities, hoursQuestion } from './priorities';
 import { assessConditions, conditionId, needsReview, type Condition, type Marks } from './qualifications';
 
@@ -36,13 +36,14 @@ export function analyzeFit({ position, jd, content, memories, now, citations, ma
   const pending = [...preferences, ...goal].find(row => row.blocking);
   const gap = gaps.find(row => row.blocking);
   const unknown = gaps.find(row => row.unresolved);
-  const matched = skills.filter(row => row.state === 'match');
+  const matched = skills.filter(row => row.state === 'match' && !row.countChoice);
   const rawOnly = skills.find(row => row.state === 'check' && (!row.optional || !matched.length));
   const verdict = conflict ? 'caution' : unresolved.length || gap || unknown || pending || rawOnly || !matched.length ? 'wait' : 'advance';
   const reason = conflict ? t('先和 HR 确认「{topic}」是否有调整空间。', { topic: conflict.label })
     : unresolved.length ? t('先核对{topics}，再决定是否推进。', { topics: [...new Set(unresolved.map(row => row.label))].slice(0, 3).join(' / ') })
     : pending ? t('先核对「{topic}」，再决定是否推进。', { topic: pending.label })
     : unknown ? t('先核对岗位原文中的实践要求，再决定是否推进。')
+    : gap?.countChoice ? countChoiceLabel(gap.countChoice) + ' · ' + t('请核对其余选项中真实做过的经历。')
     : gap?.choice ? t('从 {skills} 中任选一项核对项目经历。', { skills: gap.choice })
     : gap ? t('优先补充 {skill} 的项目证据。', { skill: gap.label })
     : rawOnly ? t('请先把 {skill} 的原文线索核对到可导出的简历中。', { skill: rawOnly.label })
@@ -68,7 +69,7 @@ export function practiceQuestion(skill: string) {
 export function prepare(result: Analysis, action: Preparation): string {
   const { skills: findings, preferences, experience } = result.nodes;
   const unknown = result.nodes.gaps.filter(row => row.unresolved);
-  const gaps = result.nodes.gaps.filter(row => !row.optional && !row.unresolved);
+  const gaps = result.nodes.gaps.filter(row => !row.optional && !row.unresolved && !row.countChoice);
   if (action === 'hr') {
     const questions = new Set<string>();
     for (const row of result.conditions) {
@@ -86,10 +87,11 @@ export function prepare(result: Analysis, action: Preparation): string {
   }
   // An upload can supply a lead, but the editable and copyable suggestions
   // must never quote its raw text as an existing line of the saved resume.
-  const skills = findings.filter(row => row.state === 'match');
+  const skills = findings.filter(row => row.state === 'match' && !row.countChoice);
   const toCheck = result.conditions.filter(row => result.marks.get(conditionId(row)) === 'prepare');
   const reminder = [toCheck.length ? t('需准备') + ' · ' + toCheck.map(row => row.label).join(' / ') : '',
-    unknown.length ? t('先核对岗位原文中的实践要求，再决定是否推进。') + '\n' + list(unknown) : ''].filter(Boolean).join('\n');
+    unknown.length ? t('先核对岗位原文中的实践要求，再决定是否推进。') + '\n' + list(unknown) : '',
+    ...result.nodes.gaps.filter(row => row.countChoice).map(row => countChoiceLabel(row.countChoice!) + ' · ' + row.label)].filter(Boolean).join('\n');
   const clues = findings.filter(row => row.state === 'check');
   if (action === 'resume') {
     const example = experience.find(row => row.state === 'match')?.evidence[0]?.text;
@@ -104,7 +106,7 @@ export function prepare(result: Analysis, action: Preparation): string {
       gaps.length ? t('核对 {skills}。有实际经验就补上场景和贡献，没有做过的内容留作面试准备。', { skills: list(gaps) }) : '',
     ].filter(Boolean).join('\n\n');
   }
-  const practice = gaps.length ? gaps : findings;
+  const practice = gaps.length ? gaps : findings.filter(row => !row.countChoice);
   const focus = practice[0]?.label;
   return [
     reminder,

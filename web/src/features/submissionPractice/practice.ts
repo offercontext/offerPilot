@@ -42,8 +42,11 @@ export function jobLines(row: Archive) {
 }
 
 export function linkedRequirement(topic: Topic, lines: string[]) {
-  const { skills } = compareEvidence(lines.join('\n'), { [topic.section]: [topic.line] });
-  const ref = skills.find(skill => !skill.optional) ?? skills[0];
+  // This isolated line is a practice topic, not proof that the entire
+  // archived resume meets a counted skill group.
+  const { skills } = compareEvidence(lines.join('\n'), { [topic.section]: [{ highlights: [topic.line] }] });
+  const individual = skills.filter(skill => !skill.countChoice);
+  const ref = individual.find(skill => !skill.optional) ?? individual[0];
   return ref ? lines.find(line => line.includes(ref.evidence[0].text)) ?? '' : '';
 }
 

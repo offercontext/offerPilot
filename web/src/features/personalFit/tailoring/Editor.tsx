@@ -7,7 +7,7 @@ import { Button, Checkbox } from 'antd';
 import { t } from '@/i18n';
 import type { ResumeEdit, TailoringSource } from '@/services/resumeTailoring';
 import { practiceQuestion } from '../analysis';
-import { termKey } from '../evidence';
+import { countChoiceLabel, termKey } from '../evidence';
 import {
   compareRequirements, describeDraft, resolveEdits, sections, type Clue, type Destination, type Requirement,
 } from './comparison';
@@ -118,6 +118,15 @@ function question(row: Requirement, clue?: Clue) {
 export function Editor({ row, source, choices, onChange, next }: {
   row: Requirement; source: TailoringSource; choices: Choices; onChange: (choice: Choice) => void; next?: () => void;
 }) {
+  if (row.countChoice) return <section className={css.editor} aria-label={t('逐条定制')}>
+    <header className={css.requirement} data-state={row.state}>
+      <h3>{row.label}</h3><span>{stateName(row)}</span>
+    </header>
+    <p className={css.quote}><span>{t('岗位原文')}</span>{row.jd}</p>
+    <p>{countChoiceLabel(row.countChoice)}</p>
+    <p>{t('只计有明确使用依据的不同选项；未核实不等于未掌握。')}</p>
+    <p>{t('如需补充，请选择有真实经历的具体选项。')}</p>
+  </section>;
   if (row.state === 'review') return <section className={css.editor} aria-label={t('逐条定制')}>
     <header className={css.requirement} data-state="review">
       <h3>{row.label}</h3><span>{stateName(row)}</span>

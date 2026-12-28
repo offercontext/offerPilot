@@ -44,7 +44,7 @@ function claims(content: ResumeContent) {
 
 function coverage(jd: string, content: ResumeContent) {
   const { projects, experience, skills, additional_text } = content;
-  return compareEvidence(jd, { projects, experience, skills, additional_text }).skills.filter(row => row.state === 'match');
+  return compareEvidence(jd, { projects, experience, skills, additional_text }).skills.filter(row => row.state === 'match' && !row.countChoice);
 }
 
 function Column({ title, lines }: { title: string; lines: string[] }) {

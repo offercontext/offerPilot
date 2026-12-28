@@ -8,6 +8,7 @@ import { ArchivedResume, ArchivedMaterial } from '../interviewReadiness/SavedSub
 import archiveStyles from '../interviewReadiness/InterviewReadinessCenter.module.css';
 import { makeSelection, materialLabel, reviewRows } from './review';
 import { ConditionSummary } from '../personalFit/Conditions';
+import { countChoiceLabel } from '../personalFit/evidence';
 import css from './Plan.module.css';
 
 const ResumeExportModal = lazy(() => import('@/components/ResumeExportModal'));
@@ -31,10 +32,11 @@ function Coverage({ item }: { item: Candidate }) {
         <div className={css.track}><div style={{ width: (count / group.length * 100) + '%' }} /></div>
         {group.map(row => <details key={row.key} className={css.requirement}>
           <summary><strong>{row.choice ? t('任选一项') + ' · ' + row.choice : row.label}</strong>
-            <span data-state={row.state}>{row.current ? <><CheckCircleFilled aria-hidden /> {t('有经历回应')}</>
+            <span data-state={row.state}>{row.countChoice ? countChoiceLabel(row.countChoice) : row.state === 'covered' ? <><CheckCircleFilled aria-hidden /> {t('有经历回应')}</>
               : row.state === 'review' ? t('岗位要求待核对') : row.mention ? t('仅有提及') : t('未找到回应')}</span></summary>
           <p>{row.jd}</p>
-          {row.state === 'review' && <p>{t('这项实践要求暂不能自动判断，请核对原文，不代表缺少经历。')}</p>}
+          {row.countChoice && <p>{countChoiceLabel(row.countChoice)} · {t('只计有明确使用依据的不同选项；未核实不等于未掌握。')}</p>}
+          {row.state === 'review' && !row.countChoice && <p>{t('这项实践要求暂不能自动判断，请核对原文，不代表缺少经历。')}</p>}
           {(row.current || row.mention) && <blockquote>{row.current?.text ?? row.mention}</blockquote>}
         </details>)}
       </div>;

@@ -169,3 +169,17 @@ it('keeps unparsed practice requirements distinct from missing experience withou
   expect(btn('确认已投递并归档').disabled).toBe(true);
   expect(api.write).not.toHaveBeenCalled();
 });
+
+it('shows the real counted floor and progress without changing the confirmation gate', async () => {
+  const clause = '精通 Java、Go、Python 中至少两种';
+  const jd = clause + '。';
+  api.read.mockResolvedValue({ ...plan, candidate: { ...plan.candidate!, jd_text: jd } });
+  await act(async () => root.render(<QueryClientProvider client={client}>
+    <Surface mode="current" target={{ ...job, jd }} />
+  </QueryClientProvider>));
+  const row = [...document.querySelectorAll('details')].find(node => node.querySelector('summary')?.textContent?.includes(clause))!;
+  expect(row.querySelector('summary')?.textContent).toContain('至少 2 项 · 已有 1 项实践依据');
+  expect(row.textContent).not.toContain('任选一项');
+  expect(btn('确认已投递并归档').disabled).toBe(true);
+  expect(api.write).not.toHaveBeenCalled();
+});

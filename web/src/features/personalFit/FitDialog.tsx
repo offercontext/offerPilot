@@ -18,7 +18,7 @@ import { projectCitations } from './reviewCitations';
 import { currentPriorities } from './priorities';
 import { Conditions, conditionStatus } from './Conditions';
 import type { Marks } from './qualifications';
-import type { Citation, Finding } from './evidence';
+import { countChoiceLabel, type Citation, type Finding } from './evidence';
 import { useTailoring } from './tailoring/TailoringHost';
 import styles from './FitDialog.module.css';
 
@@ -168,11 +168,12 @@ function Evidence({ items, dimension, jd, change }: { items: Finding[]; dimensio
   };
   return <>
     {items.length === 0 && <p>{empty[dimension]}</p>}
-    {items.map(({ label, note, state, evidence, question, choice, optional }, index) => {
+    {items.map(({ label, note, state, evidence, question, choice, countChoice, optional }, index) => {
       const extra = optional && dimension === 'gaps';
       const Icon = extra ? BulbOutlined : stateIcons[state];
       return <article key={index} className={styles.item} data-tone={extra ? 'action' : state}>
         <h4><Icon aria-hidden />{label}<small>{extra ? t('加分或备选') : statusLabel(state)}</small></h4>
+        {countChoice && <p>{countChoiceLabel(countChoice)}</p>}
         {choice && <p>{t('任选一项')} · {choice}</p>}
         <p>{note}</p>
         {evidence.map((ref, i) => <blockquote key={i}>

@@ -311,3 +311,69 @@ describe('job skill requirements independent of resume tags', () => {
     expect(tagsOnly.find(x => x.label === 'AcmeQL')?.state).toBe('mention');
   });
 });
+
+describe('explicit counted choices from the original JD', () => {
+  const two = '精通 Java、Go、Python 中至少两种';
+  const bracket = '熟练掌握至少两门后端编程语言（Java/Rust/C++ 均可）';
+  const count = (jd: string, content: ResumeContent) => {
+    const result = analyze(jd, content);
+    const group = [...result.nodes.skills, ...result.nodes.gaps].find(row => row.countChoice);
+    const tailored = compareRequirements({ title: '示例', content, jd, hints: [] });
+    expect(reviewRows({ content, jd_text: jd, resume_title: '示例' } as Candidate)).toEqual(tailored);
+    expect(tailored.find(row => row.countChoice)?.countChoice).toEqual(group?.countChoice);
+    return { group, result, tailored };
+  };
+  it.each([two, bracket])('counts two distinct practical languages without an invented third requirement: %s', jd => {
+    const options = jd === two ? ['Java', 'Go', 'Python'] : ['Java', 'Rust', 'C++'];
+    for (const pair of [[0, 1], [0, 2], [1, 2]]) {
+      const content = { projects: [{ highlights: pair.map(i => '使用 ' + options[i] + ' 开发订单服务') }] };
+      const { group, result, tailored } = count(jd, content);
+      expect(group).toMatchObject({ label: jd, state: 'match', countChoice: { minimum: 2, matched: 2 } });
+      expect(result.nodes.gaps.filter(row => row.blocking)).toHaveLength(0);
+      expect(result.verdict).toBe('advance');
+      expect(tailored.filter(row => !row.optional)).toMatchObject([{ label: jd, state: 'covered' }]);
+    }
+    for (const highlights of [[], ['使用 Java 开发订单服务']]) {
+      const { group, result } = count(jd, { projects: [{ highlights }] });
+      expect(group).toMatchObject({ label: jd, state: 'check', blocking: true, countChoice: { minimum: 2, matched: highlights.length } });
+      expect(result.nodes.gaps.filter(row => row.blocking)).toEqual([group]);
+      expect(result.verdict).toBe('wait');
+    }
+  });
+  it('keeps strong evidence regardless of bullet order, and distinguishes aliases, tags and raw text', () => {
+    const stack = '技术栈：Java、Python（已上线）';
+    const java = '使用 Java 实现任务队列，技术栈另列 Python';
+    const python = '使用 Python 编写回归脚本';
+    const run = (highlights: string[], skills: string[] = [], raw_text?: string) =>
+      count(two, { projects: [{ highlights }], skills, raw_text });
+    expect(run([stack]).group?.countChoice?.matched).toBe(0);
+    expect(run([java], ['Python'], '项目经历：使用 Python 编写脚本').group?.countChoice?.matched).toBe(1);
+    expect(run([stack, java, python]).group?.countChoice?.matched).toBe(2);
+    expect(run([python, java, stack]).group?.countChoice?.matched).toBe(2);
+    expect(run(['使用 Go 开发服务', '使用 Golang 编写服务'], ['Python']).group?.countChoice?.matched).toBe(1);
+    expect(count(two, { projects: [{ highlights: ['使用 Java 开发订单', '使用 Go 构建网关'] }],
+      additional_text: '使用 Python 编写回归脚本' }).group?.countChoice?.matched).toBe(3);
+    const unknown = '有 Kafka、断点恢复中至少一项实践经验';
+    expect(analyze(unknown, { projects: [{ highlights: ['使用 Kafka 开发服务'] }] }).nodes.gaps)
+      .toMatchObject([{ label: unknown, unresolved: true, blocking: false }]);
+  });
+  it('preserves a separately required skill and keeps true conjunctions', () => {
+    const content = { projects: [{ highlights: ['使用 Java 开发订单', '使用 Python 编写脚本'] }] };
+    for (const jd of [two + '。另需 Kafka。', two + '，Kafka 必须掌握。', '2）' + two + '，Kafka 必须掌握。', two + '。' + two + '。必须掌握 Kafka。']) {
+      const { result, group, tailored } = count(jd, content);
+      expect(group?.state).toBe('match');
+      expect(tailored.filter(row => row.countChoice)).toHaveLength(1);
+      expect(result.nodes.gaps.filter(row => row.blocking).map(row => row.label)).toEqual(['Kafka']);
+      expect(tailored.find(row => row.label === 'Kafka')?.optional).toBe(false);
+    }
+    expect(analyze('掌握 Java、Go 和 Python。', content).nodes.gaps.filter(row => row.blocking).map(row => row.label)).toEqual(['Go']);
+  });
+  it.each(['有 Kafka、Redis 中的至少一项实践经验', '有 Kafka 或 Redis 中的至少一项实践经验', '有 Kafka、Redis 中至少一项实践经验'])('honors the explicit practice minimum regardless of separator: %s', jd => {
+    const { group, result } = count(jd, { projects: [{ highlights: ['使用 Kafka 实现消息队列'] }] });
+    expect(group).toMatchObject({ label: jd, state: 'match', countChoice: { minimum: 1, matched: 1 } });
+    expect(result.nodes.gaps.filter(row => row.blocking)).toHaveLength(0);
+    expect(result.verdict).toBe('advance');
+    expect(count(jd, { skills: ['Kafka'] }).group?.state).toBe('check');
+    expect(count(jd + '。必须掌握 Redis。', { projects: [{ highlights: ['使用 Kafka 实现消息队列'] }] }).result.nodes.gaps.filter(row => row.blocking).map(row => row.label)).toEqual(['Redis']);
+  });
+});

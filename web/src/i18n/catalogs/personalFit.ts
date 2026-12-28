@@ -1,6 +1,10 @@
 export default {
   "personalFit.check": "Verify",
   "岗位要求待核对": "Verify job requirement",
+  "至少 {minimum} 项 · 已有 {matched} 项实践依据": "At least {minimum} required · {matched} with evidence of use",
+  "只计有明确使用依据的不同选项；未核实不等于未掌握。": "Only distinct options with clear evidence of use are counted. Unverified does not mean unskilled.",
+  "请核对其余选项中真实做过的经历。": "Review actual experience with the remaining options.",
+  "如需补充，请选择有真实经历的具体选项。": "To add evidence, choose an individual option you have actually used.",
   "这项实践要求暂不能自动判断，请核对原文，不代表缺少经历。": "This practical experience requirement needs clarification. It does not establish a gap in your experience.",
   "先核对岗位原文中的实践要求，再决定是否推进。": "Clarify the practice requirement in the job description before deciding.",
   "请问岗位原文中「{requirement}」具体认可哪些项目实践？": "What project experience would meet this requirement: {requirement}?",

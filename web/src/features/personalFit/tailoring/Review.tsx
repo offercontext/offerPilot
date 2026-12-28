@@ -5,6 +5,7 @@ import type { Resume } from '@/types/resume';
 import type { TailoringSource } from '@/services/resumeTailoring';
 import { practiceQuestion } from '../analysis';
 import { ConditionSummary } from '../Conditions';
+import { countChoiceLabel } from '../evidence';
 import { compareRequirements, previewEdits, type Requirement } from './comparison';
 import { clueName, destination, type Choices } from './Editor';
 import css from './Workspace.module.css';
@@ -52,6 +53,7 @@ export default function Review({ source, rows, choices, extra, saved }: Props) {
     </section>
     <ConditionSummary jd={source.jd} content={content} />
     <div className={css.outcome}>
+      {compared.filter(row => row.countChoice).map(row => <p key={row.key}><strong>{countChoiceLabel(row.countChoice!)}</strong>{row.jd}</p>)}
       {!!gained.length && <p className={css.accepted}><strong>{t('新增回应')}</strong>{labels(gained)}</p>}
       {!!lost.length && <p role="alert"><strong>{t('修改后不再体现')}</strong>{labels(lost)}</p>}
       {!!verify.length && <p><strong>{t('岗位要求待核对')}</strong>{labels(verify)}</p>}
