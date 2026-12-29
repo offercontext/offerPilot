@@ -1,0 +1,157 @@
+README.md
+  s_7595f860a4fe65::t_ada21f4b587f38 90,102
+tests/test_knowledge_kv1_03_acceptance_profile.py
+  s_7595f860a4fe65::t_9574c8bcad3dcc 11,82
+tests/test_gate_scripts.py
+  s_7595f860a4fe65::t_2eec03a3922a68 11,21-25,381,446-448,457,493
+  s_7595f860a4fe65::t_9574c8bcad3dcc 71-72,87,91,110,248-249,265,378-379,404,414,481-482,484,486,521,550-551
+docs/architecture/decisions/0014-meter-official-real-ai-verification.md
+  s_7595f860a4fe65::t_ada21f4b587f38 10
+docs/architecture/harness-evaluation-design.md
+  s_7595f860a4fe65::t_ada21f4b587f38 20,36,87,253,260-264
+src/offerpilot/evaluation/core_external.py
+  s_7595f860a4fe65::t_92a0c19715ac1b 82-84,122
+docs/p0-release-checklist.md
+  s_7595f860a4fe65::t_ada21f4b587f38 20,40,57,60
+scripts/release-gate.sh
+  s_7595f860a4fe65::t_0aae46f4c1d044 80-82
+  s_7595f860a4fe65::t_2e049590ef2f06 101,104,122,124
+docs/architecture/decisions/0005-knowledge-one-time-destructive-reset.md
+  s_7595f860a4fe65::t_ada21f4b587f38 14,52
+docs/architecture/code-map/settings-desktop.md
+  s_7595f860a4fe65::t_3c85e50572c3d7 44
+src/offerpilot/cli.py
+  s_7595f860a4fe65::t_2043a5a051d84c 109,611,754,836
+docs/architecture/external-agent-mcp.md
+  s_7595f860a4fe65::t_f3e945514f6282 14-15
+  s_7595f860a4fe65::t_ada21f4b587f38 11,23,44,56,69,76,106,142
+docs/architecture/harness-p0-development.md
+  s_7595f860a4fe65::t_ada21f4b587f38 23-25
+CLAUDE.md
+  s_7595f860a4fe65::t_ada21f4b587f38 29
+docs/architecture/harness-targeted-offline-driver.md
+  s_7595f860a4fe65::t_ada21f4b587f38 10,16,43
+scripts/evaluation_subject/baseline_history.py
+  s_7595f860a4fe65::t_c515e92fb27aea 151
+docs/python-rewrite-contract.md
+  s_7595f860a4fe65::t_3c85e50572c3d7 232-234,239-240,242-243,261-263
+src/offerpilot/evaluation/core_refresh_history.py
+  s_7595f860a4fe65::t_c515e92fb27aea 11,85-88,92
+tests/test_cutover_files.py
+  s_7595f860a4fe65::t_9574c8bcad3dcc 15,32,93,98,103,107,112,127-128,154,158,198-199
+AGENTS.md
+  s_7595f860a4fe65::t_ada21f4b587f38 86
+docs/BUGS.md
+  s_7595f860a4fe65::t_0aae46f4c1d044 8-17
+tests/test_complete_pytest_shards.py
+  s_7595f860a4fe65::t_9574c8bcad3dcc 246
+docs/architecture/decisions/0016-expose-scoped-external-agent-mcp.md
+  s_7595f860a4fe65::t_ada21f4b587f38 18,21
+tests/evaluation/test_external_reports.py
+  s_7595f860a4fe65::t_92a0c19715ac1b 82-88
+docs/architecture/harness-core-operations.md
+  s_7595f860a4fe65::t_ada21f4b587f38 20,28-32,59,68-70,81,100-102,126-127,138
+  s_7595f860a4fe65::t_7cead2c96fb316 61-63
+tests/evaluation/test_core_refresh_history.py
+  s_7595f860a4fe65::t_1af5b98f262e30 26,71-72
+pyproject.toml
+  s_7595f860a4fe65::t_2043a5a051d84c 29
+plugins/dsh-offerpilot/README.md
+  s_7595f860a4fe65::t_ada21f4b587f38 8,16-17,54,65
+desktop/browser-cleanup-diagnostic/test_diagnostic.py
+  s_7595f860a4fe65::t_9574c8bcad3dcc 291,304,335
+README.en.md
+  s_7595f860a4fe65::t_ada21f4b587f38 90,102
+docs/architecture/decisions/0002-knowledge-v1-source-evidence-scope.md
+  s_7595f860a4fe65::t_ada21f4b587f38 32
+docs/architecture/code-map/pilot-runtime.md
+  s_7595f860a4fe65::t_ada21f4b587f38 18
+tests/test_cli.py
+  s_7595f860a4fe65::t_f71a69d4c5eb65 59
+docs/architecture/harness-baseline-refresh.md
+  s_7595f860a4fe65::t_ada21f4b587f38 8,12-13,27,37,44
+voice-runtime/README.md
+  s_7595f860a4fe65::t_ada21f4b587f38 22
+docs/architecture/desktop-validation.md
+  s_7595f860a4fe65::t_ada21f4b587f38 77
+.dockerignore
+  s_7595f860a4fe65::t_15297c3617a531 2-3
+.gitignore
+  s_7595f860a4fe65::t_50beeac4e0115c 10
+Dockerfile
+  s_7595f860a4fe65::t_9599a43f6aa96f 25,32
+desktop/browser-cleanup-diagnostic/run.py
+  s_7595f860a4fe65::t_f0bc9e160740a0 183-184,373
+docs/product-manual/产品说明书.md
+  s_7595f860a4fe65::t_04f3ef4c37a121 559
+plugins/dsh-offerpilot/connection.js
+  s_7595f860a4fe65::t_b262edf4285f4c 5,36
+scripts/application-jd-real-ai-browser-harness.ps1
+  s_7595f860a4fe65::t_37ad337e374bf4 853
+scripts/docker-smoke.ps1
+  s_7595f860a4fe65::t_e5696b2ab41d3d 10
+scripts/docker-smoke.sh
+  s_7595f860a4fe65::t_981e48bf689f53 8
+scripts/external-agent-acceptance.py
+  s_7595f860a4fe65::t_c22ed823e26ebb 113
+scripts/full_real_ai_verify.py
+  s_7595f860a4fe65::t_c5c04ff79af239 536
+scripts/install-gate.ps1
+  s_7595f860a4fe65::t_757e92987ecd41 18,26-28,30,45
+scripts/install-gate.sh
+  s_7595f860a4fe65::t_3696ab339239e9 29,32,35,39-40
+scripts/install.sh
+  s_7595f860a4fe65::t_c38d20858af6e8 7,13,30-33,35
+scripts/interview-preparation-real-ai-browser-harness.ps1
+  s_7595f860a4fe65::t_4d101d3fb8eed7 45
+scripts/interview-story-real-ai-browser-harness.ps1
+  s_7595f860a4fe65::t_62e2e8e4a65f69 81,1128,1130
+scripts/local-smoke.ps1
+  s_7595f860a4fe65::t_7e9b9632eb2a8a 40,72,83
+scripts/local-smoke.sh
+  s_7595f860a4fe65::t_e0912b32f7c0fc 45,57
+scripts/mock-interview-real-ai-browser-harness.ps1
+  s_7595f860a4fe65::t_3dc252341ddd81 139
+scripts/offer-negotiation-real-ai-browser-harness.ps1
+  s_7595f860a4fe65::t_b7a1448d51c9d3 249
+scripts/pilot-real-ai-browser-harness.ps1
+  s_7595f860a4fe65::t_cddfd9243b8e1c 48
+scripts/real_ai_control/child.py
+  s_7595f860a4fe65::t_94953591abb779 240,256
+scripts/release-gate.ps1
+  s_7595f860a4fe65::t_40d5f7a4033aab 39,74,78,99,102
+src/offerpilot/ai/client.py
+  s_7595f860a4fe65::t_f3752a9825c04b 83,292,332
+src/offerpilot/evaluation/reporting.py
+  s_7595f860a4fe65::t_8d8f32b7acb0aa 74
+src/offerpilot/external_agents/server.py
+  s_7595f860a4fe65::t_960d9f4c6ffc4b 129
+src/offerpilot/external_agents/service.py
+  s_7595f860a4fe65::t_ff1970f74e7d3e 394
+src/offerpilot/knowledge/reset.py
+  s_7595f860a4fe65::t_b23ba6f87debd2 8
+src/offerpilot/pilot_runtime/service.py
+  s_7595f860a4fe65::t_347f4f871582d5 7922
+tests/test_chat_api.py
+  s_7595f860a4fe65::t_b3ce2c8ff8714b 9943
+tests/test_external_agents_stdio.py
+  s_7595f860a4fe65::t_a19864d1469427 86
+web/tests/memory-profile/run.mjs
+  s_7595f860a4fe65::t_61d713883427de 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "919efdb781b04d5636a736de77839126f87de705",
+  "prompts": {},
+  "sessions": {
+    "s_7595f860a4fe65": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c218-5256-7d23-ab0a-5ba636de7513",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wuboxin <wuboxin@xiaohongshu.com>"
+    }
+  }
+}
