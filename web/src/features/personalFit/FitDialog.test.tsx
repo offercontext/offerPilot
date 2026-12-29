@@ -157,6 +157,24 @@ it('shows one general language requirement rather than gaps for examples', async
   expect(write).not.toHaveBeenCalled();
 });
 
+it('shows open suffix language evidence from the actual use, with Kafka independent', async () => {
+  api.listConfirmedMemory.mockResolvedValue([]);
+  const jd = '熟悉Go/Python/Java/JavaScript/TypeScript等至少一门语言；另需 Kafka';
+  await render({ jd, resumes: [{ ...resume, content_json: { projects: [{ highlights: [
+    '技术栈：Python（内部工具已上线）', '使用 Python 实现文件对账',
+  ] }] } }] });
+  await waitFor('建议观望');
+  await click('技能匹配 ·');
+  expect(body()).toContain('至少一门编程语言');
+  expect(body()).toContain('使用 Python 实现文件对账');
+  expect(body()).toContain('熟悉Go/Python/Java/JavaScript/TypeScript等至少一门语言');
+  await click('能力缺口 ·');
+  const cards = [...document.querySelectorAll('article')];
+  expect(cards).toHaveLength(1);
+  expect(cards[0].querySelector('h4')?.textContent).toContain('Kafka');
+  expect(write).not.toHaveBeenCalled();
+});
+
 it('separates evidence and drafts, never hands personal text to another task, and copies only on request', async () => {
   await render();
   await waitFor('谨慎考虑');

@@ -192,6 +192,43 @@ describe('role requirements beyond skill hits', () => {
     check({ projects: [{ highlights: ['正在学习 Java'] }] }, 'wait', 'missing');
     check({}, 'wait', 'missing');
   });
+  it.each([
+    '掌握至少一门编程语言，例如 Java、Python 等；另需 Kafka',
+    '熟悉Go/Python/Java/JavaScript/TypeScript等至少一门语言；另需 Kafka',
+    '另需 Kafka，熟悉 Go、Python、Java、JavaScript、TypeScript 等至少一种编程语言',
+    '熟悉 Go/Python/Java/JavaScript/TypeScript 等至少一门语言，Kafka 必须掌握',
+  ])('preserves open language evidence independent of order, source and Kafka: %s', jd => {
+    const stack = '技术栈：Python（内部工具已上线）';
+    const action = '使用 Python 实现文件对账';
+    const check = (content: ResumeContent, state: string, evidence?: string) => {
+      const result = analyze(jd, content);
+      const findings = [...result.nodes.skills, ...result.nodes.gaps];
+      const language = findings.find(row => row.label === '至少一门编程语言');
+      expect(findings.map(row => row.label).sort()).toEqual(['Kafka', '至少一门编程语言'].sort());
+      expect(language?.optional).toBe(false);
+      if (evidence) {
+        expect(language?.evidence[1]?.text).toBe(evidence);
+        expect(jd).toContain(language?.evidence[0]?.text);
+      }
+      expect(result.nodes.gaps.find(row => row.label === 'Kafka')?.blocking).toBe(true);
+      const tailored = compareRequirements({ title: '示例', content, hints: [], jd });
+      expect(tailored.find(row => row.label === '至少一门编程语言')?.state).toBe(state);
+      expect(reviewRows({ content, jd_text: jd } as Candidate)).toEqual(tailored);
+    };
+    check({ projects: [{ highlights: [stack, action] }] }, 'covered', action);
+    check({ projects: [{ highlights: [action, stack] }] }, 'covered', action);
+    check({ projects: [{ highlights: [stack], description: action }] }, 'mention', action);
+    check({ projects: [{ highlights: [stack] }] }, 'mention');
+    check({ skills: ['Python'] }, 'mention');
+    check({ projects: [{ highlights: ['用 Rust 开发订单服务'] }] }, 'covered', '用 Rust 开发订单服务');
+    const raw = '项目经历：使用 Python 实现文件对账';
+    const rawContent = { raw_text: raw };
+    const rawLanguage = analyze(jd, rawContent).nodes.skills.find(row => row.label === '至少一门编程语言');
+    expect(rawLanguage).toMatchObject({ state: 'check', evidence: [{ source: 'jd' }, { source: 'raw_text', text: raw }] });
+    expect(compareRequirements({ title: '示例', content: rawContent, hints: [], jd }).find(x => x.label === '至少一门编程语言')?.state).not.toBe('covered');
+    expect(analyze(jd, { projects: [{ highlights: [stack, action, '用 Kafka 实现消息投递'] }] }).nodes.gaps.filter(x => x.blocking)).toEqual([]);
+    expect(analyze('熟悉 Go、Python、Java、JavaScript、TypeScript 中至少一种语言', { projects: [{ highlights: ['用 Rust 开发订单服务'] }] }).verdict).toBe('wait');
+  });
   it('keeps an explicit named requirement outside an illustrative list and preserves closed choices', () => {
     const content: ResumeContent = { projects: [{ highlights: ['用 Kotlin 开发订单服务'] }] };
     const jd = '另需 Kafka，掌握至少一门编程语言的基础使用，如 Python、JavaScript、Java 等。';

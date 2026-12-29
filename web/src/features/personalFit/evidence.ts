@@ -133,6 +133,7 @@ function savedTerms(content: ResumeContent, skills: unknown[], pattern: RegExp[]
   const proof = new Map<string, Citation>();
   const mentions = new Map<string, Citation>();
   const direct = new Map<string, Citation>();
+  const language = new Map<string, Citation>();
   function read(source: Citation['source'], value: unknown, item?: number, line?: number, exportable = false) {
     if (typeof value !== 'string') return;
     for (const { key, label, evidence } of scanResume(value, source, pattern)) {
@@ -148,6 +149,13 @@ function savedTerms(content: ResumeContent, skills: unknown[], pattern: RegExp[]
       // contextual stack list. Preserve a later strong citation even if an
       // earlier generic proof already owns this canonical skill key.
       if (map === proof && exportable && directUse(key, citation, label) && !direct.has(key)) direct.set(key, citation);
+      // Open language requirements accept actual use in descriptions and keep
+      // uploaded-only evidence pending. Choose qualifying evidence before the
+      // generic first-citation projection, preferring any structured source.
+      if (map === proof && languageUse(key, citation)) {
+        const previous = language.get(key);
+        if (!previous || previous.source === 'raw_text' && citation.source !== 'raw_text') language.set(key, citation);
+      }
     }
   }
   for (const source of ['projects', 'experience'] as const) {
@@ -169,7 +177,7 @@ function savedTerms(content: ResumeContent, skills: unknown[], pattern: RegExp[]
   }
   for (const value of skills) read('skills', value);
   read('raw_text', content.raw_text);
-  return { proof, mentions, direct };
+  return { proof, mentions, direct, language };
 }
 
 // An explicitly open programming-language example is one requirement, not a
@@ -188,13 +196,13 @@ function directUse(name: string, citation: Citation, label = name) {
   return new RegExp(String.raw`(?:使用|用|采用|基于|通过|以|\b(?:used|using|in|with)\b)\s*` + term +
     '|' + term + String.raw`\s*(?:开发|实现|编写|构建|编程|维护)`, 'i').test(citation.text);
 }
-function addLanguageEvidence(proof: Map<string, Citation>, mentions: Map<string, Citation>, replace = false) {
+function addLanguageEvidence(proof: Map<string, Citation>, mentions: Map<string, Citation>, language: Map<string, Citation>, replace = false) {
   const key = termKey(anyLanguageLabel());
   if (replace) {
     proof.delete(key);
     mentions.delete(key);
   }
-  const examples = [...proof].filter(([name, citation]) => languageUse(name, citation));
+  const examples = [...language];
   const example = examples.find(([, citation]) => citation.source !== 'raw_text') ?? examples[0];
   if (example) proof.set(key, example[1]);
   const mention = [...mentions, ...proof].find(([name]) => languageKeys.test(name));
@@ -209,9 +217,22 @@ function openLanguageClauses(line: string) {
     languageExample + String.raw`)(?:\s*[、，,]\s*(?:` + languageExample +
     String.raw`))*(?:\s*等(?=\s*(?:[，,]|$))|(?=\s*(?:$|[，,]\s*(?:另需|还需|必须|要求|需要|熟悉|掌握|具备)))))`, 'gi',
   );
+  // An employer can put the bounded examples before the explicit open floor.
+  // Bare “语言” is accepted only when every example is a known language;
+  // never treat a runtime/framework, a closed 中 list, or a separate must-have
+  // as an interchangeable programming language.
+  const suffix = new RegExp(
+    String.raw`(?:^|[，,])\s*((?:另需\s*)?(?:熟练\s*)?(?:掌握|熟悉|精通|了解)\s*(` +
+    languageExample + String.raw`(?:\s*[/／、，,]\s*` + languageExample +
+    String.raw`)+)\s*等\s*至少\s*一[门种]\s*(?:编程)?语言)(?=\s*(?:[，,]|$))`, 'gi',
+  );
+  const suffixHits = [...line.matchAll(suffix)].filter(hit =>
+    hit[2].split(/\s*[/／、，,]\s*/).every(label => languageKeys.test(termKey(label))));
+  const hits = [...line.matchAll(pattern), ...suffixHits].sort((a, b) => a.index! - b.index!);
   const parts: { text: string; open: boolean }[] = [];
   let offset = 0;
-  for (const hit of line.matchAll(pattern)) {
+  for (const hit of hits) {
+    if (hit.index! < offset) continue;
     const start = hit.index!;
     if (start > offset) parts.push({ text: line.slice(offset, start), open: false });
     parts.push({ text: hit[1], open: true });
@@ -225,8 +246,8 @@ function openLanguageClauses(line: string) {
 export function clueMatcher(jd: string, selected: string[]) {
   const pattern = vocabulary(jd, selected);
   return (text: string, raw: boolean) => {
-    const { proof, mentions } = savedTerms(raw ? { raw_text: text } : { projects: [text] }, [], pattern);
-    addLanguageEvidence(proof, mentions);
+    const { proof, mentions, language } = savedTerms(raw ? { raw_text: text } : { projects: [text] }, [], pattern);
+    addLanguageEvidence(proof, mentions, language);
     return proof.keys();
   };
 }
@@ -346,7 +367,7 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
   const names = content.skills && typeof content.skills === 'object' ? Object.values(content.skills).flat() : [content.skills];
   const jdPatterns = vocabulary(jd);
   const pattern = selected.length ? vocabulary(jd, selected) : jdPatterns;
-  const { proof, mentions, direct } = savedTerms(content, names, pattern);
+  const { proof, mentions, direct, language } = savedTerms(content, names, pattern);
   const cited = (citations?.excerpts ?? []).filter(text => jd.includes(text)).map(text => ({
     text, keys: new Set(scan(text, 'jd', pattern).map(hit => hit.key)),
   }));
@@ -395,7 +416,7 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
       if (options) { addCount(segment, options, minimum!); continue; }
       for (const { text, open } of openLanguageClauses(segment)) {
         if (open) {
-          addLanguageEvidence(proof, mentions, true);
+          addLanguageEvidence(proof, mentions, language, true);
           const label = anyLanguageLabel();
           const key = termKey(label);
           const evidence: Citation = { source: 'jd', text };
