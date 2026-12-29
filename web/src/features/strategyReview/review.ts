@@ -122,7 +122,7 @@ function mayStillBeWaiting({ app, result }: Outcome) {
   return !(['written_test', 'interview'].includes(app.status) && ['applied', 'screening'].includes(result.stage));
 }
 
-function suggest(outcomes: Outcome[], interviews: Interview[], missing: Submission[]): Step | undefined {
+function suggest(outcomes: Outcome[], interviews: Interview[], submissions: Submission[], missing: Submission[]): Step | undefined {
   const focus = recurring(outcomes);
   if (focus) return focus;
   const notes = interviews.filter(row => !row.event.has_note);
@@ -145,9 +145,24 @@ function suggest(outcomes: Outcome[], interviews: Interview[], missing: Submissi
   const track = (id: number, at: string) => activity.set(id, Math.max(activity.get(id) ?? -Infinity, Date.parse(at)));
   for (const row of outcomes) if (row.result.result !== 'no_response') track(row.app.id, row.result.occurred_at);
   for (const row of interviews) track(row.app.id, row.event.scheduled_at);
-  for (const row of missing) track(row.app.id, row.archive.submitted_at);
+  const submitted = new Map<number, number>();
+  for (const row of submissions) submitted.set(row.app.id, Math.max(submitted.get(row.app.id) ?? -Infinity, Date.parse(row.archive.submitted_at)));
+  // A later explicit wait for this same archive and stage replaces only
+  // the action's evidence, not the earlier recorded outcomes. A different
+  // stage, a different application or a different interview event may
+  // represent an independent wait. Unknown interview identity proves nothing.
+  const latestWait = new Map<string, number>();
+  const waitKey = (row: Outcome) => JSON.stringify([row.app.id, row.archive.id, row.result.stage,
+    row.result.stage === 'interview' ? row.result.interview_event_id ?? 'record:' + row.result.id : null]);
+  for (const row of outcomes) {
+    if (row.result.result !== 'no_response') continue;
+    const key = waitKey(row);
+    latestWait.set(key, Math.max(latestWait.get(key) ?? -Infinity, Date.parse(row.result.occurred_at)));
+  }
   const waiting = outcomes.filter(row => mayStillBeWaiting(row)
-    && (activity.get(row.app.id) ?? -Infinity) < Date.parse(row.result.occurred_at));
+    && (activity.get(row.app.id) ?? -Infinity) < Date.parse(row.result.occurred_at)
+    && (submitted.get(row.app.id) ?? -Infinity) <= Date.parse(row.result.occurred_at)
+    && Date.parse(row.result.occurred_at) === latestWait.get(waitKey(row)));
   if (waiting.length) return {
     kind: 'follow', facts: waiting, title: t('核对历史等待记录'),
     basis: t('{n} 个岗位有明确的「暂无回复」记录，请核实最新状态。', { n: jobCount(waiting) }),
@@ -218,5 +233,5 @@ export function deriveReview(data: ReviewData, apps: Application[], direction: s
   const missing = submissions.filter(item => !item.archive.outcomes.length);
   const earlier = outcomes.filter(row => !row.archive.in_period).length;
   const jobs = jobCount(submissions);
-  return { submissions, interviews, outcomes, missing, earlier, jobs, step: suggest(outcomes, interviews, missing) };
+  return { submissions, interviews, outcomes, missing, earlier, jobs, step: suggest(outcomes, interviews, submissions, missing) };
 }

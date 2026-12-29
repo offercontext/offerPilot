@@ -135,6 +135,42 @@ describe('next experiment based only on attributable history', () => {
     expect(review([resolved]).outcomes).toHaveLength(2);
     expect(review([archive(2, 2, outcome(4, { result: 'withdrawn' }))]).step?.kind).toBe('inspect');
   });
+  it('uses only the latest same-stage waiting record as action evidence, but retains all history', () => {
+    const first = outcome(1, { result: 'no_response', stage: 'screening' });
+    const newer = outcome(2, { result: 'no_response', stage: 'screening', occurred_at: '2026-11-20T04:00:00Z' });
+    const other = outcome(3, { result: 'no_response', stage: 'screening' });
+    const result = deriveReview(sample([archive(1, 2, first, newer), archive(2, 5, other)]),
+      [...apps, { ...apps[1], id: 5 }], '');
+    expect(result.outcomes.map(row => row.result.id)).toEqual([2, 3, 1]);
+    expect(result.step?.kind).toBe('follow');
+    expect(result.step?.facts.flatMap(row => row.kind === 'outcome' ? [row.result.id] : [])).toEqual([2, 3]);
+  });
+  it('does not recommend following an old wait after a newer submission already has a wait record', () => {
+    const older = archive(1, 2, outcome(1, { stage: 'screening', result: 'no_response' }));
+    const latest = { ...archive(2, 2, outcome(2, { stage: 'screening', result: 'no_response', occurred_at: '2026-11-23T10:00:00Z' })),
+      submitted_at: '2026-11-21T10:00:00Z' };
+    const result = deriveReview(sample([older, latest]), apps, '');
+    expect(result.outcomes.map(row => row.result.id)).toEqual([2, 1]);
+    expect(result.submissions.map(row => row.archive.id)).toEqual([1, 2]);
+    expect(result.step?.kind).toBe('follow');
+    expect(result.step?.facts.flatMap(row => row.kind === 'outcome' ? [row.archive.id] : [])).toEqual([2]);
+    expect(rehearsalSources(result.step)).toEqual([]);
+  });
+  it('does not treat a later wait at a different stage as proof that the earlier record was updated', () => {
+    const first = outcome(1, { result: 'no_response', stage: 'screening' });
+    const later = outcome(2, { result: 'no_response', stage: 'interview', occurred_at: '2026-11-20T04:00:00Z' });
+    const result = deriveReview(sample([archive(1, 2, first, later)]), apps, '');
+    expect(result.step?.facts.flatMap(row => row.kind === 'outcome' ? [row.result.id] : [])).toEqual([2, 1]);
+  });
+  it('keeps independent interview waits when the round differs or is unknown', () => {
+    const first = outcome(1, { result: 'no_response', interview_event_id: 10 });
+    const newer = outcome(2, { result: 'no_response', interview_event_id: 10, occurred_at: '2026-11-20T04:00:00Z' });
+    const different = outcome(3, { result: 'no_response', interview_event_id: 11 });
+    const unknown = outcome(4, { result: 'no_response', interview_event_id: null });
+    const result = deriveReview(sample([archive(1, 2, first, newer, different, unknown)]), apps, '');
+    expect(result.step?.facts.flatMap(row => row.kind === 'outcome' ? [row.result.id] : [])).toEqual([2, 4, 3]);
+    expect(result.outcomes).toHaveLength(4);
+  });
   it('does not suggest follow-up for an earlier stage once the application progressed', () => {
     const data = sample([archive(2, 2, outcome(3, { result: 'no_response', stage: 'screening' }))]);
     const current = apps.map(app => ({ ...app, status: 'interview' as const }));

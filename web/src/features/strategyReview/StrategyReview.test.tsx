@@ -273,3 +273,20 @@ it('retains the exact later-feedback practice sources when an older advance ente
     await act(async () => document.querySelector<HTMLButtonElement>('.ant-modal-close')!.click());
   }
 });
+
+it('recommends the current waiting record while keeping older reports accessible in result history', async () => {
+  const first = { ...record.outcomes[0], result: 'no_response', stage: 'screening' };
+  const latest = { ...first, id: 12, occurred_at: '2026-12-10T09:00:00Z' };
+  api.review.mockResolvedValue({ ...report, archives: [{ ...record, outcomes: [first, latest] }] });
+  await render([ { ...apps[0], status: 'applied' } ]);
+  await waitFor('核对历史等待记录');
+  await click('核对 1 条依据');
+  expect(body()).toContain('结果 #12');
+  expect(body()).not.toContain('结果 #9');
+  await act(async () => document.querySelector<HTMLButtonElement>('.ant-modal-close')!.click());
+  const historical = document.querySelector<HTMLButtonElement>('[data-result="no_response"]')!;
+  await act(async () => historical.click());
+  expect(body()).toContain('结果 #12');
+  expect(body()).toContain('结果 #9');
+  expect(button('选一份投递版练习')).toBeUndefined();
+});
