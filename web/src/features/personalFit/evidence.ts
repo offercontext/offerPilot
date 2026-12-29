@@ -65,12 +65,12 @@ function vocabulary(jd: string, selected: string[] = []) {
   return patterns;
 }
 
-function scan(text: string, source: Citation['source'], patterns: RegExp[]): Term[] {
+function scan(text: string, source: Citation['source'], patterns: RegExp[], resumeFragment = false): Term[] {
   const found: Term[] = [];
   for (const sentence of clauses(text)) {
     // Preserve an earlier, complete claim before a negation. Do not turn
     // subsequent items in a negated list into positive evidence.
-    const negation = sentence.search(excluded);
+    const negation = resumeFragment ? -1 : sentence.search(excluded);
     const end = negation < 0 ? sentence.length : Math.max(sentence.lastIndexOf(',', negation), sentence.lastIndexOf('，', negation));
     if (end <= 0) continue;
     const line = sentence.slice(0, end);
@@ -90,13 +90,52 @@ function scan(text: string, source: Citation['source'], patterns: RegExp[]): Ter
 const work = /开发|实现|维护|部署|上线|交付|完成|优化|负责|主导|使用|引入|搭建|治理|改造|排查|设计|参与|推动|策划|调研|分析|落地|实施|组织|制作|达成|增长|减少|降低|提升|管理|验证|编写|封装|\b(?:built|implemented|deployed|delivered|managed|designed|improved|reduced|launched|led|used|created|maintained|developed|optimized)\b/i;
 const intention = /求职目标|求职意向|感兴趣|有兴趣|想从事|希望从事|有意学习|未来计划|学习计划|interested in|career goal|aspiring/i;
 
+// Resume attribution differs from JD requirement scope. Keep original text,
+// stop at explicitly denied or others-only clauses, and resume only at a
+// separate, affirmative action (an explicit self-subject after others' work).
+// A comma in a negated enumeration is not itself evidence of another action.
+const resumeExclusion = new RegExp(excluded.source + String.raw`|未(?:实际|亲自|直接|独立)\s*(?:使用|接触|参与|负责|实践)`, 'gi');
+function deniedResumeFragment(text: string) {
+  return [...text.matchAll(resumeExclusion)].some(hit =>
+    hit[0].toLowerCase() !== 'not' || !/^\s+only\b/i.test(text.slice(hit.index! + hit[0].length)));
+}
+const otherOwner = /^(?:同事|队友|他人|其他(?:同事|成员))\s*(?:负责|使用|用|开发|实现|编写|完成|维护)|(?:由|交给)\s*(?:同事|队友|他人|其他(?:同事|成员))\s*(?:负责|开发|实现|编写|维护|完成)|^(?:my\s+)?(?:colleagues?|teammates?)\s+(?:used|built|developed|implemented|wrote|maintained)|\b(?:by my colleagues?|by my teammates?)\b/i;
+const restartPrefix = /^(?:(?:但(?:是)?|而|后来|随后|but|however|then)\s*)?(?:\d{4}\s*年\s*)?/i;
+const selfSubject = /^(?:我(?:本人)?|本人|个人|I\b)/i;
+const affirmativeAction = /^(?:(?:我(?:本人)?|本人|个人|I\b)\s*)?(?:(?:与|和)同事(?:一起|共同)?\s*)?(?:实际|亲自|直接|独立)?\s*(?:使用|用|采用|基于|通过|以|开发|实现|编写|构建|维护|负责|主导|参与|\b(?:used|built|developed|implemented|wrote|maintained)\b)/i;
+
+function scanResume(text: string, source: Citation['source'], patterns: RegExp[]) {
+  const found: Term[] = [];
+  for (const sentence of clauses(text)) {
+    const parts = sentence.split(/[，,]/).map(part => part.trim());
+    // Preserve joint work and ordinary evidence context when no scoped denial
+    // or attribution is present; don't split or synthesize new text needlessly.
+    if (!parts.some(part => deniedResumeFragment(part) || otherOwner.test(part.replace(restartPrefix, '')))) {
+      found.push(...scan(sentence, source, patterns, true));
+      continue;
+    }
+    let blocked: 'denial' | 'other' | undefined;
+    for (const part of parts) {
+      const action = part.replace(restartPrefix, '');
+      if (otherOwner.test(action)) { blocked = 'other'; continue; }
+      if (deniedResumeFragment(part)) { if (blocked !== 'other') blocked = 'denial'; continue; }
+      if (blocked) {
+        if (!affirmativeAction.test(action) || (blocked === 'other' && !selfSubject.test(action))) continue;
+        blocked = undefined;
+      }
+      found.push(...scan(part, source, patterns, true));
+    }
+  }
+  return found;
+}
+
 function savedTerms(content: ResumeContent, skills: unknown[], pattern: RegExp[]) {
   const proof = new Map<string, Citation>();
   const mentions = new Map<string, Citation>();
   const direct = new Map<string, Citation>();
   function read(source: Citation['source'], value: unknown, item?: number, line?: number, exportable = false) {
     if (typeof value !== 'string') return;
-    for (const { key, label, evidence } of scan(value, source, pattern)) {
+    for (const { key, label, evidence } of scanResume(value, source, pattern)) {
       const project = source === 'experience' || source === 'projects';
       const context = evidence.text.replace(label, '').replace(pattern[0], '').replace(/技术栈|技能|语言|技术|精通|熟悉|掌握|了解|skills?|tech stack|proficient in/gi, '');
       const hasContext = context.replace(/[\s\p{P}\p{S}]/gu, '').length >= 2;

@@ -173,7 +173,7 @@ it('keeps unparsed practice requirements distinct from missing experience withou
 it('shows the real counted floor and progress without changing the confirmation gate', async () => {
   const clause = '精通 Java、Go、Python 中至少两种';
   const jd = clause + '。';
-  api.read.mockResolvedValue({ ...plan, candidate: { ...plan.candidate!, jd_text: jd } });
+  api.read.mockResolvedValue({ ...plan, candidate: { ...plan.candidate!, jd_text: jd, content: { projects: [{ highlights: ['使用 Java 实现对账，Python 开发由同事负责'] }] } } });
   await act(async () => root.render(<QueryClientProvider client={client}>
     <Surface mode="current" target={{ ...job, jd }} />
   </QueryClientProvider>));

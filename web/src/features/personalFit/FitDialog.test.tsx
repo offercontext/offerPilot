@@ -398,7 +398,7 @@ it('shows the counted floor and concrete evidence progress rather than a named m
   api.listConfirmedMemory.mockResolvedValue([]);
   const jd = '精通 Java、Go、Python 中至少两种。';
   await render({ jd, resumes: [{ ...resume, content_json: {
-    projects: [{ highlights: ['使用 Java 实现任务队列，技术栈另列 Python'] }],
+    projects: [{ highlights: ['使用 Java 实现任务队列，未实际使用 Python'] }],
   } }] });
   await waitFor('建议观望');
   expect(body()).toContain('至少 2 项 · 已有 1 项实践依据');
@@ -409,7 +409,7 @@ it('shows the counted floor and concrete evidence progress rather than a named m
   expect(primary[0].textContent).toContain('精通 Java、Go、Python 中至少两种');
   expect(primary[0].textContent).not.toContain('任选一项');
   await render({ jd, resumes: [{ ...resume, content_json: {
-    projects: [{ highlights: ['使用 Java 实现任务队列', '使用 Python 编写回归脚本'] }],
+    projects: [{ highlights: ['使用 Java 实现任务队列，未实际使用 Python', '使用 Python 编写回归脚本'] }],
   } }] });
   await click('匹配概览 ·');
   await waitFor('优先推进');

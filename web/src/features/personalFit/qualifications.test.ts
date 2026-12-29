@@ -357,6 +357,41 @@ describe('explicit counted choices from the original JD', () => {
     expect(analyze(unknown, { projects: [{ highlights: ['使用 Kafka 开发服务'] }] }).nodes.gaps)
       .toMatchObject([{ label: unknown, unresolved: true, blocking: false }]);
   });
+  it.each([
+    ['使用 Java 实现任务队列，未实际使用 Python', ['Java']],
+    ['未使用Python，使用Java实现任务队列', ['Java']],
+    ['未使用Python；使用Java实现任务队列', ['Java']],
+    ['使用Java实现任务队列，未使用Python', ['Java']],
+    ['使用 Java 实现任务队列，Python 开发由同事负责', ['Java']],
+    ['同事用Python写数据管道，我使用Java实现任务队列', ['Java']],
+    ['同事负责Python开发；我使用Java实现任务队列', ['Java']],
+    ['使用Java实现任务队列，但同事使用Python开发数据管道', ['Java']],
+    ['同事用Python开发数据管道，使用Java实现任务队列', []],
+    ['同事用Python开发数据管道，我与同事一起使用Java实现任务队列', ['Java']],
+    ['My colleague used Python to build the pipeline, but I used Java to build the queue', ['Java']],
+    ['我与同事一起使用Python开发数据管道，使用Java实现任务队列', ['Java', 'Python']],
+    ['未使用Java、Python', []],
+    ['未使用Java，Python，Go', []],
+    ['项目没有上线，但用Python编写了回归脚本', ['Python']],
+    ['2024年未使用Python，2025年用Python编写回归脚本', ['Python']],
+    ['I not only used Java to build the job queue, but also used Python to write regression tests', ['Java', 'Python']],
+    ['I did not use Java to build the job queue, but I used Python to write regression tests', ['Python']],
+    ['I used Java, not Python or Go', ['Java']],
+  ] as const)('keeps attributed practice separate from denied or others-only work: %s', (highlight, expected) => {
+    const content = { projects: [{ highlights: [highlight] }] };
+    const { group, result, tailored } = count(two, content);
+    expect(group?.countChoice?.matched).toBe(expected.length);
+    expect(result.nodes.skills.filter(row => !row.countChoice).map(row => row.label).sort()).toEqual([...expected].sort());
+    expect(group?.state).toBe(expected.length >= 2 ? 'match' : 'check');
+    expect(tailored.find(row => row.countChoice)?.state).toBe(expected.length >= 2 ? 'covered' : 'review');
+    expect(analyze('要求 Java、Python 和 Go。', content).nodes.skills.map(row => row.label).sort()).toEqual([...expected].sort());
+  });
+  it('keeps separate JD requirements after a denied requirement', () => {
+    for (const jd of ['不要求Python，但必须熟悉Kafka', '不要求Python；必须熟悉Kafka', 'Python is not required, but Kafka is required']) {
+      expect(analyze(jd).nodes.gaps.filter(row => row.blocking).map(row => row.label)).toEqual(['Kafka']);
+    }
+    expect(analyze('无需Python，也不要求Kafka').nodes.gaps.filter(row => row.blocking)).toEqual([]);
+  });
   it('preserves a separately required skill and keeps true conjunctions', () => {
     const content = { projects: [{ highlights: ['使用 Java 开发订单', '使用 Python 编写脚本'] }] };
     for (const jd of [two + '。另需 Kafka。', two + '，Kafka 必须掌握。', '2）' + two + '，Kafka 必须掌握。', two + '。' + two + '。必须掌握 Kafka。']) {

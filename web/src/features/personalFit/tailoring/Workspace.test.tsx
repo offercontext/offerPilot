@@ -240,7 +240,9 @@ it('shows a practice requirement awaiting clarification without a resume-edit ac
 it('shows the count group as read-only while retaining the actual option line for editing', async () => {
   const clause = '精通 Java、Go、Python 中至少两种';
   const jd = clause + '。';
-  api.read.mockResolvedValue({ ...source, jd });
+  api.read.mockResolvedValue({ ...source, jd, content: { ...source.content,
+    projects: [{ name: '交易平台', highlights: ['未使用Python，用 Java 完成对账'] }],
+  } });
   await render(jd);
   await appear('至少 2 项 · 已有 1 项实践依据');
   await click('查看 ' + clause);
