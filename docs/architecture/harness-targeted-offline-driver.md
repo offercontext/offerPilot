@@ -7,13 +7,13 @@
 在待验 checkout 中创建仅包含 `candidate` 的 variants JSON，指定 checkout 和解释器绝对路径。调用离线 CLI：
 
 ```powershell
-oc eval targeted-offline-plan --suite evals/suites/harness-core-v1.json `
+op eval targeted-offline-plan --suite evals/suites/harness-core-v1.json `
   --variants variants.json --output artifacts/harness/new-offline-session `
   --select E01.runtime_read --select E02.runtime_clarify --select E03.runtime_reject `
   --select E04.runtime_edit --select E05.runtime_replay `
   --select E06.legacy_saved --select E06.runtime_saved --select E06.legacy_missing `
   --select E07.runtime_reattach
-oc eval targeted-offline-run --plan artifacts/harness/new-offline-session/targeted-plan.json
+op eval targeted-offline-run --plan artifacts/harness/new-offline-session/targeted-plan.json
 ```
 
 父计划保留 `harness-core-v1` 的全部13个 real 身份、用例和 fixture hash、必需规则、代码/锁文件/依赖环境快照，单候选、单轮。九项选择必须精确匹配；未知、重复、越界或快照不匹配在发送前拒绝。另外四项在本计划中始终 `not_run/incomplete`，不迁移历史人工确认。
@@ -40,7 +40,7 @@ oc eval targeted-offline-run --plan artifacts/harness/new-offline-session/target
 
 ## 正式授权入口与离线验证范围
 
-`oc eval targeted-plan`、`targeted-preflight`、`targeted-run` 共用上述调度、证据核验和持久请求算法。正式后端使用原 real 父身份，探测通过独立的 `diagnostic_probe` 参数和独立诊断 run ID 执行，不能伪装成 offline profile，也不把完整 E01 当探测。正式结果仍保留13项，其他四项保持未执行。该入口的存在不表示已经运行或获准发布。
+`op eval targeted-plan`、`targeted-preflight`、`targeted-run` 共用上述调度、证据核验和持久请求算法。正式后端使用原 real 父身份，探测通过独立的 `diagnostic_probe` 参数和独立诊断 run ID 执行，不能伪装成 offline profile，也不把完整 E01 当探测。正式结果仍保留13项，其他四项保持未执行。该入口的存在不表示已经运行或获准发布。
 
 生产装配只从 OS 账户目录下 `.codex/evaluation` 的权威注册表读取账户与授权；不接受账户路径、注册表根或 grant claim 根的 CLI / 环境变量覆盖。当前阶段没有安装真实注册记录，也没有预留真实费用。未配置、目录可被其他主体写入或证据不齐时，只读预检返回配置错误。权限检查只读取 owner/DACL、拒绝 symlink/junction；测试仅调整新建的空临时目录权限，不改变全局或真实账户 ACL。该信任边界不抵抗同一 OS 用户或管理员主动伪造授权，哈希也不是人工身份认证。
 

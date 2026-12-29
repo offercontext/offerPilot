@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -15,6 +16,11 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _gate_case_id(value: str) -> str:
+    # The frozen safety catalog and timing history use the original pytest IDs.
+    return re.sub(r"\bop\b", "oc", value)
 
 
 @pytest.fixture(params=["bash", "powershell"])
@@ -62,8 +68,8 @@ def gate(request, tmp_path):
                 '  if [[ "$command" == *" --verify" && "${GATE_BACKEND_RECEIPT:-0}" == 1 ]]; then printf "%s\\n" "BACKEND_FULL_VERIFIED '
                 + "b" * 64
                 + '"; fi\nfi\n'
-                'if [[ "$command" == "uv run oc eval release-execute "* && "${GATE_EVAL_FAIL:-0}" != 0 ]]; then exit "$GATE_EVAL_FAIL"; fi\n'
-                'if [[ "$command" == "uv run oc eval release-receipt "* && "${GATE_EVAL_RECEIPT:-0}" == 1 ]]; then printf "%s\\n" "EVAL_ENFORCE_VERIFIED '
+                'if [[ "$command" == "uv run op eval release-execute "* && "${GATE_EVAL_FAIL:-0}" != 0 ]]; then exit "$GATE_EVAL_FAIL"; fi\n'
+                'if [[ "$command" == "uv run op eval release-receipt "* && "${GATE_EVAL_RECEIPT:-0}" == 1 ]]; then printf "%s\\n" "EVAL_ENFORCE_VERIFIED '
                 + "a" * 64
                 + '"; fi\n'
                 + 'if [[ "$command" == "curl "* ]]; then '
@@ -78,11 +84,11 @@ def gate(request, tmp_path):
         for script in (repo / "scripts").glob("*.sh"):
             script.chmod(0o755)
     else:
-        for command in ("uv", "npm", "docker", "oc", "python"):
+        for command in ("uv", "npm", "docker", "op", "python"):
             (bin_dir / f"{command}.cmd").write_text(
                 "@echo off\n"
                 f'echo {command} %*>>"%GATE_LOG%"\n'
-                + ('if "%~1 %~2 %~3"=="run oc eval" goto eval_stub\n' if command == "uv" else "")
+                + ('if "%~1 %~2 %~3"=="run op eval" goto eval_stub\n' if command == "uv" else "")
                 + ('if "%~1 %~2 %~3 %~4"=="run python -m scripts.test_selection.backend_gate" goto backend_stub\n' if command == "uv" else "")
                 + (
                     'if "%GATE_FAIL%"=="python" exit /b 7\n'
@@ -101,7 +107,7 @@ def gate(request, tmp_path):
                 )
                 + (
                     'if "%*"=="tool install --force ." copy /y '
-                    '"%~dp0oc.cmd" "%UV_TOOL_BIN_DIR%\\oc.cmd">nul\n'
+                    '"%~dp0op.cmd" "%UV_TOOL_BIN_DIR%\\op.cmd">nul\n'
                     'if "%*"=="tool install --force ." mkdir "%UV_TOOL_DIR%\\offerpilot\\Scripts"\n'
                     'if "%*"=="tool install --force ." copy /y "%~dp0python.cmd" "%UV_TOOL_DIR%\\offerpilot\\Scripts\\python.cmd">nul\n'
                     if command == "uv"
@@ -239,8 +245,8 @@ def test_release_builds_once_and_retains_cli_smoke_and_local_verify(gate):
     result, calls = run()
     assert result.returncode == 0, result.stdout + result.stderr
     assert calls.count("npm run build") == 1
-    assert "uv run oc smoke --static-dir web/dist" in calls
-    assert "uv run oc verify --profile local --static-dir web/dist" in calls
+    assert "uv run op smoke --static-dir web/dist" in calls
+    assert "uv run op verify --profile local --static-dir web/dist" in calls
     assert not any("real-ai" in call or call.startswith("docker ") for call in calls)
     assert "Release gate passed" in result.stdout
 
@@ -256,7 +262,7 @@ def test_full_isolated_backend_gate_preserves_native_failure_and_remaining_check
     assert ('Release gate passed' in result.stdout) == (failure == 0)
     assert (result.returncode == 0) == (failure == 0)
     assert ('uv run ruff check .' in calls) == (failure == 0)
-    assert ('uv run oc verify --profile local --static-dir web/dist' in calls) == (failure == 0)
+    assert ('uv run op verify --profile local --static-dir web/dist' in calls) == (failure == 0)
     assert 'uv run pytest -q' not in calls
 
 
@@ -369,9 +375,10 @@ def test_release_eval_propagates_each_exit_and_requires_enforce_confirmation(gat
         "uv run mypy src",
         "npm test",
         "npm run build",
-        "uv run oc smoke --static-dir web/dist",
-        "uv run oc verify --profile local --static-dir web/dist",
+        "uv run op smoke --static-dir web/dist",
+        "uv run op verify --profile local --static-dir web/dist",
     ],
+    ids=_gate_case_id,
 )
 def test_release_stops_on_each_native_failure(gate, step):
     _, run, _ = gate
@@ -394,7 +401,7 @@ def test_bash_smoke_consumes_complete_valid_http_responses(gate):
         pytest.skip('Bash pipefail and grep stream regression')
     result, calls = run('local-smoke', curl_stream=True)
     assert result.returncode == 0, result.stdout
-    assert 'uv run oc smoke --static-dir web/dist' in calls
+    assert 'uv run op smoke --static-dir web/dist' in calls
 
 
 @pytest.mark.parametrize('failure', ['curl_nonzero', 'curl_no_match'])
@@ -404,7 +411,7 @@ def test_bash_smoke_rejects_http_failure_and_missing_match(gate, failure):
         pytest.skip('Bash curl/grep pipeline regression')
     result, calls = run('local-smoke', **{failure: True})
     assert result.returncode != 0
-    assert 'uv run oc smoke --static-dir web/dist' not in calls
+    assert 'uv run op smoke --static-dir web/dist' not in calls
     assert 'Local smoke passed' not in result.stdout
 
 
@@ -436,7 +443,9 @@ def test_bash_smoke_rejects_invalid_arguments_before_build(gate, args):
     assert not calls
 
 
-@pytest.mark.parametrize("step", ["npm run build", "uv run oc smoke --static-dir web/dist"])
+@pytest.mark.parametrize(
+    "step", ["npm run build", "uv run op smoke --static-dir web/dist"], ids=_gate_case_id
+)
 def test_standalone_smoke_stops_on_native_failure(gate, step):
     _, run, _ = gate
     result, calls = run("local-smoke", fail=step)
@@ -445,7 +454,7 @@ def test_standalone_smoke_stops_on_native_failure(gate, step):
     assert "Local smoke passed" not in result.stdout
 
 
-@pytest.mark.parametrize("fail", ["", "uv run oc smoke --static-dir web/dist"])
+@pytest.mark.parametrize("fail", ["", "uv run op smoke --static-dir web/dist"], ids=_gate_case_id)
 def test_powershell_smoke_cleans_owned_process_tree_and_restores_data(gate, fail):
     shell, run, repo = gate
     if shell != "powershell":
@@ -469,18 +478,19 @@ def test_powershell_smoke_cleanup_failure_cannot_report_success(gate):
 @pytest.mark.parametrize(
     ("flag", "step"),
     [
-        ("RealAi", "uv run oc verify --profile real-ai --static-dir web/dist"),
-        ("Install", "uv run oc --help"),
+        ("RealAi", "uv run op verify --profile real-ai --static-dir web/dist"),
+        ("Install", "uv run op --help"),
         ("Install", "uv tool install --force ."),
-        ("Install", "oc --help"),
+        ("Install", "op --help"),
         ("Install", "uv tool install --force .[mcp]"),
-        ("Install", "oc mcp --help"),
+        ("Install", "op mcp --help"),
         ("Docker", "docker build -t offerpilot:smoke ."),
         (
             "Docker",
             "docker run --rm -e OFFERPILOT_DATA=/tmp/offerpilot-smoke offerpilot:smoke smoke --static-dir /app/web/dist",
         ),
     ],
+    ids=_gate_case_id,
 )
 def test_powershell_optional_gate_failures_reach_parent(gate, flag, step):
     shell, run, _ = gate
@@ -508,7 +518,7 @@ def test_powershell_install_extra_and_acceptance_are_part_of_parent_gate(gate, f
         assert "Release gate passed" not in result.stdout
     else:
         assert "uv tool install --force .[mcp]" in calls
-        assert "oc mcp --help" in calls
+        assert "op mcp --help" in calls
         assert any("external-agent-acceptance.py prepare" in call for call in calls)
         assert any("external-agent-acceptance.py verify" in call for call in calls)
         assert "Install gate passed" in result.stdout and "Release gate passed" in result.stdout
@@ -537,5 +547,5 @@ def test_powershell_release_requires_verified_pytest_evidence(gate, reject_evide
         assert "uv run mypy src" in calls
         assert "npm test" in calls
         assert "npm run build" in calls
-        assert "uv run oc smoke --static-dir web/dist" in calls
-        assert "uv run oc verify --profile local --static-dir web/dist" in calls
+        assert "uv run op smoke --static-dir web/dist" in calls
+        assert "uv run op verify --profile local --static-dir web/dist" in calls

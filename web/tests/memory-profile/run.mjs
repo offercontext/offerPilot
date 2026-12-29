@@ -17,7 +17,7 @@ const report={kind:'real production UI / real HTTP and SQLite / synthetic test c
 const git = (...args) => { const result=spawnSync('git',args,{cwd:root,encoding:'utf8'});assert.equal(result.status,0,result.stderr);return result.stdout.trim(); };
 report.checkout={head:git('rev-parse','HEAD'),tree:git('rev-parse','HEAD^{tree}'),dirty:git('status','--porcelain'),prHead:process.env.PR_HEAD_SHA||null};
 if(process.env.GITHUB_SHA)assert.equal(report.checkout.head,process.env.GITHUB_SHA);
-const server=spawn(path.join(root,'.venv/bin/oc'),['start','--port','19080'],{cwd:root,env:{...process.env,OFFERPILOT_DATA:data},stdio:['ignore','pipe','pipe']});
+const server=spawn(path.join(root,'.venv/bin/op'),['start','--port','19080'],{cwd:root,env:{...process.env,OFFERPILOT_DATA:data},stdio:['ignore','pipe','pipe']});
 server.stdout.on('data',b=>logs.push(b.toString()));server.stderr.on('data',b=>logs.push(b.toString()));
 let browser,page;
 const check=(name,condition)=>{assert(condition,name);report.assertions.push(name);};

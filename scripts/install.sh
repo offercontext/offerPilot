@@ -4,13 +4,13 @@
 #   curl -sSL https://get.offerpilot.dev | sh
 #   curl -sSL https://get.offerpilot.dev | sh -s -- --install-dir ~/.local/bin
 #
-# Installs the Python `oc` CLI using uv. This requires Python 3.11+ and uv.
+# Installs the Python `op` CLI using uv. This requires Python 3.11+ and uv.
 
 set -eu
 
 REPO="offercontext/offerpilot"
 INSTALL_DIR="${INSTALL_DIR:-${HOME}/.local/bin}"
-INSTALL_NAME="${INSTALL_NAME:-oc}"
+INSTALL_NAME="${INSTALL_NAME:-op}"
 SOURCE="${SOURCE:-https://github.com/${REPO}.git}"
 
 err() { printf '\033[31mError:\033[0m %s\n' "$*" >&2; }
@@ -27,12 +27,12 @@ install_source() {
   mkdir -p "$INSTALL_DIR"
   export UV_TOOL_BIN_DIR="$INSTALL_DIR"
   info "installing OfferPilot from ${SOURCE}"
-  uv tool install --python 3.12 --force "$SOURCE"
-  if [ "$INSTALL_NAME" != "oc" ]; then
-    if [ -f "${INSTALL_DIR}/oc" ]; then
-      mv "${INSTALL_DIR}/oc" "${INSTALL_DIR}/${INSTALL_NAME}"
+  uv tool install --python 3.12 --upgrade "$SOURCE"
+  if [ "$INSTALL_NAME" != "op" ]; then
+    if [ -f "${INSTALL_DIR}/op" ]; then
+      mv "${INSTALL_DIR}/op" "${INSTALL_DIR}/${INSTALL_NAME}"
     else
-      err "expected uv to install ${INSTALL_DIR}/oc"
+      err "expected uv to install ${INSTALL_DIR}/op"
       exit 1
     fi
   fi

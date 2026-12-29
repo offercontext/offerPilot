@@ -45,7 +45,7 @@ function Assert-HarnessPortOwner([int]$rootProcessId, [int]$expectedPort) {
 try {
   $server = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList @(
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-    "Set-Location '$repo'; `$env:OFFERPILOT_DATA = '$tempData'; uv run oc start --port $port"
+    "Set-Location '$repo'; `$env:OFFERPILOT_DATA = '$tempData'; uv run op start --port $port"
   )
   $healthy = $false
   for ($attempt = 0; $attempt -lt 60; $attempt++) {

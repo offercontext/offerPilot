@@ -29,7 +29,7 @@ Imported Source、确定性 Extraction、Evidence 和 FTS 已形成独立可用�
    - embedding、向量数据库、rerank、GraphRAG、标签、主题树、Collection、Wikilink
    - PDF、DOCX、OCR、网页抓取、远程 URL 自动导入
 
-3. **V1 发布门禁**：完全在无 AI Provider 条件下执行。`oc knowledge-acceptance --profile v1` 通过 `enable_brief=False` 隔离 Brief，评估 5 份真实 Source + ≥20 条人工确认查询，Evidence 回读成功率 100%，lexical Recall@5 100%，MRR ≥ 0.9；自然语言 Recall@5 低于 80% 时记录结果，不在 V1 偷加向量方案。
+3. **V1 发布门禁**：完全在无 AI Provider 条件下执行。`op knowledge-acceptance --profile v1` 通过 `enable_brief=False` 隔离 Brief，评估 5 份真实 Source + ≥20 条人工确认查询，Evidence 回读成功率 100%，lexical Recall@5 100%，MRR ≥ 0.9；自然语言 Recall@5 低于 80% 时记录结果，不在 V1 偷加向量方案。
 
 4. **后续阶段**：V1.1 是 Brief 决策检查点（不是已承诺版本）；V2 再设计内部消费链路。各阶段不能用后续能力阻塞前一阶段发布，也不能为尚未确认的后续需求预建抽象。
 

@@ -17,7 +17,7 @@ The scope/status, browser walkthrough, and deferred sections below are the histo
 | AI provider routing | Complete | LiteLLM backs configured provider profiles and preserves provider-specific blocks such as reasoning content. |
 | HITL durability | Complete | Pending actions survive reloads via persisted conversation pending fields. |
 | Schema safety | Complete | Additive startup repairs are tracked in `schema_migrations`. |
-| Local release smoke | Complete | `scripts/local-smoke.ps1` and `scripts/local-smoke.sh` build the SPA, start `oc start`, check health and SPA fallback, then run `oc smoke`. `oc verify --profile local` starts a real HTTP app and exercises API/chat write confirmation, unconfigured AI handling, resume CRUD, and application event CRUD over localhost. |
+| Local release smoke | Complete | `scripts/local-smoke.ps1` and `scripts/local-smoke.sh` build the SPA, start `op start`, check health and SPA fallback, then run `op smoke`. `op verify --profile local` starts a real HTTP app and exercises API/chat write confirmation, unconfigured AI handling, resume CRUD, and application event CRUD over localhost. |
 | Docker: deferred | Deferred | Docker build/run smoke is covered by scripts and static tests, but not executed locally because Docker is unavailable. |
 
 ## Required Non-Docker Gate
@@ -37,7 +37,7 @@ The scripts wrap the checks below. This is an explanation of the full gate, not 
 
 Windows uses `PYTHONUTF8=1`, matching `.github/workflows/desktop-windows.yml`. Set it before pytest collection, shard execution and the release entrypoint; `PYTHONIOENCODING` alone changes streams, not default file decoding. Keep one source/dependency/configuration/environment snapshot for all evidence. Preserve unsuccessful attempts separately and do not relabel evidence from an older SHA as a complete gate for a new SHA.
 
-Both runtime layers remain: local smoke launches the actual `oc start` CLI process and checks health/SPA fallback before `oc smoke`; `oc verify --profile local` runs broader business scenarios over an isolated HTTP app. The business checks overlap (and share the chat-card helper), but local verify does not replace the independent CLI startup check. This change does not merge or remove either layer. PowerShell gates explicitly stop on nonzero native-command and child-gate exit codes.
+Both runtime layers remain: local smoke launches the actual `op start` CLI process and checks health/SPA fallback before `op smoke`; `op verify --profile local` runs broader business scenarios over an isolated HTTP app. The business checks overlap (and share the chat-card helper), but local verify does not replace the independent CLI startup check. This change does not merge or remove either layer. PowerShell gates explicitly stop on nonzero native-command and child-gate exit codes.
 
 The general pytest gate tests the historical Application JD implementation-scope guard with isolated Git fixtures (committed, staged, unstaged, and untracked changes). To audit an actual JD release scope, supply both `OFFERPILOT_APPLICATION_JD_BASELINE_FILE` and `OFFERPILOT_APPLICATION_JD_ALLOWLIST_FILE` and run `uv run pytest -q tests/test_application_jd_browser_harness.py -k implementation_scope_is_machine_checked`. The files must contain the previously approved baseline SHA and ASCII path allowlist, not values generated from the current diff. Setting either variable activates the real-worktree audit; a missing counterpart, invalid file, or out-of-scope change fails closed. General regression success is not evidence that a particular release's file scope was approved.
 
@@ -54,10 +54,10 @@ npm.cmd test
 npm.cmd run build
 cd ..
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\local-smoke.ps1 -SkipBuild
-uv run oc verify --profile local --static-dir web/dist
+uv run op verify --profile local --static-dir web/dist
 ```
 
-When existing AI credentials are available and real provider calls are allowed, run the real provider gate. This includes `uv run oc verify --profile real-ai --static-dir web/dist`.
+When existing AI credentials are available and real provider calls are allowed, run the real provider gate. This includes `uv run op verify --profile real-ai --static-dir web/dist`.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-gate.ps1 -RealAi

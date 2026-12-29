@@ -8,7 +8,7 @@ Brief 验收成为 ``brief`` profile（V1.1 候选），不污染 V1 默认语�
 - V1 profile 无 Provider 通过全部 V1 硬门禁，不含 Brief 指标 / 门禁。
 - V1 导入只消费 Extraction queue，全程不创建 Brief Job（所有 Source 保持 not_started）。
 - V1 门禁独立工作：回读失败仍触发硬门禁（不靠 Brief 门禁）。
-- CLI ``oc knowledge-acceptance --profile v1`` 成功退出 0；未知 profile / fixtures 缺失退出非 0。
+- CLI ``op knowledge-acceptance --profile v1`` 成功退出 0；未知 profile / fixtures 缺失退出非 0。
 """
 
 from __future__ import annotations
@@ -79,7 +79,7 @@ def test_kv1_03_v1_readback_failure_fails_gate_without_brief(tmp_path: Path) -> 
 def test_kv1_03_cli_v1_profile_exits_zero_on_success(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """oc knowledge-acceptance --profile v1 成功时退出码 0，报告 mode=v1-no-provider。"""
+    """op knowledge-acceptance --profile v1 成功时退出码 0，报告 mode=v1-no-provider。"""
     from offerpilot.cli import app
 
     monkeypatch.setenv("OFFERPILOT_DATA", str(tmp_path))

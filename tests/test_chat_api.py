@@ -9940,7 +9940,7 @@ def test_chat_without_configured_ai_returns_503(tmp_path):
     response = client.post("/api/chat", json={"message": "你好", "conversation_id": 0})
 
     assert response.status_code == 503
-    assert response.json()["error"] == "AI is not configured: run `oc config` to set your API key"
+    assert response.json()["error"] == "AI is not configured: run `op config` to set your API key"
     _checked_turn_identity(response.json(), required=True)
 
 

@@ -11,7 +11,7 @@ Knowledge 模块经过 KI / KBR / KV1 多轮迭代，schema 和数据格式经�
 
 ## Decision（决策）
 
-1. **CLI-only**：`oc knowledge reset --confirm` 是唯一 reset 入口。不在运行时（API / Worker 启动 / 定时任务）触发 reset。
+1. **CLI-only**：`op knowledge reset --confirm` 是唯一 reset 入口。不在运行时（API / Worker 启动 / 定时任务）触发 reset。
 
 2. **破坏性 + 一次性 + 不可恢复**：
 
@@ -49,4 +49,4 @@ Knowledge 模块经过 KI / KBR / KV1 多轮迭代，schema 和数据格式经�
 - ADR-0001 SQLite SSOT（reset 清空 Knowledge 域表）
 - ADR-0002 V1 发布范围（reset 是 V1 运维入口）
 - `src/offerpilot/knowledge/reset.py`（reset 实现）
-- `src/offerpilot/cli.py`（`oc knowledge reset` CLI）
+- `src/offerpilot/cli.py`（`op knowledge reset` CLI）

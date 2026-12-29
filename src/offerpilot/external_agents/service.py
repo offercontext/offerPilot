@@ -391,7 +391,7 @@ class ExternalAgentService:
             "expires_at": timestamp(request.expires_at),
             "proposal_digest": request.proposal_digest,
             "source_available": source_available,
-            "review_command": f"oc mcp review {request.id}",
+            "review_command": f"op mcp review {request.id}",
         }
         if request.outcome_json:
             outcome = json.loads(request.outcome_json)

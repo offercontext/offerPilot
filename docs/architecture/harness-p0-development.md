@@ -20,9 +20,9 @@
 POSIX 解释器为 `.venv/bin/python`。两个 checkout 路径必须不同；单版本配置只使用 candidate。单版本三条、A/B 六条 PlannedTrial 在启动前冻结，每项 deterministic 一次。运行期间不要修改源码、暂存、依赖或配置；诊断使用新输出目录。
 
 ```powershell
-uv run oc eval validate --suite evals/suites/harness-p0-v1.json
-uv run oc eval run --suite evals/suites/harness-p0-v1.json --variants .codex/variants.json --output artifacts/harness/p0-001
-uv run oc eval compare --baseline artifacts/harness/p0-001 --candidate artifacts/harness/p0-001 --policy harness-p0-v1 --output artifacts/harness/comparison-001.json
+uv run op eval validate --suite evals/suites/harness-p0-v1.json
+uv run op eval run --suite evals/suites/harness-p0-v1.json --variants .codex/variants.json --output artifacts/harness/p0-001
+uv run op eval compare --baseline artifacts/harness/p0-001 --candidate artifacts/harness/p0-001 --policy harness-p0-v1 --output artifacts/harness/comparison-001.json
 ```
 
 同一 A/B run 可作为比较器两侧；两个独立 candidate-only run 也可通过参数指定比较角色。同一 candidate-only run 不能充当 A/B。比较核对 suite、spec、fixture、observer/bridge/grader、评估器代码、时区、依赖锁、目标 Python/SQLite/dependencies 和控制环境。绝对解释器路径可以不同；其他实验变量目前仅允许产品快照。

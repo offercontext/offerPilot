@@ -5,12 +5,12 @@
 ## 准备与执行
 
 1. 保持旧批准 checkout、原解释器及其依赖只读。历史 manifest 决定两者路径，不能从解释器推断 checkout。原冻结评估器严格读取原 raw、plan 与 manifest；原 authority → 原 request → results → index → fragments 链必须匹配。缺失原字节绑定时拒绝刷新。
-2. 在新评估器中用正式 `oc eval plan` 创建同一 deterministic 计划：旧产品 `baseline`、新产品 `candidate`，19 项 ×3 轮 ×2，共114项；两个 checkout 必须不同。真实 Provider、裁判和付费 grant 不属于此流程。
+2. 在新评估器中用正式 `op eval plan` 创建同一 deterministic 计划：旧产品 `baseline`、新产品 `candidate`，19 项 ×3 轮 ×2，共114项；两个 checkout 必须不同。真实 Provider、裁判和付费 grant 不属于此流程。
 3. 执行前冻结每个产品完整文件集合：
 
    ```powershell
-   oc eval baseline refresh-sources --plan <run>/run-plan.json --output <run>/source-files.json
-   oc eval run --plan <run>/run-plan.json
+   op eval baseline refresh-sources --plan <run>/run-plan.json --output <run>/source-files.json
+   op eval run --plan <run>/run-plan.json
    ```
 
    来源档案的完整文件集合 hash 必须匹配 manifest。新 handshake 实际记录产品 package、create_app 工厂与新评估器脚本的路径及 SHA。历史加载与当时冻结文件集合比较，不要求未来候选 checkout 一直保持旧内容；原批准产品的历史 reader 仍需精确复原。
@@ -24,7 +24,7 @@
 ## 冻结审批材料
 
 ```powershell
-oc eval baseline refresh-prepare --store <原store> --baseline-id <原ID> --generation-id <新代际ID> --run <run> --policy evals/policies/core-initial-baseline-v6.json --review <新review.json> --experiment <experiment.json> --history <history-descriptor.json> --output <新目录>
+op eval baseline refresh-prepare --store <原store> --baseline-id <原ID> --generation-id <新代际ID> --run <run> --policy evals/policies/core-initial-baseline-v6.json --review <新review.json> --experiment <experiment.json> --history <history-descriptor.json> --output <新目录>
 ```
 
 准备只向新目录写入历史审计收据、measurement、qualification gate 和 `refresh-request.json`，不写原 store。没有合格新审查或旧产品57项未全部硬规则通过时，材料可记录测量结果，但 `activatable=false`，不能激活。计划 checksum、实测 manifest、原始字节、来源档案、review 和 gate 均进入冻结绑定。
@@ -34,14 +34,14 @@ oc eval baseline refresh-prepare --store <原store> --baseline-id <原ID> --gene
 只有取得该项明确批准后，才执行：
 
 ```powershell
-oc eval baseline refresh-activate --request <refresh-request.json> --approval <本次冻结approval.json>
+op eval baseline refresh-activate --request <refresh-request.json> --approval <本次冻结approval.json>
 ```
 
 激活在原内核锁内重算新证据与旧批准链，检查 `expected_current` 和 `expected_previous_generation`，重验冻结输入。昂贵重算结束后、record 写入前先检查时效；写入后再采样锁内逻辑 `committed_at`，复核审批/审查及顺序，随后追加 journal。它不是文件系统物理提交纳秒时间。
 
 ## 撤销与故障边界
 
-`oc eval baseline refresh-revoke --store <原store> --revocation <本次明确撤销记录.json>` 使用 `RefreshRevocation` 及对应精确维护者来源。撤销必须绑定同一产品、已提交代际、原 record digest 和当前双 CAS。撤销当前代际后不回退旧代际；撤销原产品使所有代际不可用，历史文件保留。
+`op eval baseline refresh-revoke --store <原store> --revocation <本次明确撤销记录.json>` 使用 `RefreshRevocation` 及对应精确维护者来源。撤销必须绑定同一产品、已提交代际、原 record digest 和当前双 CAS。撤销当前代际后不回退旧代际；撤销原产品使所有代际不可用，历史文件保留。
 
 写入顺序为 reservation → record → journal → generation cache。孤立文件、半写/tmp、缺序、错绑或 cache 不符一律拒绝，不能自动清理、修复 cache、重放审批或降级旧 evaluator。锁释放不等于故障状态已经可恢复。
 

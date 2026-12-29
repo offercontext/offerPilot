@@ -136,7 +136,7 @@ try {
   if (-not (Assert-PortOwner ([int]$proxyServer.Id) $proxyPort)) { throw 'Provider egress proxy did not become ready.' }
   $server = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList @(
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-    "Set-Location '$repo'; `$env:OFFERPILOT_DATA = '$tempData'; `$env:HTTPS_PROXY = 'http://127.0.0.1:$proxyPort'; `$env:HTTP_PROXY = 'http://127.0.0.1:$proxyPort'; `$env:NO_PROXY = '127.0.0.1,localhost'; uv run oc start --port $port"
+    "Set-Location '$repo'; `$env:OFFERPILOT_DATA = '$tempData'; `$env:HTTPS_PROXY = 'http://127.0.0.1:$proxyPort'; `$env:HTTP_PROXY = 'http://127.0.0.1:$proxyPort'; `$env:NO_PROXY = '127.0.0.1,localhost'; uv run op start --port $port"
   )
   $healthy = $false
   for ($attempt = 0; $attempt -lt 60; $attempt++) {

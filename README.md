@@ -87,7 +87,7 @@ cd offerpilot
 uv sync
 npm --prefix web ci
 npm --prefix web run build
-uv run oc start
+uv run op start
 ```
 
 可用 `OFFERPILOT_DATA` 更改数据目录。
@@ -99,7 +99,7 @@ Docker 和源码版启动后访问 [http://localhost:8080](http://localhost:8080
 <a id="mcp"></a>
 ## 接入自己的 Agent（MCP）
 
-源码版支持 DSH、Claude Code 等 stdio MCP 客户端。默认仅读取所选投递与事件，简历库和 Knowledge 分别需全局读取授权；写入提案由你在独立可信终端确认，Agent 不能自行批准。运行 `uv run oc mcp --help`，见[接入与授权指南](docs/architecture/external-agent-mcp.md)或 [DSH 插件](plugins/dsh-offerpilot/README.md)（插件与配置文件二选一）。
+源码版支持 DSH、Claude Code 等 stdio MCP 客户端。默认仅读取所选投递与事件，简历库和 Knowledge 分别需全局读取授权；写入提案由你在独立可信终端确认，Agent 不能自行批准。运行 `uv run op mcp --help`，见[接入与授权指南](docs/architecture/external-agent-mcp.md)或 [DSH 插件](plugins/dsh-offerpilot/README.md)（插件与配置文件二选一）。
 
 <a id="agent"></a>
 ## 不仅能用，也能学习 Agent Harness

@@ -41,7 +41,7 @@
 
 ## 4. CLI、迁移和验证入口
 
-[cli.py](../../../src/offerpilot/cli.py) 是 CLI 入口；共享 JD/简历/题库 workflow 见 [ai/workflows.py](../../../src/offerpilot/ai/workflows.py)。若同能力 CLI 与 HTTP 表现不同，先核对参数解析，再核对是否进入同一业务服务，不用其中一端通过替另一端背书。
+[pyproject.toml](../../../pyproject.toml) 将 `op` 注册到 [cli.py](../../../src/offerpilot/cli.py) 的 `main`。在仓库根目录运行 `uv run op --help` 查看命令。共享 JD/简历/题库 workflow 见 [ai/workflows.py](../../../src/offerpilot/ai/workflows.py)。若同能力 CLI 与 HTTP 表现不同，先核对参数解析，再核对是否进入同一业务服务，不用其中一端通过替另一端背书。
 
 模型与表定义从 [models.py](../../../src/offerpilot/models.py)、[db.py](../../../src/offerpilot/db.py) 下钻；数据库初始化/迁移和正在运行进程使用的 data_dir 要分开检查。不要因另一 worktree 的文件已改就推断当前进程或本地库已升级。
 

@@ -7,7 +7,7 @@
 *.test
 *.out
 bin/
-/oc
+/op
 
 # Python
 __pycache__/

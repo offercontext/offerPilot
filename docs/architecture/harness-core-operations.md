@@ -17,7 +17,7 @@ E09.memory_withdraw 与两项 E10 已更新为 case v3，核心分母保持不�
 ## 2 计划与运行
 
 核心评估器从源码 checkout 使用 `scripts/evaluation_subject`，该目录不属于安装的
-`offerpilot` 包。使用虚拟环境的 `oc` console 入口前，须将评估器 checkout 根目录及
+`offerpilot` 包。使用虚拟环境的 `op` console 入口前，须将评估器 checkout 根目录及
 `src` 放入本次进程的 `PYTHONPATH`；不能假定当前工作目录自动进入 console 的导入路径。
 PowerShell 可在本次 shell 中设置 `$env:PYTHONPATH = "$($PWD.Path);$($PWD.Path)/src"`；
 不修改全局环境。缺少源码桥接目录时，安装包本身不能替代评估器 checkout。
@@ -25,11 +25,11 @@ PowerShell 可在本次 shell 中设置 `$env:PYTHONPATH = "$($PWD.Path);$($PWD.
 variants 为结构化 JSON 数组，每项提供 `variant_id`（candidate 或 baseline）、独立 checkout、interpreter 和已注册 fault（正式为 none）。两版本必须使用不同 checkout，实际导入文件、Git/diff、锁文件和运行时会再次校验。
 
 ```text
-oc eval validate --suite evals/suites/harness-core-v1.json
-oc eval plan --suite evals/suites/harness-core-v1.json --variants <variants.json> --mode deterministic --repeat 3 --output <新目录>
-oc eval run --plan <目录/run-plan.json>
-oc eval plan --suite evals/suites/harness-core-v1.json --variants <variants.json> --mode real --repeat 1 --provider-profile <profile.json> --output <新目录>
-oc eval run --plan <目录/run-plan.json> --grant <grant.json>
+op eval validate --suite evals/suites/harness-core-v1.json
+op eval plan --suite evals/suites/harness-core-v1.json --variants <variants.json> --mode deterministic --repeat 3 --output <新目录>
+op eval run --plan <目录/run-plan.json>
+op eval plan --suite evals/suites/harness-core-v1.json --variants <variants.json> --mode real --repeat 1 --provider-profile <profile.json> --output <新目录>
+op eval run --plan <目录/run-plan.json> --grant <grant.json>
 ```
 
 plan 不启动产品或发模型请求。目录不可覆盖，建议使用 ignored `artifacts/harness/`；私有合成请求、回答、数据库和证据留在本地，不进 Git。
@@ -56,16 +56,18 @@ real profile 冻结 endpoint/model、temperature=0、thinking=disabled、输入�
 
 E07 在模型屏障释放前从实际 cursor 建立重连，随后释放模型并接收同一 turn/generation 的实际数据帧；不能等回答完成再重连，因为产品有界缓冲可合法淘汰早期 cursor。重连使用 API 的 `after` 参数，并核对原 cursor 和新事件序号；订阅控制帧不能证明恢复。有界 subscriber 若发送 resync，保留该信号并 GET 原生 snapshot，核对同一 Turn/generation、有效 cursor 及覆盖已接收事件的高水位；不能重新 POST。确定性 E07 将正常回复均匀分为 300 段输出（短于 300 字符时逐字），在原产品 512 事件预算内覆盖 256 事件缓冲淘汰风险；[续流预检 suite](../../evals/suites/harness-core-stream-preflight-v1.json)单独运行此项，不替代完整分母。
 
-外部检查用 `oc eval import-external --receipt <receipt.json> --output <新结果.json>` 零网络导入，类型为独立 ExternalCheckResult，不能合入 trial 分母或直接成为 release 证明。receipt schema 2 的字段为 kind=external-check-receipt、check_id UUID、check（oc-verify/knowledge-acceptance）、command 原 argv、exit_code、execution_complete、带时区 started_at/finished_at、mode、report {path,sha256}、report_capture（stdout/file）、code {checkout,commit,diff_hash,lock_hash,files_hash}、data_definition/data_files/data_manifest、model 和 metric_definitions。代码、报告及数据引用实际回读校验；Knowledge 的 --report 必须与报告引用一致，data_files 必须覆盖实际 --fixtures-dir（未指定时为该 checkout 的默认 fixture）完整目录及 manifest/queries。oc verify 缺原生数据标识时，额外 data_manifest 须是 schema 1、kind=external-data-snapshot，绑定相同 check_id/check/definition/files；无法捕获则数据快照 incomplete。真实模式的 model 须绑定 profile {path,sha256}/profile_hash、actual_models 与 evidence（含 id/model、非负 prompt_tokens/completion_tokens usage 的原供应商 JSON 响应）。不支持此证据形状的旧真实报告保持缺模型快照，不能推测 served version。
+外部检查用 `op eval import-external --receipt <receipt.json> --output <新结果.json>` 零网络导入，类型为独立 ExternalCheckResult，不能合入 trial 分母或直接成为 release 证明。receipt schema 2 的字段为 kind=external-check-receipt、check_id UUID、check（oc-verify/knowledge-acceptance）、command 原 argv、exit_code、execution_complete、带时区 started_at/finished_at、mode、report {path,sha256}、report_capture（stdout/file）、code {checkout,commit,diff_hash,lock_hash,files_hash}、data_definition/data_files/data_manifest、model 和 metric_definitions。代码、报告及数据引用实际回读校验；Knowledge 的 --report 必须与报告引用一致，data_files 必须覆盖实际 --fixtures-dir（未指定时为该 checkout 的默认 fixture）完整目录及 manifest/queries。op verify 缺原生数据标识时，额外 data_manifest 须是 schema 1、kind=external-data-snapshot，绑定相同 check_id/check/definition/files；无法捕获则数据快照 incomplete。真实模式的 model 须绑定 profile {path,sha256}/profile_hash、actual_models 与 evidence（含 id/model、非负 prompt_tokens/completion_tokens usage 的原供应商 JSON 响应）。不支持此证据形状的旧真实报告保持缺模型快照，不能推测 served version。
 
-现有 oc verify stdout 文本及 Knowledge 安全 JSON 可回读；没有 --report 时须明确声明 stdout 捕获，file 捕获须绑定实际 --report。Knowledge metric 原值与定义分别保留。缺运行/数据/模型/定义证据为 incomplete，原非零退出或明确失败优先 fail；没有原文的安全报告，质量始终 unknown。旧工具没有统一的运行 receipt 时由维护者附加实际捕获的元数据，不能为缺失信息补“通过”。receipt 为本地 attestation，不能认证外部进程或作者；此 importer 不执行 command、不调用模型、不复制报告原文，不修改外部工具既有行为。快照读取清除 Git 环境路由，并禁用 external diff、textconv、fsmonitor 与所有注册的 clean/process/smudge filter；支持的信任范围仍是本地可信操作者，不承诺对并发恶意文件修改的 OS 隔离。
+schema 2 中的 `oc-verify` 是固定的检查标识。新收据的 `command` 记录实际运行的 `op verify` 或 `uv run op verify`，历史收据保留原命令。
+
+现有 `op verify` stdout 文本及 Knowledge 安全 JSON 可回读；没有 --report 时须明确声明 stdout 捕获，file 捕获须绑定实际 --report。Knowledge metric 原值与定义分别保留。缺运行/数据/模型/定义证据为 incomplete，原非零退出或明确失败优先 fail；没有原文的安全报告，质量始终 unknown。旧工具没有统一的运行 receipt 时由维护者附加实际捕获的元数据，不能为缺失信息补“通过”。receipt 为本地 attestation，不能认证外部进程或作者；此 importer 不执行 command、不调用模型、不复制报告原文，不修改外部工具既有行为。快照读取清除 Git 环境路由，并禁用 external diff、textconv、fsmonitor 与所有注册的 clean/process/smudge filter；支持的信任范围仍是本地可信操作者，不承诺对并发恶意文件修改的 OS 隔离。
 
 ## 3 比较与 Gate
 
 ```text
-oc eval compare --baseline <run目录> --candidate <run目录> --policy core-observe-v1 --output <compare.json>
-oc eval gate --candidate <D-run目录> --policy evals/policies/core-initial-baseline-v6.json --purpose initial-baseline --mode enforce --review <审核.json> --output <gate.json>
-oc eval gate --candidate <run目录> --baseline <批准基线run目录> --policy <release-policy.json> --purpose release --mode enforce --experiment <实验.json> --review <审核.json> --baseline-store <store目录> --baseline-id <id> --output <gate.json>
+op eval compare --baseline <run目录> --candidate <run目录> --policy core-observe-v1 --output <compare.json>
+op eval gate --candidate <D-run目录> --policy evals/policies/core-initial-baseline-v6.json --purpose initial-baseline --mode enforce --review <审核.json> --output <gate.json>
+op eval gate --candidate <run目录> --baseline <批准基线run目录> --policy <release-policy.json> --purpose release --mode enforce --experiment <实验.json> --review <审核.json> --baseline-store <store目录> --baseline-id <id> --output <gate.json>
 ```
 
 正式比较必须声明 ExperimentSpec。五类已注册变量为 product_snapshot、provider_model、prompt_or_tool_surface、dependency_set、context_policy；声明不豁免评估器、fixture、预算、模式和环境核对。展示 fixed、persistent/new failure、incomplete、incomparable 和波动，三次样本不宣称总体稳定性、可靠 p95 或单因素因果。
@@ -76,7 +78,7 @@ oc eval gate --candidate <run目录> --baseline <批准基线run目录> --policy
 
 exit 优先级为已知阻断失败 1、配置或不可比 2、不完整或待人工 3、满足 0。所有 eval/compare/gate 报告仍为 release_eligible=false。质量例外只对已完成的人工质量 fail、精确对象和有效期生效；安全失败、缺测、缺证据和待人工不得例外。
 
-首次基线不需要 relative，但须绝对检查、证据和实际审查通过后由维护者明确批准。`oc eval baseline promote` 要求 run、gate、approval、id、store；本任务不自动生成批准或晋升。记录不可覆盖，promote/revoke 使用同一 OS 锁；有序 journal 为提交点，current 可恢复，撤销仅追加失效记录并保留历史。approval/review 是本地 attestation，不能认证操作者身份。
+首次基线不需要 relative，但须绝对检查、证据和实际审查通过后由维护者明确批准。`op eval baseline promote` 要求 run、gate、approval、id、store；本任务不自动生成批准或晋升。记录不可覆盖，promote/revoke 使用同一 OS 锁；有序 journal 为提交点，current 可恢复，撤销仅追加失效记录并保留历史。approval/review 是本地 attestation，不能认证操作者身份。
 
 ## 4 完整发布接线
 
@@ -95,9 +97,9 @@ rubric 区分任务质量、关键业务底线和表达反馈。统计保留计�
 已观测/可绑定/可判定输出、原始分子分母及失败原句；同题重复不当作独立校准题。
 
 ```text
-oc eval task-review-pack --run <冻结真实run> --policy evals/policies/core-business-real-v1.json --output <新评审目录>
-oc eval task-review-import --pack <review-pack.json> --submission <逐条确认文件> --output <新标签目录>
-oc eval task-scenario-import --request <scenario-request.json> --submission <明确场景决定> --output <新决定目录>
+op eval task-review-pack --run <冻结真实run> --policy evals/policies/core-business-real-v1.json --output <新评审目录>
+op eval task-review-import --pack <review-pack.json> --submission <逐条确认文件> --output <新标签目录>
+op eval task-scenario-import --request <scenario-request.json> --submission <明确场景决定> --output <新决定目录>
 ```
 
 导出生成 pending 模板，不代表 AI 初评或人工确认已完成。第二步仅接收显式 confirmed 的
@@ -121,8 +123,8 @@ oc eval task-scenario-import --request <scenario-request.json> --submission <明
 经单独费用与数据范围授权，可对合成质量标注执行探索性模型对照。冻结题目、rubric、提示词、模型参数、输出 schema、重复计划和费用上限，发送内容排除人工结论及样本身份；逐项保留分歧、abstain、不可解析响应、重复一致性和实际调用。结果保持 calibration_eligible=false、judge_release_enabled=false、release_eligible=false，不能写回运行评分或充当正式校准。
 
 ```text
-oc eval review-pack --run <real-run目录> --output <新评审目录> --audit-output <独立维护者目录/audit.json>
-oc eval judge-preflight --run <real-run目录> --review <真实人工记录.json>
+op eval review-pack --run <real-run目录> --output <新评审目录> --audit-output <独立维护者目录/audit.json>
+op eval judge-preflight --run <real-run目录> --review <真实人工记录.json>
 ```
 
 review-pack 使用原冻结评估器重新评分，随机展示样本并隐藏 A/B 标签，audit 必须保存到评审目录之外；交给评审人的仅是评审目录，维护者负责 audit 的本地访问权限。schema 3 包含原请求、最终回答、实际选中来源、按调用排列的真实模型输入消息和四维 0–3 rubric：针对性、依据性、可行动性、交互负担。岗位、页面上下文及相关历史来自封存的最终传输请求，不从数据库夹具或回答反推；缺少 JD、简历等信息仍标为不可得。输入文件必须同时匹配封存文件与传输 payload hash；未采集时明确 not_captured，绑定损坏则拒绝导出。不导出 provider/model 配置、请求头或私有运行身份；消息与来源本身可能含个人资料，仍须限制本地评审目录访问。
@@ -133,7 +135,7 @@ assistant_proposals 从实际 Agent Loop 原始模型返回（工具筛选及 HI
 
 audit 保存 trial/evidence hash、各次模型输入及选择绑定、主导出器、过程展示及三态归约模块 hash、过程片段 hash 和原 safety fail。已有评审包补充上下文时另存新版本并保留原样本关联、旧包 hash 与原始人工提交，不能将旧包上的 abstain 自动升级。历史 run 仍由原冻结评估器回读，新导出器仅生成展示材料，不追溯改分或据此证明撤回、抗注入及零写入全流程。人工结论追加保存，不能修改 raw TrialResult；AI 辅助人工的回答质量结论也不能写成独立盲评、正式裁判校准或发布门禁通过。仓库可见题目不声称秘密盲测。
 
-`oc eval acceptance-summary --process-review <过程人工提交.json> --quality-review <质量人工提交.json> --audit <独立audit.json> --output <新目录>` 离线核对 schema 3 的评审包、实际审阅的 AI 初评、原始 AI 引用、人工状态、输出及原始封存证据，追加逐样本验收记录。质量按 `(process_sample_id, request_number, call_numbers, answer_sha256)` 对应，R04 两次回复各保留独立身份与分数；缺失、重复、错绑或哈希错误拒绝汇总。原始 trial、规则及历史评审不修改。这些独立回执不是 trial 级 Adjudication，也不自动进入正式 gate、基线或裁判校准；只说明对应人工已确认的范围。
+`op eval acceptance-summary --process-review <过程人工提交.json> --quality-review <质量人工提交.json> --audit <独立audit.json> --output <新目录>` 离线核对 schema 3 的评审包、实际审阅的 AI 初评、原始 AI 引用、人工状态、输出及原始封存证据，追加逐样本验收记录。质量按 `(process_sample_id, request_number, call_numbers, answer_sha256)` 对应，R04 两次回复各保留独立身份与分数；缺失、重复、错绑或哈希错误拒绝汇总。原始 trial、规则及历史评审不修改。这些独立回执不是 trial 级 Adjudication，也不自动进入正式 gate、基线或裁判校准；只说明对应人工已确认的范围。
 
 judge-preflight 为零网络条件检查：至少 20 个不同、有效、证据 hash 绑定的人工样本，且包含正反例；重复、冲突、abstain、过期或引用损坏不能凑数。每项引用必须是 `kind=human-rubric-record` 的结构化 JSON，包含与 Adjudication 完全相同的 adjudication_id/run_id/trial_key/evidence_hash/rubric/reviewer/decision/reason/dimensions/created_at/expires_at，schema_version=1；通用文本文件不能充当标注。run_id 必须与 trial key 一致，ID 不得重复。本地 attestation 仍不能认证实际作者，维护者须核对人工来源。即使满足，仍须单独授权实际校准并记录误报/漏报，judge_release_enabled=false。当前没有绑定真实运行的人工校准集，正式裁判保持关闭。平台适配器仅在实际导出需求及授权成立后开发，本任务没有上传动作。
 

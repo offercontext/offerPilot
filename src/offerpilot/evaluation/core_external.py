@@ -79,7 +79,9 @@ class ExternalCheckReceipt(Contract):
         ):
             raise ValueError("external execution timestamps must be ordered and aware")
         argv = self.command[2:] if self.command[:2] == ["uv", "run"] else self.command
-        if argv[:2] != ["oc", "verify" if self.check == "oc-verify" else self.check]:
+        # Schema 2 keeps its check ID and records the original argv, including pre-rename runs.
+        subcommand = "verify" if self.check == "oc-verify" else self.check
+        if argv[:2] not in (["op", subcommand], ["oc", subcommand]):
             raise ValueError("unregistered external command")
         options = (
             {"--profile", "--static-dir"}
@@ -117,7 +119,7 @@ class ExternalCheckReceipt(Contract):
             if self.report_capture == "file" and "--report" not in values:
                 raise ValueError("file capture requires the actual report option")
         elif self.report_capture != "stdout":
-            raise ValueError("oc verify only supports stdout capture")
+            raise ValueError("op verify only supports stdout capture")
         if re.search(r"\bsk-[A-Za-z0-9_-]{10,}|Bearer\s+\S+", self.model_dump_json()):
             raise ValueError("credential-like external metadata is forbidden")
         return self

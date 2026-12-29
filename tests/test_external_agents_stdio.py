@@ -83,7 +83,7 @@ def test_official_sdk_stdio_read_propose_operator_decide_and_readback(tmp_path):
                 assert not response.isError and pending["data"]["status"] == "pending"
                 request_id = pending["data"]["request_id"]
                 assert str(tmp_path) not in json.dumps(pending)
-                assert pending["data"]["review_command"] == ["oc", "mcp", "review", request_id]
+                assert pending["data"]["review_command"] == ["op", "mcp", "review", request_id]
                 assert ApplicationEventsRepository(sessions).list() == []
                 view = owner_service.review(request_id)
                 expected = owner_service.decide(request_id, view["proposal_digest"], "approve")

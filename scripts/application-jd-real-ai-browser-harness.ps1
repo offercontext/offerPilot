@@ -850,7 +850,7 @@ try {
   $env:NO_PROXY = '127.0.0.1,localhost'
   $env:LITELLM_LOCAL_MODEL_COST_MAP = 'True'
   $proxy = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "Set-Location '$repo'; uv run python scripts/provider-egress-proxy.py --port $proxyPort --audit '$providerAudit' --expected-endpoints-file '$allowlist'")
-  $server = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "Set-Location '$repo'; uv run oc start --port $port")
+  $server = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "Set-Location '$repo'; uv run op start --port $port")
   $healthy = $false
   for ($i = 0; $i -lt 120; $i++) {
     if ($server.HasExited) { throw 'Isolated service exited before readiness.' }

@@ -246,7 +246,7 @@ try {
   )
   $server = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList @(
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-    "Set-Location '$repo'; uv run oc start --port $port"
+    "Set-Location '$repo'; uv run op start --port $port"
   )
 
   $healthy = $false

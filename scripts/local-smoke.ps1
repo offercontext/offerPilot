@@ -37,7 +37,7 @@ try {
             "-ExecutionPolicy",
             "Bypass",
             "-Command",
-            "Set-Location '$Repo'; `$env:OFFERPILOT_DATA = '$DataDir'; uv run oc start --port $Port"
+            "Set-Location '$Repo'; `$env:OFFERPILOT_DATA = '$DataDir'; uv run op start --port $Port"
         ) `
         -WorkingDirectory $Repo `
         -WindowStyle Hidden `
@@ -69,7 +69,7 @@ try {
 
     Push-Location $Repo
     try {
-        uv run oc smoke --static-dir web/dist
+        uv run op smoke --static-dir web/dist
         if ($LASTEXITCODE -ne 0) { throw "Core smoke failed (exit $LASTEXITCODE)." }
     }
     finally {
@@ -80,7 +80,7 @@ try {
 finally {
     try {
         if ($server -and -not $server.HasExited) {
-            # The launcher owns uv/oc/Python descendants; stopping only it leaks the server.
+            # The launcher owns uv/op/Python descendants; stopping only it leaks the server.
             taskkill.exe /PID $server.Id /T /F | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Server cleanup failed (exit $LASTEXITCODE)." }
             if (-not $server.WaitForExit(5000)) { throw "Server cleanup did not finish." }

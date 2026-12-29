@@ -12,7 +12,7 @@ def test_dockerfile_uses_python_runtime_not_go_builder():
     assert "COPY --from=web /web/dist" in dockerfile
     assert "go build" not in dockerfile
     assert "golang:" not in dockerfile
-    assert 'ENTRYPOINT ["oc"]' in dockerfile
+    assert 'ENTRYPOINT ["op"]' in dockerfile
     assert 'CMD ["start", "--host", "0.0.0.0", "--port", "8080"]' in dockerfile
 
 
@@ -29,7 +29,7 @@ def test_readme_describes_python_first_runtime():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
     assert "uv sync" in readme
-    assert "uv run oc start" in readme
+    assert "uv run op start" in readme
     assert "docker build -t offerpilot ." in readme
     assert "go build" not in readme
     assert "Go 1.22" not in readme
@@ -90,26 +90,26 @@ def test_docker_smoke_scripts_document_container_smoke_path():
 
     assert "docker build" in shell_script
     assert "docker run" in shell_script
-    assert "oc smoke" in shell_script
+    assert "op smoke" in shell_script
     assert "/app/web/dist" in shell_script
 
     assert "docker build" in powershell_script
     assert "docker run" in powershell_script
-    assert "oc smoke" in powershell_script
+    assert "op smoke" in powershell_script
     assert "/app/web/dist" in powershell_script
 
 
 
-def test_local_smoke_scripts_exercise_oc_start_with_built_spa():
+def test_local_smoke_scripts_exercise_op_start_with_built_spa():
     shell_script = (ROOT / "scripts" / "local-smoke.sh").read_text(encoding="utf-8")
     powershell_script = (ROOT / "scripts" / "local-smoke.ps1").read_text(encoding="utf-8")
     assert "npm run build" in shell_script
-    assert "uv run oc start" in shell_script
+    assert "uv run op start" in shell_script
     assert "/api/health" in shell_script
     assert "/applications/smoke" in shell_script
 
     assert "npm.cmd run build" in powershell_script
-    assert "uv run oc start" in powershell_script
+    assert "uv run op start" in powershell_script
     assert "/api/health" in powershell_script
     assert "/applications/smoke" in powershell_script
 
@@ -124,8 +124,8 @@ def test_release_gate_scripts_wrap_required_v01_checks():
         "uv run pytest -q",
         "uv run ruff check .",
         "uv run mypy src",
-        "oc verify --profile local",
-        "oc verify --profile real-ai",
+        "op verify --profile local",
+        "op verify --profile real-ai",
     ]:
         assert command in powershell_script
         assert command in shell_script
@@ -151,11 +151,11 @@ def test_install_gate_scripts_cover_source_and_tool_install_paths():
     release_shell = (ROOT / "scripts" / "release-gate.sh").read_text(encoding="utf-8")
     checklist = (ROOT / "docs" / "p0-release-checklist.md").read_text(encoding="utf-8")
 
-    assert "uv run oc --help" in powershell_script
+    assert "uv run op --help" in powershell_script
     assert "uv tool install --force ." in powershell_script
     assert "UV_TOOL_BIN_DIR" in powershell_script
 
-    assert "uv run oc --help" in shell_script
+    assert "uv run op --help" in shell_script
     assert "uv tool install --force ." in shell_script
     assert "scripts/install.sh --source" in shell_script
     assert "UV_TOOL_BIN_DIR" in shell_script
@@ -195,8 +195,8 @@ def test_p0_release_checklist_documents_non_docker_release_gate():
     assert "npm.cmd test" in checklist
     assert "npm.cmd run build" in checklist
     assert "scripts/local-smoke.ps1" in checklist
-    assert "oc verify --profile local" in checklist
-    assert "oc verify --profile real-ai" in checklist
+    assert "op verify --profile local" in checklist
+    assert "op verify --profile real-ai" in checklist
     assert "AGPLv3" in checklist
     assert "schema_migrations" in checklist
     assert "pending actions" in checklist

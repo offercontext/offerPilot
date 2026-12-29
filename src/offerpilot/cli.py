@@ -106,7 +106,7 @@ def list_applications(
         raise typer.BadParameter(str(exc)) from exc
     applications = repo.list(status=parsed_status)
     if not applications:
-        typer.echo("\nNo applications found. Use 'oc add' to add one.")
+        typer.echo("\nNo applications found. Use 'op add' to add one.")
         return
 
     typer.echo("\nJob Applications")
@@ -608,7 +608,7 @@ def resume_add(
 def resume_list() -> None:
     rows = _resumes_repo().list()
     if not rows:
-        typer.echo("\nNo resumes yet. Use `oc resume add --file path/to/resume.txt`.")
+        typer.echo("\nNo resumes yet. Use `op resume add --file path/to/resume.txt`.")
         return
     typer.echo("\nResumes")
     typer.echo("--------------------------------------------------------")
@@ -751,7 +751,7 @@ def offer_add(
 def offer_list(status: str = typer.Option("", "--status", "-s", help="filter by status")) -> None:
     rows = _offers_repo().list(status=status)
     if not rows:
-        typer.echo("\nNo offers found. Use 'oc offer add' to add one.")
+        typer.echo("\nNo offers found. Use 'op offer add' to add one.")
         return
     typer.echo("\nOffers")
     typer.echo("--------------------------------------------------------------")
@@ -833,7 +833,7 @@ def question_list(
 ) -> None:
     rows = _questions_repo().list(status=status, topic=topic)
     if not rows:
-        typer.echo("\nNo questions yet. Try: oc question generate --topic system-design")
+        typer.echo("\nNo questions yet. Try: op question generate --topic system-design")
         return
     typer.echo("\nQuestion Bank")
     typer.echo("-------------------------------------------------------------")

@@ -5,7 +5,7 @@
 能力边界
 ~~~~~~~~
 
-- 唯一操作界面是本地 CLI ``oc knowledge reset --confirm``。
+- 唯一操作界面是本地 CLI ``op knowledge reset --confirm``。
 - 不暴露 HTTP API、前端入口、Agent tool 或启动恢复协议。
 - 不调用 ``session_factory_for_data_dir`` / ``init_database`` 等正常应用初始化入口。
 - 使用专用最小 SQLite 连接打开已存在的 ``data.db``：不创建库、不迁移、不修复 Schema、不恢复。

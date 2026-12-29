@@ -22,12 +22,12 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 RUN uv sync --frozen --no-dev \
-    && ln -s /app/.venv/bin/oc /usr/local/bin/oc
+    && ln -s /app/.venv/bin/op /usr/local/bin/op
 
 COPY --from=web /web/dist /app/web/dist
 
 USER offerpilot
 EXPOSE 8080
 VOLUME ["/data"]
-ENTRYPOINT ["oc"]
+ENTRYPOINT ["op"]
 CMD ["start", "--host", "0.0.0.0", "--port", "8080"]

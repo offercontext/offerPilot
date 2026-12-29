@@ -2,7 +2,7 @@ import { open } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const invalid = () => new Error('OfferPilot: use an unmodified file from oc mcp config <connection_id> --format mcp.');
+const invalid = () => new Error('OfferPilot: use an unmodified file from op mcp config <connection_id> --format mcp.');
 
 function exactKeys(value, keys) {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -33,7 +33,7 @@ export function validateConnection(value) {
 
 export async function loadConnection(configFile) {
   if (typeof configFile !== 'string' || !isAbsolute(configFile)) {
-    throw new Error('OfferPilot: set configFile or OFFERPILOT_MCP_CONFIG to the absolute path of your oc mcp config export.');
+    throw new Error('OfferPilot: set configFile or OFFERPILOT_MCP_CONFIG to the absolute path of your op mcp config export.');
   }
   const file = await open(configFile, 'r');
   try {

@@ -28,7 +28,7 @@ def captured(tmp_path, monkeypatch):
         kind="external-check-receipt",
         check_id=str(uuid4()),
         check="oc-verify",
-        command=["uv", "run", "oc", "verify", "--profile", "local"],
+        command=["uv", "run", "op", "verify", "--profile", "local"],
         exit_code=0,
         execution_complete=True,
         started_at=stamp,
@@ -76,6 +76,13 @@ def test_external_import_is_standalone_and_executes_no_command(captured, monkeyp
     assert result.verdict == "pass" and result.quality == "unknown"
     assert saved["kind"] == "external-check-result" and saved["release_eligible"] is False
     assert not {"planned", "trial_results", "rules", "run_id"} & saved.keys()
+    assert result.receipt.command == receipt["command"]
+
+
+def test_import_preserves_pre_rename_command_in_historical_receipts(captured):
+    receipt, _, run = captured
+    receipt["command"] = ["oc", "verify", "--profile", "local"]
+    result, _ = run()
     assert result.receipt.command == receipt["command"]
 
 
@@ -147,7 +154,7 @@ def test_knowledge_metrics_keep_original_meaning_and_fail_precedence(captured, t
     )
     receipt.update(
         check="knowledge-acceptance",
-        command=["oc", "knowledge-acceptance", "--profile", "v1"],
+        command=["op", "knowledge-acceptance", "--profile", "v1"],
         metric_definitions={
             "lexical_recall_at_5": "Original KI recall hit fraction; not a Harness task pass rate."
         },
@@ -182,7 +189,7 @@ def test_knowledge_metrics_keep_original_meaning_and_fail_precedence(captured, t
 
 def test_real_external_report_without_actual_model_evidence_stays_incomplete(captured):
     receipt, source, run = captured
-    receipt.update(command=["oc", "verify", "--profile", "real-ai"], mode="real")
+    receipt.update(command=["op", "verify", "--profile", "real-ai"], mode="real")
     source.write_text("ok step: captured\nVerify real-ai passed\n", encoding="utf-8")
     receipt["report"]["sha256"] = file_hash(source)
     result, _ = run(receipt)
@@ -194,7 +201,7 @@ def test_real_model_identity_binds_profile_and_actual_provider_response(
     captured, tmp_path, mutation
 ):
     receipt, source, run = captured
-    receipt.update(command=["oc", "verify", "--profile", "real-ai"], mode="real")
+    receipt.update(command=["op", "verify", "--profile", "real-ai"], mode="real")
     source.write_text("ok synthetic step: captured\nVerify real-ai passed\n", encoding="utf-8")
     receipt["report"]["sha256"] = file_hash(source)
     profile = tmp_path / "profile.json"
@@ -252,7 +259,7 @@ def test_external_cli_returns_partial_code_and_never_overwrites(captured, tmp_pa
 def test_missing_external_provenance_never_becomes_a_complete_pass(captured, missing):
     receipt, source, run = captured
     if missing in {"metrics", "empty_metrics"}:
-        receipt.update(check="knowledge-acceptance", command=["oc", "knowledge-acceptance"])
+        receipt.update(check="knowledge-acceptance", command=["op", "knowledge-acceptance"])
         payload = dict(
             passed=False,
             sources=[{}],
@@ -279,7 +286,7 @@ def test_missing_external_provenance_never_becomes_a_complete_pass(captured, mis
 @pytest.mark.parametrize("mutation", ["report_path", "real_v1", "wrong_report"])
 def test_external_command_rejects_nonexistent_options_and_cross_report_binding(captured, mutation):
     receipt, source, run = captured
-    receipt.update(check="knowledge-acceptance", command=["oc", "knowledge-acceptance"])
+    receipt.update(check="knowledge-acceptance", command=["op", "knowledge-acceptance"])
     if mutation == "report_path":
         receipt["command"] += ["--report-path", str(source)]
     elif mutation == "real_v1":
@@ -357,7 +364,7 @@ def test_invalid_external_git_checkout_is_configuration_error_without_traceback(
 def test_malformed_external_report_preserves_native_failure_and_unknown_schema(captured, exit_code):
     receipt, source, run = captured
     receipt.update(
-        check="knowledge-acceptance", command=["oc", "knowledge-acceptance"], exit_code=exit_code
+        check="knowledge-acceptance", command=["op", "knowledge-acceptance"], exit_code=exit_code
     )
     source.write_text("{incomplete-json", encoding="utf-8")
     receipt["report"]["sha256"] = file_hash(source)
@@ -369,7 +376,7 @@ def test_malformed_external_report_preserves_native_failure_and_unknown_schema(c
 def test_external_report_file_capture_must_be_bound_to_real_command(captured):
     receipt, _, run = captured
     receipt.update(
-        check="knowledge-acceptance", command=["oc", "knowledge-acceptance"], report_capture="file"
+        check="knowledge-acceptance", command=["op", "knowledge-acceptance"], report_capture="file"
     )
     with pytest.raises(ValueError):
         run(receipt)

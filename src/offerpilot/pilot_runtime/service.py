@@ -7919,7 +7919,7 @@ class PilotRuntime:
         except ModelUnconfiguredError:
             return self._failure(
                 RuntimeFailureCode.MODEL_UNCONFIGURED,
-                "AI is not configured: run `oc config` to set your API key",
+                "AI is not configured: run `op config` to set your API key",
                 503,
                 retryable=False,
             )

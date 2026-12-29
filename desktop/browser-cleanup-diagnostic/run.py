@@ -180,8 +180,8 @@ function Write-CleanupDiagnostic([string]$stage, [int]$targetId = 0, [string]$la
             "$proxy.Id", "'provider proxy'", "$projectPython",
         ),
         (
-            "  $server = Start-Process -FilePath $projectOc -WorkingDirectory $repo -WindowStyle Hidden -PassThru -ArgumentList @('start', '--port', $port)",
-            "$server.Id", "'isolated service'", "$projectOc",
+            "  $server = Start-Process -FilePath $projectOp -WorkingDirectory $repo -WindowStyle Hidden -PassThru -ArgumentList @('start', '--port', $port)",
+            "$server.Id", "'isolated service'", "$projectOp",
         ),
         (
             "      $script:browserStartupAttempt = $process",
@@ -370,7 +370,7 @@ def verify_guard_coverage(records: list[dict], trace: list[dict], results: list[
         [("pytest", row["executable"]) for row in results]
         + [(event["label"], event["details"]["executable"]) for event in launches]
     ):
-        expected_name = "oc.exe" if label == "isolated service" else "python.exe"
+        expected_name = "op.exe" if label == "isolated service" else "python.exe"
         if (
             not isinstance(executable, str) or not PureWindowsPath(executable).is_absolute()
             or PureWindowsPath(executable).name.casefold() != expected_name

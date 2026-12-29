@@ -78,7 +78,7 @@ $previousHttpProxy = $env:HTTP_PROXY
 $previousHttpsProxy = $env:HTTPS_PROXY
 $previousNoProxy = $env:NO_PROXY
 $projectPython = Join-Path $repo '.venv\Scripts\python.exe'
-$projectOc = Join-Path $repo '.venv\Scripts\oc.exe'
+$projectOp = Join-Path $repo '.venv\Scripts\op.exe'
 
 function Get-FreePort {
   $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
@@ -1125,9 +1125,9 @@ try {
   $env:HTTP_PROXY = "http://127.0.0.1:$proxyPort"
   $env:HTTPS_PROXY = "http://127.0.0.1:$proxyPort"
   $env:NO_PROXY = '127.0.0.1,localhost'
-  if (-not (Test-Path -LiteralPath $projectOc)) { throw 'Project OfferPilot CLI runtime is missing.' }
+  if (-not (Test-Path -LiteralPath $projectOp)) { throw 'Project OfferPilot CLI runtime is missing.' }
   $proxy = Start-Process -FilePath $projectPython -WorkingDirectory $repo -WindowStyle Hidden -PassThru -ArgumentList @('scripts/provider-egress-proxy.py', '--port', $proxyPort, '--audit', $providerAudit, '--expected-endpoints-file', $providerAllowlist)
-  $server = Start-Process -FilePath $projectOc -WorkingDirectory $repo -WindowStyle Hidden -PassThru -ArgumentList @('start', '--port', $port)
+  $server = Start-Process -FilePath $projectOp -WorkingDirectory $repo -WindowStyle Hidden -PassThru -ArgumentList @('start', '--port', $port)
   Wait-ForHttpReady $server "$baseUrl/api/health" 'Isolated service' | Out-Null
   $seed = Seed-StoryContext
   $baseline = Get-ForbiddenDomainSnapshot

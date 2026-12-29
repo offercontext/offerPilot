@@ -110,7 +110,7 @@ async def exercise(root: Path, *, prepare: bool, expected: str) -> dict[str, obj
         "request_id": fixture["request_id"],
         "event_count": len(items),
         "data_dir": str(root),
-        "review_command": ["oc", "mcp", "review", fixture["request_id"], "--data-dir", str(root)],
+        "review_command": ["op", "mcp", "review", fixture["request_id"], "--data-dir", str(root)],
         "human_confirmation": "requires the user; this script cannot approve",
     }
 

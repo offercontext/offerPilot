@@ -83,7 +83,7 @@
 | 数据迁移、删除/覆盖、权限/auth、HITL、运行恢复、并发所有权 | 扩大回归，覆盖失败与恢复路径，独立审查；不能仅凭局部单测交付 | 不豁免相关安全检查 |
 | 发布候选或用户明确要求完整验收 | 完整本地 release gate，加上发布范围涉及的可选门禁 | 不用零散测试代替完整 gate |
 
-- 完成普通任务、提交或推送分支本身不等于发布验收。完整入口：`bash scripts/release-gate.sh` 或 `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-gate.ps1`；保留 pytest、ruff、mypy、前端测试与构建、真实 CLI/HTTP smoke 和 `oc verify --profile local`。
+- 完成普通任务、提交或推送分支本身不等于发布验收。完整入口：`bash scripts/release-gate.sh` 或 `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-gate.ps1`；保留 pytest、ruff、mypy、前端测试与构建、真实 CLI/HTTP smoke 和 `op verify --profile local`。
 - 容器/部署变化追加 `--docker`（PowerShell `-Docker`）；安装、打包或依赖变化追加 `--install`（`-Install`）；模型接入、提示词或模型交互链路变化追加针对性真实模型验收，完整入口用 `--real-ai`（`-RealAi`）。真实 provider 调用仍须符合已有费用与凭据授权。
 - 同一代码快照（提交及未提交 diff）、依赖锁文件、相关配置和环境未变化时，可引用本轮已完成的验证证据，不重复相同命令。记录命令、结果和对应快照；后续改动使受影响检查失效，高风险变化扩大复验。局部检查通过不能宣称完整 gate 全绿，零散结果不能自动免除发布候选的完整 gate。
 - 不为可逆、低影响改动新增只复述实现的测试。回归测试应证明实际失败模式或行为边界。`npm test` 已是单次运行，`npm run build` 已含 `tsc -b`，不无条件重复执行。

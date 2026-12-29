@@ -23,6 +23,7 @@ def setup_history(tmp_path, monkeypatch):
     reader = checkout / "src/offerpilot/evaluation/core_runner.py"
     reader.parent.mkdir(parents=True)
     reader.write_text("synthetic reader")
+    (checkout / "pyproject.toml").write_text('[project.scripts]\noc = "offerpilot.cli:main"\n')
     source = dict(commit="a" * 40, diff_hash="b" * 64, files_hash="c" * 64, lock_hash="d" * 64)
     runtime = dict(python="synthetic", sqlite="synthetic", dependencies={})
     target = source | dict(
@@ -67,7 +68,8 @@ def test_failed_history_keeps_full_native_output_and_timeout(tmp_path, monkeypat
     store, record, descriptor = setup_history(tmp_path, monkeypatch)
     stdout, stderr = "full native stdout" * 1000, "full native error chain" * 1000
 
-    def run(argv, **_):
+    def run(argv, **kwargs):
+        assert json.loads(kwargs["input"])["cli_name"] == "oc"
         if failure == "timeout":
             raise subprocess.TimeoutExpired(argv, 180, stdout.encode(), stderr.encode())
         return SimpleNamespace(returncode=7, stdout=stdout.encode(), stderr=stderr.encode())

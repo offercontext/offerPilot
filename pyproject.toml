@@ -26,7 +26,7 @@ dependencies = [
 ]
 
 [project.scripts]
-oc = "offerpilot.cli:main"
+op = "offerpilot.cli:main"
 
 [project.optional-dependencies]
 mcp = [

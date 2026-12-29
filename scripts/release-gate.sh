@@ -77,7 +77,9 @@ if [[ -n "$EVAL_SUITE$EVAL_POLICY$EVAL_VARIANTS$EVAL_OUTPUT$EVAL_BASELINE_ID$EVA
   EVAL_ARGS=(--suite "$EVAL_SUITE" --policy "$EVAL_POLICY" --variants "$EVAL_VARIANTS" --output "$EVAL_OUTPUT" --baseline-id "$EVAL_BASELINE_ID" --baseline-store "$EVAL_BASELINE_STORE" --review "$EVAL_REVIEW" --experiment "$EVAL_EXPERIMENT")
   [[ -z "$EVAL_PROVIDER" ]] || EVAL_ARGS+=(--provider-profile "$EVAL_PROVIDER")
   [[ -z "$EVAL_GRANT" ]] || EVAL_ARGS+=(--grant "$EVAL_GRANT")
-  uv run oc eval release-preflight "${EVAL_ARGS[@]}" "${EVAL_REUSE[@]}"
+  # Bash 3.2 treats an empty array as unset under nounset.
+  if (( ${#EVAL_REUSE[@]} )); then EVAL_ARGS+=("${EVAL_REUSE[@]}"); fi
+  uv run op eval release-preflight "${EVAL_ARGS[@]}"
   [[ -s "$EVAL_OUTPUT/release-preflight.json" ]] || { echo "Evaluation preflight artifact missing" >&2; exit 2; }
 fi
 if [[ "$ISOLATE_BACKEND_TESTS" -eq 1 ]]; then
@@ -96,10 +98,10 @@ npm run build
 
 cd "$ROOT"
 scripts/local-smoke.sh "$PORT" --skip-build
-uv run oc verify --profile local --static-dir web/dist
+uv run op verify --profile local --static-dir web/dist
 
 if [[ "$RUN_REAL_AI" -eq 1 ]]; then
-  uv run oc verify --profile real-ai --static-dir web/dist
+  uv run op verify --profile real-ai --static-dir web/dist
 fi
 
 if [[ "$RUN_INSTALL" -eq 1 ]]; then
@@ -117,9 +119,9 @@ fi
 if [[ -n "$EVAL_SUITE" ]]; then
   EXECUTE_ARGS=(--preflight "$EVAL_OUTPUT/release-preflight.json")
   [[ -z "$EVAL_TIMEOUT" ]] || EXECUTE_ARGS+=(--timeout-seconds "$EVAL_TIMEOUT")
-  uv run oc eval release-execute "${EXECUTE_ARGS[@]}"
+  uv run op eval release-execute "${EXECUTE_ARGS[@]}"
   [[ -s "$EVAL_OUTPUT/release-evaluation.json" ]] || { echo "Evaluation receipt missing" >&2; exit 2; }
-  receipt="$(uv run oc eval release-receipt --preflight "$EVAL_OUTPUT/release-preflight.json")"
+  receipt="$(uv run op eval release-receipt --preflight "$EVAL_OUTPUT/release-preflight.json")"
   [[ "$receipt" =~ ^EVAL_ENFORCE_VERIFIED\ [a-f0-9]{64}$ ]] || { echo "Evaluation enforce verification missing" >&2; exit 2; }
 fi
 echo "Release gate passed"

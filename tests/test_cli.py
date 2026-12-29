@@ -56,6 +56,7 @@ def test_list_empty_applications(monkeypatch, tmp_path):
 
     assert result.exit_code == 0
     assert "No applications found" in result.output
+    assert "Use 'op add'" in result.output
 
 
 def test_list_rejects_invalid_application_status(monkeypatch, tmp_path):

@@ -7,7 +7,7 @@
 
 ## Context
 
-正式入口仍是 `oc verify --profile real-ai`；七段及业务断言、真实
+正式入口仍是 `op verify --profile real-ai`；七段及业务断言、真实
 `create_app`、Runtime、HITL 和 cleanup 不变。旧固定 10 元账户类和 27 次
 TargetedLedger 不能承载新的七段计划，诊断元数据也不能代替回答归档。
 

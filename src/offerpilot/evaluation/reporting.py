@@ -71,7 +71,7 @@ def write_report(path: Path, summary: dict[str, Any], manifest: RunManifest | No
         for name, variant in manifest.variants.items():
             lines += [f"{name}: commit={variant['commit']}，diff={variant['diff_hash']}，lock={variant['lock_hash']}",
                       f"解释器：{variant['interpreter']}"]
-        lines += ["", "验证入口：`oc eval validate`、`oc eval run`、`oc eval compare --policy harness-p0-v1`（参数见开发文档）。",
+        lines += ["", "验证入口：`op eval validate`、`op eval run`、`op eval compare --policy harness-p0-v1`（参数见开发文档）。",
                   "私有证据位于 `private/<variant-execution_item-repeat>/evidence-index.json`；result.json 保存文件引用。",
                   "覆盖仅限声明表的普通 INSERT/UPDATE/DELETE；REPLACE、级联、DDL、其他表/库、物理篡改未覆盖。"]
         for r in summary["trials"]:

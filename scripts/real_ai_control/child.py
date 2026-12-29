@@ -237,7 +237,7 @@ def main() -> int:
             sock.bind(("127.0.0.1", 0))
         # Typer executes the unchanged official verify callback and all seven
         # original stage operations if they succeed. No FakeChatModel is passed.
-        cli.app(args=["verify", "--profile", "real-ai"], prog_name="oc", standalone_mode=False)
+        cli.app(args=["verify", "--profile", "real-ai"], prog_name="op", standalone_mode=False)
         native = 0
     except BaseException as error:
         error_type = type(error).__name__
@@ -253,7 +253,7 @@ def main() -> int:
     report = dict(
         schema_version=3,
         scope="offline actual official CLI with SDK MockTransport",
-        official_entry=["oc", "verify", "--profile", "real-ai"],
+        official_entry=["op", "verify", "--profile", "real-ai"],
         native_exit=native,
         error_type=error_type,
         planned_stages=list(STAGES),

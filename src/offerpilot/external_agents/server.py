@@ -126,7 +126,7 @@ def build_server(service: ExternalAgentService) -> Any:
             )
             if "request_id" in data:
                 data["review_command"] = [
-                    "oc",
+                    "op",
                     "mcp",
                     "review",
                     data["request_id"],

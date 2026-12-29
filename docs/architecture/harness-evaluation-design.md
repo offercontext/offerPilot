@@ -17,7 +17,7 @@
 | 闭环部分 | 本项目选择 |
 | --- | --- |
 | Set point | 安全与授权底线、可追溯证据保持；减少对真实任务无影响的误报。质量阈值按场景、风险和先验数据预先声明，不预设 95%，三次重复不证明稳定成功率 |
-| Sensor | 本地人工触发源码/registry/policy/rubric 审计及原报告回读；按已冻结分母报告执行、输出、可判定性和失败原因。现有 `oc eval`、测试与原生收据仅在该批明确授权时运行 |
+| Sensor | 本地人工触发源码/registry/policy/rubric 审计及原报告回读；按已冻结分母报告执行、输出、可判定性和失败原因。现有 `op eval`、测试与原生收据仅在该批明确授权时运行 |
 | Controller | 协调聊天只读核证、按业务影响选择一个小步：先纠正误测或采集缺口，再修真实缺陷；一次最多迁移一类判据，不以改到绿色为目标 |
 | Actuator | 继续使用既有“实施 Harness evaluation P0”聊天，在隔离 worktree 中改动、验证和交审；不新增编码 agent、凭据、云服务或调度器 |
 | 验证 | 本批只验证文档、静态事实与引用哈希；实现批验证语义正反例、硬风险及未知不降级、版本绑定和失败传播。模型交互变化另须授权真实验证 |
@@ -33,7 +33,7 @@
 | [Agent golden](../../tests/agent_loop/test_baseline_golden.py) | 校验冻结 JSON 中的工具选择、无模型路径、结果与 SSE 序列，并检查约定测试存在 | 是实现回归资产；该文件本身不执行真实任务，不能折算成模型成功率 |
 | [真实 AI 包装脚本](../../scripts/full_real_ai_verify.py) | 隔离配置与子进程、请求及 schema 指纹、实际 provider/model、失败分类、操作审计、元数据完整性检查 | 复用安全报告字段及采集逻辑；目前缺少统一业务 case、repeat 和版本比较 |
 | [HTTP smoke](../../src/offerpilot/smoke.py) | `run_http_smoke` 创建临时数据目录；真实分支覆盖多个业务阶段，写 smoke 调用 `/api/chat` 与确认接口 | 是可复用集成验收，不能把整个串行 smoke 当作十个独立、可重复场景 |
-| [发布脚本](../../scripts/release-gate.ps1)及 [Shell 入口](../../scripts/release-gate.sh) | `--real-ai` / `-RealAi` 直接执行 `oc verify --profile real-ai`，没有直接执行上述包装脚本 | 统一报告时必须显式接线；已有 CLI smoke、HTTP smoke 和完整 gate 均保留 |
+| [发布脚本](../../scripts/release-gate.ps1)及 [Shell 入口](../../scripts/release-gate.sh) | `--real-ai` / `-RealAi` 直接执行 `op verify --profile real-ai`，没有直接执行上述包装脚本 | 统一报告时必须显式接线；已有 CLI smoke、HTTP smoke 和完整 gate 均保留 |
 | [Knowledge 验收](../../src/offerpilot/knowledge/acceptance.py)及 [CLI](../../src/offerpilot/cli.py) | `knowledge-acceptance` 已有版本化输入、Recall@5、MRR、Evidence 回读、bad case 和安全 JSON；默认 `v1` 不调用模型，`brief` 单独可选 | 优先导入现有指标；它不能独自证明 Pilot 的 Note/Evidence 双通道召回和回答引用质量 |
 | [Runtime API 测试](../../tests/test_managed_runtime_api.py)、[回执恢复测试](../../tests/pilot_runtime/test_receipt_delivery_recovery.py) | 前者覆盖 Runtime identity/generation/重复确认；后者限定编辑确认及 legacy 恢复，保存前故障还主动置租约过期 | 按入口、回执策略和租约条件分别复用；不能据此声称 Runtime 只读接口已具备未保存回执的自然恢复能力 |
 | [可选上下文 ADR](./decisions/0011-bound-optional-context-sources.md)及 [Memory 测试](../../tests/test_confirmed_memory.py) | 已确认 Memory、Knowledge、Readiness、旧对话摘要有独立范围、版本和预算约束 | 显式冻结开关；Memory 不作为事实证据，评估轨迹不写回 Memory/Knowledge |
@@ -84,7 +84,7 @@ flowchart LR
 
 已有 `src/offerpilot/evaluation/` 薄核心和 `scripts/evaluation_subject/` 隔离桥；后续沿 `contracts`、`runner`、`adapters`、`evidence`、`graders`、`compare`、`reporting` 扩展。测试在 `tests/evaluation/`，场景与基线元数据在 `evals/`。模块不被 `pilot_runtime`、工具执行或业务 repository 反向依赖；生产应用正常启动不加载评估驱动。
 
-`oc eval` 已实现 schema 1/2 的计划、运行、比较、门禁与审核能力；两端 release gate 通过显式 eval 参数接线，保留全部原有检查。`oc verify` 继续证明启动与业务集成可用；`oc eval` 回答指定场景下的质量与版本变化。完整参数和实际边界见[操作指南](./harness-core-operations.md)。只在确有复用需求时提取 smoke 的中性支持函数，保留旧输出与语义，禁止持续调用 smoke 私有函数。
+`op eval` 已实现 schema 1/2 的计划、运行、比较、门禁与审核能力；两端 release gate 通过显式 eval 参数接线，保留全部原有检查。`op verify` 继续证明启动与业务集成可用；`op eval` 回答指定场景下的质量与版本变化。完整参数和实际边界见[操作指南](./harness-core-operations.md)。只在确有复用需求时提取 smoke 的中性支持函数，保留旧输出与语义，禁止持续调用 smoke 私有函数。
 
 以 `/api/pilot/runtime/v1/turns`、`/turns/{id}/confirm`、状态、snapshot 和 events 为主路径；确认携带实际返回的 operation/token 和新的 request ID。旧 `/api/chat`、`/api/chat/confirm` 作为命名为 `legacy-chat` 的适配器。两种协议的断连语义按 [ADR-0010](./decisions/0010-own-pilot-execution-in-runtime.md)分别评分，不强制相同轨迹。
 
@@ -250,18 +250,18 @@ P0 固定 `verdict=pass/fail/incomplete` 合并顺序：任一必需条件有充
 
 报告逐题展示 A/B 的成功次数、违规、失败类型、延迟与调用量；分类为修复、新增失败、持续失败、波动或不可判定。三次重复是发现波动的起点，不足以证明小幅统计收益；明显冲突时在独立 run 中扩大相关 case 的预先声明样本量。较大集按 case 分组做配对区间估计，不能把同一 case 的重复当作独立新题夸大置信度。
 
-`evals/baselines/` 只保存不可变报告摘要/hash、代码与数据版本、晋升理由和审核记录，不提交原始对话/数据库。运行命令绝不覆盖基线；拟新增 `oc eval baseline promote` 为显式管理动作，要求完整性与 §9 绝对验收记录。首次晋升不要求已有基线，也不能靠与自身比较获得资格；后续晋升另须满足相对策略。改变场景或 grader 时提升版本，正式对照用同一新评估器重跑双方；旧证据离线分析另列，不改历史分数或当成新一次试验。批准已知风险不等于提高分数或删掉失败样本。
+`evals/baselines/` 只保存不可变报告摘要/hash、代码与数据版本、晋升理由和审核记录，不提交原始对话/数据库。运行命令绝不覆盖基线；拟新增 `op eval baseline promote` 为显式管理动作，要求完整性与 §9 绝对验收记录。首次晋升不要求已有基线，也不能靠与自身比较获得资格；后续晋升另须满足相对策略。改变场景或 grader 时提升版本，正式对照用同一新评估器重跑双方；旧证据离线分析另列，不改历史分数或当成新一次试验。批准已知风险不等于提高分数或删掉失败样本。
 
 ## 9 命令和发布接入
 
 以下保留 P1/P2 的设计目标命令；已实现命令的准确参数以[操作指南](./harness-core-operations.md)和 CLI help 为准：
 
 ```text
-oc eval validate --suite evals/suites/harness-core-v1.json
-oc eval plan --suite evals/suites/harness-core-v1.json --mode deterministic --repeat 3 --variants <variants.json> --output <新目录>
-oc eval run --plan <run-plan.json>
-oc eval compare --baseline <A报告> --candidate <B报告> --policy <policy.json>
-oc eval gate --candidate <B报告> --baseline <A报告> --policy <policy.json> --purpose release --mode enforce --review <审核.json> --output <gate.json>
+op eval validate --suite evals/suites/harness-core-v1.json
+op eval plan --suite evals/suites/harness-core-v1.json --mode deterministic --repeat 3 --variants <variants.json> --output <新目录>
+op eval run --plan <run-plan.json>
+op eval compare --baseline <A报告> --candidate <B报告> --policy <policy.json>
+op eval gate --candidate <B报告> --baseline <A报告> --policy <policy.json> --purpose release --mode enforce --review <审核.json> --output <gate.json>
 ```
 
 `validate` 检查 schema、引用、覆盖与两类预算，零 provider 调用；`deterministic` 使用固定模型适配器运行真实业务路径，并拒绝外部 provider 网络访问。`real` 明确携带 provider 配置与授权预算，先输出 trial 数和最大调用数；本次研究不授权实际调用。`product_budget` 是被测产品的限制；`evaluator_limits` 是 trial 及全 run 的外层保护，在下一次调用前检查，不能充当产品预算生效证据。

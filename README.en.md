@@ -87,7 +87,7 @@ cd offerpilot
 uv sync
 npm --prefix web ci
 npm --prefix web run build
-uv run oc start
+uv run op start
 ```
 
 Set `OFFERPILOT_DATA` to change the data directory.
@@ -99,7 +99,7 @@ Open [http://localhost:8080](http://localhost:8080) after Docker or source start
 <a id="mcp"></a>
 ## Connect your own agent with MCP
 
-The source edition supports local stdio MCP clients such as DSH and Claude Code. Reads are limited to selected applications and events by default. Resume library and Knowledge require separate global read grants; approve writes in a separate trusted terminal, not through the agent itself. Run `uv run oc mcp --help` and see [setup and grants](docs/architecture/external-agent-mcp.md). For DSH use either the [plugin](plugins/dsh-offerpilot/README.md) or configuration file.
+The source edition supports local stdio MCP clients such as DSH and Claude Code. Reads are limited to selected applications and events by default. Resume library and Knowledge require separate global read grants; approve writes in a separate trusted terminal, not through the agent itself. Run `uv run op mcp --help` and see [setup and grants](docs/architecture/external-agent-mcp.md). For DSH use either the [plugin](plugins/dsh-offerpilot/README.md) or configuration file.
 
 <a id="agent"></a>
 ## Learn Agent Harness while building

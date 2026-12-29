@@ -15,7 +15,7 @@ $previousBinDir = $env:UV_TOOL_BIN_DIR
 try {
     Push-Location $Repo
     try {
-        uv run oc --help | Out-Null
+        uv run op --help | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Source CLI check failed (exit $LASTEXITCODE)." }
 
         $env:UV_TOOL_DIR = $ToolDir
@@ -23,11 +23,11 @@ try {
         uv tool install --force .
         if ($LASTEXITCODE -ne 0) { throw "Tool installation failed (exit $LASTEXITCODE)." }
 
-        $oc = Get-ChildItem -Path $BinDir -Filter "oc*" | Select-Object -First 1
-        if (-not $oc) {
-            throw "uv tool install did not create an oc executable in $BinDir"
+        $op = Get-ChildItem -Path $BinDir -Filter "op*" | Select-Object -First 1
+        if (-not $op) {
+            throw "uv tool install did not create an op executable in $BinDir"
         }
-        & $oc.FullName --help | Out-Null
+        & $op.FullName --help | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Installed CLI check failed (exit $LASTEXITCODE)." }
 
         $installedPython = Join-Path $ToolDir "offerpilot\Scripts\python.exe"
@@ -42,7 +42,7 @@ try {
 
         uv tool install --force ".[mcp]"
         if ($LASTEXITCODE -ne 0) { throw "MCP extra installation failed (exit $LASTEXITCODE)." }
-        & $oc.FullName mcp --help | Out-Null
+        & $op.FullName mcp --help | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Installed MCP CLI check failed (exit $LASTEXITCODE)." }
         $mcpData = Join-Path $TempRoot "mcp-acceptance"
         & $installedPython scripts/external-agent-acceptance.py prepare --data-dir $mcpData

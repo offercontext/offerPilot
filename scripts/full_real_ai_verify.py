@@ -533,7 +533,7 @@ def run_full_verify(
             report_dir / "full-verify-operation-audit.jsonl"
         )
         process = subprocess.Popen(
-            ["uv", "run", "oc", "verify", "--profile", "real-ai", "--static-dir", str(static_dir)],
+            ["uv", "run", "op", "verify", "--profile", "real-ai", "--static-dir", str(static_dir)],
             cwd=Path(__file__).resolve().parents[1],
             env=child_env,
             stdout=subprocess.PIPE,

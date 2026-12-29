@@ -26,18 +26,18 @@ INSTALL_BIN="$TEMP_ROOT/install-bin"
 mkdir -p "$TOOL_DIR" "$BIN_DIR" "$INSTALL_TOOL_DIR" "$INSTALL_BIN"
 
 cd "$ROOT"
-uv run oc --help >/dev/null
+uv run op --help >/dev/null
 
 UV_TOOL_DIR="$TOOL_DIR" UV_TOOL_BIN_DIR="$BIN_DIR" uv tool install --force .
-"$BIN_DIR/oc" --help >/dev/null
+"$BIN_DIR/op" --help >/dev/null
 "$TOOL_DIR/offerpilot/bin/python" -c "import importlib.util; assert importlib.util.find_spec('mcp') is None"
 UV_TOOL_DIR="$TOOL_DIR" UV_TOOL_BIN_DIR="$BIN_DIR" uv tool install --force '.[mcp]'
-"$BIN_DIR/oc" mcp --help >/dev/null
+"$BIN_DIR/op" mcp --help >/dev/null
 "$TOOL_DIR/offerpilot/bin/python" scripts/external-agent-acceptance.py prepare --data-dir "$TEMP_ROOT/mcp-acceptance"
 "$TOOL_DIR/offerpilot/bin/python" scripts/external-agent-acceptance.py verify --data-dir "$TEMP_ROOT/mcp-acceptance" --expected pending
 
-UV_TOOL_DIR="$INSTALL_TOOL_DIR" scripts/install.sh --source "$ROOT" --install-dir "$INSTALL_BIN" --name oc-install-gate
-"$INSTALL_BIN/oc-install-gate" --help >/dev/null
+UV_TOOL_DIR="$INSTALL_TOOL_DIR" scripts/install.sh --source "$ROOT" --install-dir "$INSTALL_BIN" --name op-install-gate
+"$INSTALL_BIN/op-install-gate" --help >/dev/null
 
 SUCCEEDED=1
 echo "Install gate passed (base + MCP extra, real stdio; no automated approval)"

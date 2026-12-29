@@ -5,7 +5,7 @@
 ## 前提
 
 - DSH **0.2.1-rc.5**，Node.js 22 或更高；本包锁定该预览版本，其他版本需重新验证。
-- 已安装支持 `oc mcp` 的 OfferPilot 及其 `mcp` extra，且已正常启动完成数据库迁移。保留该 Python 环境。
+- 已安装支持 `op mcp` 的 OfferPilot 及其 `mcp` extra，且已正常启动完成数据库迁移。保留该 Python 环境。
 - 已有自己的求职数据目录。不要让插件初始化空目录代替原数据。
 
 ## 连接和安装
@@ -13,8 +13,8 @@
 在用户自己的终端中创建最小权限连接；以下 ID 和路径需要替换为自己的实际值：
 
 ```powershell
-oc mcp connect dsh --application-id 12 --data-dir D:\OfferPilotData
-oc mcp config <返回的connection_id> --format mcp --data-dir D:\OfferPilotData --output D:\OfferPilotConfig\mcp.json
+op mcp connect dsh --application-id 12 --data-dir D:\OfferPilotData
+op mcp config <返回的connection_id> --format mcp --data-dir D:\OfferPilotData --output D:\OfferPilotConfig\mcp.json
 ```
 
 输出目录应已存在，命令不会覆盖既有文件。默认只读投递与事件；按需创建带 `--allow-scheduling` 等显式权限的新连接。简历和 Knowledge 是独立全局授权，不能由投递权限推导。
@@ -51,7 +51,7 @@ macOS/Linux 在同一终端先执行 `export OFFERPILOT_MCP_CONFIG=/absolute/pat
 
 可以询问“列出我的投递”“本周有哪些面试”。如果已授予相关权限，也可读取简历、笔记和 Knowledge，或提出面试改期等业务维护请求。
 
-写工具只生成 pending 提案。用户本人需在独立可信终端按返回提示运行 `oc mcp review`，核对内容后批准或拒绝。Agent 不代操作审批；只有回读到 `committed` 才能称为已保存。保留原 idempotency key 处理超时重试。当前没有插件内图形审批。
+写工具只生成 pending 提案。用户本人需在独立可信终端按返回提示运行 `op mcp review`，核对内容后批准或拒绝。Agent 不代操作审批；只有回读到 `committed` 才能称为已保存。保留原 idempotency key 处理超时重试。当前没有插件内图形审批。
 
 连接 UUID 是本机选择器，不是抵御同机任意代码执行的秘密凭据。同一系统用户的 shell/文件权限不在此插件的隔离保证内。
 
@@ -62,7 +62,7 @@ macOS/Linux 在同一终端先执行 `export OFFERPILOT_MCP_CONFIG=/absolute/pat
 - 重复命名空间：检查是否仍加载旧 overlay 或另一份相同插件。
 - 后端被移动/卸载：重新安装并导出配置；JSON 中记录了绝对 Python 路径。
 - 停用或卸载插件后重启 DSH；卸载命令为 `dsh plugin --profile web remove dsh-offerpilot`。卸载不删除业务资料、不撤销既有授权、不取消 pending。
-- 要阻止后续访问及旧请求批准，在独立终端执行 `oc mcp revoke <connection_id> --data-dir <实际目录>`。撤销和卸载是不同操作。
+- 要阻止后续访问及旧请求批准，在独立终端执行 `op mcp revoke <connection_id> --data-dir <实际目录>`。撤销和卸载是不同操作。
 
 ## 从源码打包
 

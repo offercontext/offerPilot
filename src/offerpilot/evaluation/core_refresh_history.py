@@ -8,6 +8,7 @@ from base64 import b64encode
 import json
 import subprocess
 import time
+import tomllib
 from typing import Any
 from uuid import uuid4
 
@@ -81,9 +82,14 @@ def audit_history(
     child_before = reference(child)
     record_path = store / "records" / (record["baseline_id"] + ".json")
     cache_prefix = str(source_cache_prefix())
+    # Read the frozen entry point here. The original evaluator can still run on Python 3.10.
+    with (checkout / "pyproject.toml").open("rb") as project:
+        scripts = tomllib.load(project)["project"]["scripts"]
+    (cli_name,) = (name for name, target in scripts.items() if target == "offerpilot.cli:main")
     args = dict(
         checkout=str(checkout.resolve()),
         interpreter=str(interpreter.resolve()),
+        cli_name=cli_name,
         evaluator_hash=record["evaluator_hash"],
         store=str(store.resolve()),
         record_path=str(record_path.resolve()),

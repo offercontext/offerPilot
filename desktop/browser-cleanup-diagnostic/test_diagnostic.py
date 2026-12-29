@@ -288,7 +288,7 @@ def test_concurrent_python_startups_keep_one_complete_record_per_process(tmp_pat
 
 
 def _write_guard_evidence(tmp_path: Path) -> tuple[list[dict], list[dict]]:
-    """Seven startups, including an oc launcher with an intermediate parent."""
+    """Seven startups, including an op launcher with an intermediate parent."""
     directory = tmp_path / "offline-guards"
     directory.mkdir()
     image = r"C:\Python\python.exe"
@@ -301,7 +301,7 @@ def _write_guard_evidence(tmp_path: Path) -> tuple[list[dict], list[dict]]:
     labels = sorted(_MODULE.PYTHON_ROOT_LABELS)
     trace = [
         {"stage": "python.root", "target_id": root, "powershell_pid": 20, "label": label,
-         "details": {"executable": r"C:\repo\.venv\Scripts\oc.exe" if label == "isolated service" else launcher}}
+         "details": {"executable": r"C:\repo\.venv\Scripts\op.exe" if label == "isolated service" else launcher}}
         for root, label in zip(roots[2:], labels, strict=True)
     ]
     for root in roots:
@@ -332,7 +332,7 @@ def test_guard_coverage_resolves_actual_python_through_recorded_launcher_chain(
         for root in roots:
             path = directory / f"guard-{root['pid'] + 2}-unique.json"
             record = json.loads(path.read_text())
-            if depth == 0 and not root["executable"].endswith("oc.exe"):
+            if depth == 0 and not root["executable"].endswith("op.exe"):
                 record.update({key: root[key] for key in ("pid", "ppid", "executable")})
             else:
                 record["ppid"] = root["pid"]

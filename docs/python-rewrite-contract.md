@@ -229,15 +229,18 @@ confirmation. A new JD or archived practice case does not rewrite an existing fr
 
 ## CLI Contract
 
+The Python CLI is `op`. Run `uv run op --help` from the checkout. The Go command
+names below are historical and do not provide aliases in the Python package.
+
 **2026-10-21 current analysis contract:** JD analysis, resume matching, and notes-to-question
 generation use the same finite workflows in CLI and HTTP. The older source behavior in the
 historical table below is superseded for these commands:
 
-- Independent text remains `oc analyze --jd "…"` or
-  `oc resume match --resume <id> --jd "…"`; `--jd -` still reads stdin.
+- Independent text remains `op analyze --jd "…"` or
+  `op resume match --resume <id> --jd "…"`; `--jd -` still reads stdin.
 - Linked analysis requires an explicitly selected current saved version:
-  `oc analyze --app <id> --jd-version <version-id>` or
-  `oc resume match --resume <id> --app <id> --jd-version <version-id>`.
+  `op analyze --app <id> --jd-version <version-id>` or
+  `op resume match --resume <id> --app <id> --jd-version <version-id>`.
   Save JD text in the application's job-description editor first; the version ID is returned
   by `GET /api/applications/<id>/job-description` under `current.id`.
 - `--app … --jd …` is rejected, even when text equals the saved version. Neither entry point
@@ -255,9 +258,9 @@ historical table below is superseded for these commands:
   or model response content. The generic parser's defaults for other AI domains are unchanged.
 
 
-Root command is `oc`, currently implemented with Cobra in `internal/cli`.
-Python should use Typer, but command names, flags, required inputs, outputs, and
-database/config side effects should remain compatible.
+### Historical Go CLI
+
+The original Go implementation used Cobra in `internal/cli` and the root command `oc`.
 
 | Command | Flags / args | Current behavior | Python priority |
 |---|---|---|---|

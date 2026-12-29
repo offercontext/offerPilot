@@ -8,8 +8,10 @@
 
 ```powershell
 uv sync --frozen --extra mcp
-uv run oc start
+uv run op start
 ```
+
+以下示例使用已安装的 `op` 命令。直接从源码运行时，在仓库根目录把 `op` 换成 `uv run op`，例如 `uv run op mcp --help`。
 
 先用新版应用正常启动一次，完成新增表的迁移；此后可以退出 HTTP 应用，stdio 服务独立工作。使用已安装的 wheel 时安装其 `mcp` extra，例如 `pip install "offerpilot-0.1.0-py3-none-any.whl[mcp]"`。官方 Python MCP SDK 约束为 `>=1.26,<2`，仓库 lock 固定当前解析版本。普通安装不强制依赖 MCP。
 
@@ -18,7 +20,7 @@ uv run oc start
 用户在独立终端创建连接：
 
 ```powershell
-oc mcp connect dsh --application-id 12 --application-id 18
+op mcp connect dsh --application-id 12 --application-id 18
 ```
 
 默认仅可读取范围内投递及事件和查询/取消自己的请求。要读取全部投递，用 `--workspace` 替换所有 `--application-id`；两者必选其一且不能并用。workspace 不自动授予简历、面试笔记或 Knowledge 权限，旧连接升级后也不会增加新能力。
@@ -39,7 +41,7 @@ oc mcp connect dsh --application-id 12 --application-id 18
 写授权只允许提案，所有保存仍需独立确认。按实际需要选择最小授权；例如限定两份投递、读取其笔记并允许维护：
 
 ```powershell
-oc mcp connect assistant --application-id 12 --application-id 18 --allow-notes --allow-note-writes --allow-application-writes
+op mcp connect assistant --application-id 12 --application-id 18 --allow-notes --allow-note-writes --allow-application-writes
 ```
 
 额外授予全局简历或 Knowledge 时，即使仍指定 application-id，也会允许读取全局资料。模型不能在工具参数中追加 grant、source_ids、confirmed 来扩大权限。
@@ -51,7 +53,7 @@ oc mcp connect assistant --application-id 12 --application-id 18 --allow-notes -
 把返回的真实连接 UUID 代入：
 
 ```powershell
-oc mcp config <connection_id> --format dsh --output offerpilot.cordis.yml
+op mcp config <connection_id> --format dsh --output offerpilot.cordis.yml
 dsh web --patch ./offerpilot.cordis.yml
 ```
 
@@ -64,14 +66,14 @@ DSH 使用其通用 `@deepseek-ai/dsh-mcp-client`，工具名形如 `mcp__offerp
 其他客户端：
 
 ```powershell
-oc mcp config <connection_id> --format mcp --output offerpilot-mcp.json
+op mcp config <connection_id> --format mcp --output offerpilot-mcp.json
 ```
 
 生成常见 `mcpServers` 配置。将其中 command/args 合并到客户端实际维护的位置；不同客户端的配置根结构可能不同。
 
 ### 可安装的 DSH bundle
 
-另提供 [dsh-offerpilot](../../plugins/dsh-offerpilot/README.md) 薄连接包，使用 `oc mcp config --format mcp` 的既有导出文件。`index.apply` → `loadConnection` 校验绝对路径、固定 server 模块与连接 ID → 官方 `dsh-mcp-client` → 本文同一 stdio 服务。未配置或配置损坏时失败，不创建授权或回退数据目录。包不含 Python 后端，需要已有 OfferPilot 安装；不增加模型提示词或审批能力。
+另提供 [dsh-offerpilot](../../plugins/dsh-offerpilot/README.md) 薄连接包，使用 `op mcp config --format mcp` 的既有导出文件。`index.apply` → `loadConnection` 校验绝对路径、固定 server 模块与连接 ID → 官方 `dsh-mcp-client` → 本文同一 stdio 服务。未配置或配置损坏时失败，不创建授权或回退数据目录。包不含 Python 后端，需要已有 OfferPilot 安装；不增加模型提示词或审批能力。
 
 此包的兼容目标为 DSH / MCP client **0.2.1-rc.5**，与上面的历史 overlay rc.2 验证分开。用 `npm pack` 生成预构建 `.tgz`，再用 `dsh plugin --profile <name> add <tgz>` 安装。无需安装时构建脚本。旧 overlay 与插件不能同时启用；停用/卸载不等于撤销连接。
 
@@ -101,7 +103,7 @@ node scripts/dsh-plugin-acceptance.mjs --package <tgz> --dsh-cli <DSH安装目�
 2. `list_events` 可按 application_id 和 event_type 筛选；列表按 ID 分页，`next_after_id=null` 表示结束。读取某场面试用 `get_event`，保留返回的 revision。
 3. `propose_interview` 创建面试提案；`propose_reschedule` 用原 event_id、application_id 和 expected_revision 提出改期。时间必须带时区，结果统一 UTC。改期保留 subtype、tags、round、notes、status，并将提醒保持原提前量。完整前后值在用户预览中可见。
 4. 提案只产生 pending 请求，不生成或修改日程。输入必须带规范 UUID 格式的 `idempotency_key`；请求含 `request_id`、15 分钟有效期、摘要及独立审阅命令。模型结果不回传本地数据目录；操作员从自己的连接配置核对目录。
-5. **用户本人在独立可信终端**执行返回的 `oc mcp review <request_id> --data-dir <实际目录>`。核对公司、岗位、原安排和拟保存安排；按提示输入 `approve <完整request_id>` 或 `reject <完整request_id>`。不提供 `--yes`、管道或确认布尔值。关闭终端、Ctrl+C、错误短语都不会批准。
+5. **用户本人在独立可信终端**执行返回的 `op mcp review <request_id> --data-dir <实际目录>`。核对公司、岗位、原安排和拟保存安排；按提示输入 `approve <完整request_id>` 或 `reject <完整request_id>`。不提供 `--yes`、管道或确认布尔值。关闭终端、Ctrl+C、错误短语都不会批准。
 6. 外部 Agent 调用 `get_request`。只有 `status=committed` 才表示已保存；返回冻结的提交回执。再用对应的 `get_*` 读取当前业务记录，区分提交后被用户进一步编辑的情况。删除回执保留状态，但隐藏来源后不再返回旧正文。
 
 其他维护使用相同的 pending → 独立审阅 → 回读链。更新、复制、删除携带 `get_*` 的 `expected_revision`，只修改显式提供的字段：
@@ -137,7 +139,7 @@ MCP 结果同时包含文本 JSON 和 `structuredContent`，逐工具发布输�
 | 显式 `cancel_request` | 仅取消 pending；终态返回原状态，committed 不会被撤销 |
 | DB 锁定/不可用 | `service_unavailable`，有界等待；原事务回滚或通过原请求查询结果，不隐式重试 |
 
-用户撤销连接：`oc mcp revoke <connection_id> --data-dir <实际目录>`。这会同时阻止该连接后续读取、提案和旧请求批准；同事务把未到期 pending 请求终止为 cancelled，已到期请求保留 expired 语义。重复撤销无副作用。没有后台自动批准，也不继承 `chat_auto_approve_writes`。
+用户撤销连接：`op mcp revoke <connection_id> --data-dir <实际目录>`。这会同时阻止该连接后续读取、提案和旧请求批准；同事务把未到期 pending 请求终止为 cancelled，已到期请求保留 expired 语义。重复撤销无副作用。没有后台自动批准，也不继承 `chat_auto_approve_writes`。
 
 普通业务列表/详情使用短读事务，可与 SQLite RESERVED 写锁并存；请求查询会持久化过期状态，因此声明为有状态工具。提案、取消、审阅和批准使用有界写锁。
 

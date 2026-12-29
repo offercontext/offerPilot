@@ -19,7 +19,7 @@ uv run offerpilot-voice
 
 ```powershell
 $env:OFFERPILOT_VOICE_RUNTIME_URL = "http://127.0.0.1:8766"
-uv run oc start
+uv run op start
 ```
 
 若主服务使用其他端口，同步调整 `OFFERPILOT_API_URL`。浏览器通过主服务代理交换 SDP，媒体直接连同一服务器上的语音进程。两个服务必须位于同一可信主机；内部地址只接受 HTTP loopback，不通过系统代理。当前没有 TURN、中继、独立远端语音服务或 Docker 打包支持。推荐本机 localhost；跨设备需要 HTTPS 麦克风权限及可直达的 WebRTC 网络，不保证公网/NAT 可用。

@@ -148,7 +148,7 @@ def main() -> None:
         "old approval file differs from the approved record",
     )
     expected_command = [
-        str(Path(args["interpreter"]).parent / "oc.exe"),
+        str(Path(args["interpreter"]).parent / f"{args['cli_name']}.exe"),
         "eval",
         "baseline",
         "promote",

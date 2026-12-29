@@ -80,7 +80,7 @@ class ConfiguredAIClient:
         self._image_reader = image_reader
         self._on_provider_event = on_provider_event
         if not any(provider.enabled and provider.api_key for provider in self._providers):
-            raise ValueError("AI is not configured: run `oc config` to set your API key")
+            raise ValueError("AI is not configured: run `op config` to set your API key")
         try:
             chain = FrozenProviderExecutionChain.freeze(self._providers)
         except ProjectionError as exc:
@@ -289,7 +289,7 @@ class ConfiguredAIClient:
                 raise ProviderCallError(diagnostic) from exc
         if last_error is not None:
             raise last_error
-        raise ValueError("AI is not configured: run `oc config` to set your API key")
+        raise ValueError("AI is not configured: run `op config` to set your API key")
 
     def stream_complete(
         self,
@@ -329,7 +329,7 @@ class ConfiguredAIClient:
                 raise
         if last_error is not None:
             raise last_error
-        raise ValueError("AI is not configured: run `oc config` to set your API key")
+        raise ValueError("AI is not configured: run `op config` to set your API key")
 
     def _candidate_providers(self) -> list[AIProviderProfile]:
         return [provider for provider in self._providers if provider.enabled]

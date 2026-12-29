@@ -1,6 +1,6 @@
 # Build artifacts we never want in the Docker build context
-oc
-oc.exe
+op
+op.exe
 *.exe
 *.dll
 *.so

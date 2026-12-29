@@ -15,10 +15,10 @@ DSH 官方源码核对版本为 `f3803c96974ad4a94195fb97e5c637e9c2a3afe3`；其
 ## Decision
 
 1. 首批只提供 stdio。OfferPilot 自有 adapter 调用领域 Repository；DSH 只配置通用 MCP 客户端，没有独立数据库写插件。
-2. 用户通过独立 `oc mcp connect` 命令显式授予投递 ID 集合或 workspace 范围，默认只读。`--allow-scheduling` 仅允许提出面试创建、改期请求。连接身份固定在进程配置，工具输入不能改变权限。撤销连接同时阻断旧提案确认。
+2. 用户通过独立 `op mcp connect` 命令显式授予投递 ID 集合或 workspace 范围，默认只读。`--allow-scheduling` 仅允许提出面试创建、改期请求。连接身份固定在进程配置，工具输入不能改变权限。撤销连接同时阻断旧提案确认。
 3. 原 8 工具保留，另以显式 capability 提供投递增改删、简历读/增改复制删、原始面试笔记读/增改删和 Knowledge 读取，共 23 工具。完整矩阵维护在[接入说明](../external-agent-mcp.md#1-安装和明确授权)。旧连接 capability 为空，不自动扩权。Resume/Knowledge 为独立全局授权；投递集合不能暗授这些权限。Note 受投递范围约束，未绑定笔记另需 workspace 与专门 grant。写 grant 要求配套读 grant，仅允许提案。声明封闭输入、逐工具输出 schema、结构化结果和稳定错误；stdout 仅承载 MCP 协议。
 4. `external_agent_requests` 保存冻结前后安排、输入摘要、提案摘要、15 分钟有效期和终态回执。相同连接、key、规范化输入回放原请求；同 key 异输入拒绝。改期必须携带当前事件 revision，保留原事件语义、笔记、标签，并保持原提醒提前量。
-5. MCP 不提供 approve/confirm；拒绝所有额外确认参数。用户在独立、可信的 OfferPilot 操作员终端执行 `oc mcp review`，审阅完整前后值后输入含完整 request ID 的批准或拒绝短语。不提供 `--yes`、确认布尔值或管道确认。
+5. MCP 不提供 approve/confirm；拒绝所有额外确认参数。用户在独立、可信的 OfferPilot 操作员终端执行 `op mcp review`，审阅完整前后值后输入含完整 request ID 的批准或拒绝短语。不提供 `--yes`、确认布尔值或管道确认。
 6. TTY 只能阻止意外管道自动化，**不能证明真人身份**。此边界保证的是受限 MCP 工具没有审批能力；同一 OS 用户下的任意 shell、Python、文件或数据库权限不在隔离保证内。不要让需要隔离的 Agent 同时控制操作员终端或 OfferPilot 数据目录。更强隔离需要独立 OS 身份/容器、用户界面认证或 OS 用户存在性机制，不能用提示词或一个布尔值宣称已经具备。
 7. 批准在单一 SQLite `BEGIN IMMEDIATE` 事务中重新检查连接、作用域、父投递可见性、冻结目标信息、过期和资源 revision，再经绑定同一 session 的领域 Repository 写入，同事务保存终态回执。Resume 主标记变化还核对活动集合；投递软删除还核对所有关联领域表摘要，不能让旧批准隐藏新增工作。并发批准只提交一次；来源或所有权变化产生 conflict，不能覆盖。
 8. MCP 取消中断观察，不声称撤销已开始的事务。未收到提案结果时，以原 key/输入恢复；显式 `cancel_request` 只取消 pending。终态不重新执行，已提交取消返回原 committed 回执。无后台自动批准或真实模型调用。

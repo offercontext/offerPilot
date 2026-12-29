@@ -36,7 +36,7 @@ try {
         if ($EvalProviderProfile) { $evalArgs += @('--provider-profile', $EvalProviderProfile) }
         if ($EvalGrant) { $evalArgs += @('--grant', $EvalGrant) }
         foreach ($run in $EvalReuse) { $evalArgs += @('--reuse', $run) }
-        uv run oc eval release-preflight @evalArgs
+        uv run op eval release-preflight @evalArgs
         if ($LASTEXITCODE -ne 0) { throw "Evaluation preflight failed (exit $LASTEXITCODE)." }
         if (-not (Test-Path -LiteralPath (Join-Path $EvalOutput 'release-preflight.json') -PathType Leaf)) { throw "Evaluation preflight artifact missing." }
     }
@@ -71,11 +71,11 @@ try {
 
     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\local-smoke.ps1 -Port $Port -SkipBuild
     if ($LASTEXITCODE -ne 0) { throw "Local smoke failed (exit $LASTEXITCODE)." }
-    uv run oc verify --profile local --static-dir web/dist
+    uv run op verify --profile local --static-dir web/dist
     if ($LASTEXITCODE -ne 0) { throw "Local verification failed (exit $LASTEXITCODE)." }
 
     if ($RealAi) {
-        uv run oc verify --profile real-ai --static-dir web/dist
+        uv run op verify --profile real-ai --static-dir web/dist
         if ($LASTEXITCODE -ne 0) { throw "Real AI verification failed (exit $LASTEXITCODE)." }
     }
 
@@ -96,10 +96,10 @@ try {
         $preflight = Join-Path $EvalOutput 'release-preflight.json'
         $executeArgs = @('--preflight', $preflight)
         if ($EvalTimeoutSeconds -ne 0) { $executeArgs += @('--timeout-seconds', $EvalTimeoutSeconds) }
-        uv run oc eval release-execute @executeArgs
+        uv run op eval release-execute @executeArgs
         if ($LASTEXITCODE -ne 0) { throw "Evaluation gate failed (exit $LASTEXITCODE)." }
         if (-not (Test-Path -LiteralPath (Join-Path $EvalOutput 'release-evaluation.json') -PathType Leaf)) { throw "Evaluation receipt missing." }
-        $receipt = uv run oc eval release-receipt --preflight $preflight
+        $receipt = uv run op eval release-receipt --preflight $preflight
         if ($LASTEXITCODE -ne 0 -or (($receipt -join "`n").Trim() -notmatch '^EVAL_ENFORCE_VERIFIED [a-f0-9]{64}$')) { throw "Evaluation enforce verification missing." }
     }
     Write-Host "Release gate passed"

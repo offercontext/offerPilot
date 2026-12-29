@@ -243,7 +243,7 @@ def test_workflow_keeps_complete_gate_and_bounded_non_cancelling_shards():
     assert release.index("gate.py aggregate") < release.index("uv run ruff check .")
     assert "Full pytest evidence verification failed" in release
     for command in ["uv run pytest -q", "uv run mypy src", "npm.cmd test",
-                    "npm.cmd run build", "local-smoke.ps1", "oc verify --profile local",
+                    "npm.cmd run build", "local-smoke.ps1", "op verify --profile local",
                     "install-gate.ps1"]:
         assert command in release
 
