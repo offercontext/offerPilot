@@ -193,7 +193,12 @@ export function labels(): Record<Kind, string> {
   };
 }
 
+// Explicit integration of another person's work is a contribution of its own.
+// Do not infer ownership of the integrated component or its stack.
+const integrationTopic = /(?:接入|集成)[^，,；;。！？!?]{0,30}(?:同事|队友|他人)[^，,；;。！？!?]{0,30}(?:开发|实现|编写|提供)|\b(?:integrat(?:e|ed|ing)|connect(?:ed|ing))\b[^,;.!?]{0,65}\b(?:developed|built|written|provided) by (?:a |my )?(?:teammate|colleague)\b/i;
+
 function pressure(line: string) {
+  if (integrationTopic.test(line)) return t('假设接入的组件接口发生变化或返回错误，你负责的部分如何发现问题、限制影响并确认恢复？哪些信息需要向组件维护者核实？');
   if (/缓存|redis|cache/i.test(line)) return t('如果缓存集中失效，数据库负载突然上升，你会先观察什么、怎么止损？');
   if (/sql|数据库|索引|database/i.test(line)) return t('如果同一条查询在高峰期变慢，你会怎样定位瓶颈并判断是否回退？');
   if (/kafka|消息队列|回调|queue/i.test(line)) return t('如果同一条消息被处理了两次，怎样发现重复、限制影响并验证修复？');
@@ -236,8 +241,9 @@ export function ask({ topic, jd, objective }: Session, turns: Turn[]): Prompt | 
   if (data.length && !seen('measurement') && !seen('reconcile') && !(numbers.length >= 2 && proof.test(last))) {
     return prompt('measurement', t('关于 {numbers}，改动前后分别怎么测？样本、时间窗口和其他同时发生的变化如何排除？', { numbers: data.join(' / ') }));
   }
-  if (!data.length && !seen('impact') && !proof.test(last)) return prompt('impact',
-    t('谁能观察到这一步的效果？给出一个可以回查的交付物、反馈或前后变化，不必补造数字。'));
+  if (!data.length && !seen('impact') && !proof.test(last)) return prompt('impact', integrationTopic.test(topic.line)
+    ? t('你具体接入了哪部分？怎样核对接口契约和交付结果？如果实现由他人负责，请说明你能核实的范围。')
+    : t('谁能观察到这一步的效果？给出一个可以回查的交付物、反馈或前后变化，不必补造数字。'));
   if (!seen('tradeoff')) return prompt('tradeoff',
     alternative.test(last) ? t('你提到了决策理由。如果最关键的限制消失了，你还会做相同选择吗？代价会怎么变？')
       : t('当时还有哪条路可走？请说一个具体限制，以及最终选择付出的代价。'));

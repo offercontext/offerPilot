@@ -56,6 +56,28 @@ describe('practice with the exact submitted version', () => {
     expect(next('这段不是我负责的').kind).toBe('boundary');
     expect(next(null).kind).toBe('boundary');
   });
+  it.each([
+    '我负责接入同事用 Python 开发的数据管道',
+    'Integrated a pipeline developed by a teammate in Python',
+  ])('probes integration and failure handling without claiming authorship: %s', (line) => {
+    const [topic] = topics({ ...frozen, resume_snapshot: { projects: [{ highlights: [line] }] } });
+    const session: Session = { topic, jd: '需要工程集成能力' };
+    const turns: Turn[] = [{ ...ask(session, [])!, answer: '我负责调用对方提供的接口' }];
+    expect(ask(session, turns)).toMatchObject({ kind: 'impact',
+      question: '你具体接入了哪部分？怎样核对接口契约和交付结果？如果实现由他人负责，请说明你能核实的范围。' });
+    turns.push({ ...ask(session, turns)!, answer: '我用回归日志核对响应' });
+    turns.push({ ...ask(session, turns)!, answer: '我保留原接口方案' });
+    expect(ask(session, turns)).toMatchObject({ kind: 'pressure',
+      question: '假设接入的组件接口发生变化或返回错误，你负责的部分如何发现问题、限制影响并确认恢复？哪些信息需要向组件维护者核实？' });
+  });
+  it.each(['我开发了 Kafka 消息队列', '我和同事共同开发 Kafka 消息队列', '接入内部接口，和同事共同开发 Kafka 消息队列'])('preserves an ordinary or joint-authored component pressure question: %s', (line) => {
+    const topic = { ...topics(frozen)[0], line };
+    const session = { topic, jd: '熟悉 Kafka' };
+    const turns: Turn[] = [{ ...ask(session, [])!, answer: '我负责实现' }];
+    turns.push({ ...ask(session, turns)!, answer: '我用回放验证' });
+    turns.push({ ...ask(session, turns)!, answer: '我保留旧方案' });
+    expect(ask(session, turns)?.question).toContain('同一条消息被处理了两次');
+  });
   it('asks about an alternative after a full comparison and probes a new discrepancy before moving on', () => {
     const turns = play('我实现了缓存，把查询延迟从 240ms 降到 90ms，用相同流量回放一周进行对照。');
     expect(ask(exercise(), turns)?.kind).toBe('tradeoff');
