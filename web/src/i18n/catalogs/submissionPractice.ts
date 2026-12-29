@@ -1,4 +1,6 @@
 export default {
+  "你具体接入了哪部分？怎样核对接口契约和交付结果？如果实现由他人负责，请说明你能核实的范围。": "What exactly did you integrate? How did you validate the interface contract and delivery? If someone else implemented it, explain what you can verify.",
+  "假设接入的组件接口发生变化或返回错误，你负责的部分如何发现问题、限制影响并确认恢复？哪些信息需要向组件维护者核实？": "Suppose the integrated component changes its interface or returns an error. How would your part detect the issue, contain its impact and confirm recovery? What would you need to check with its maintainers?",
   "按复盘重点练习：讲清怎么验证效果": "Practice the review focus: explain how you verified impact",
   "投递版写到「{line}」。你怎么验证这项改动的效果？说说对照基线、观察了多久，以及怎样区分其他同时变化的影响。没有可核对的数据就直接说明，并说说你会查什么。": "Your submitted resume says “{line}”. How did you verify the impact? Explain the baseline, how long you observed it, and how you separated other changes. If you do not have data you can verify, say so and explain what you would check.",
   "第 {n} 问补充了个人动作": "Your role is mentioned in question {n}",

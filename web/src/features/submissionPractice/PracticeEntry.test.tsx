@@ -94,6 +94,32 @@ it('runs a five-question exchange entirely in memory and replays from the select
   expect(JSON.stringify(localStorage) + JSON.stringify(sessionStorage)).not.toContain('我们组');
 });
 
+it('asks about integration validation and failure handling from a frozen colleague-owned component', async () => {
+  render({ ...snapshot, jd_snapshot: '熟悉 Redis', resume_snapshot: {
+    projects: [{ name: '合成项目', highlights: ['我负责接入同事用 Redis 开发的组件'] }],
+  } });
+  await click('用投递版练习');
+  if (button('开始追问')!.disabled) {
+    const requirement = document.querySelectorAll('select')[1];
+    act(() => { requirement.selectedIndex = 1; requirement.dispatchEvent(new Event('change', { bubbles: true })); });
+  }
+  await click('开始追问');
+  input('我负责调用对方提供的接口');
+  await click('回答并继续');
+  expect(body()).toContain('核对接口契约和交付结果');
+  input('我用回归日志核对响应');
+  await click('回答并继续');
+  input('我保留原接口方案');
+  await click('回答并继续');
+  expect(body()).toContain('哪些信息需要向组件维护者核实');
+  expect(body()).not.toContain('缓存集中失效');
+  await click('跳过这题');
+  input('我会重新验证接口');
+  await click('查看练习复盘');
+  expect(body()).toContain('练习复盘');
+  expect(network).not.toHaveBeenCalled();
+});
+
 it('requires a job clause for an unrelated example, protects replies on close and clears them across archives', async () => {
   render();
   await click('用投递版练习');
