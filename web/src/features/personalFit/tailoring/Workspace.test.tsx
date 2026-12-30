@@ -222,8 +222,11 @@ it('can compare and edit a literal JD term that is an object prototype name', as
   expect(api.save).not.toHaveBeenCalled();
 });
 
-it('shows a practice requirement awaiting clarification without a resume-edit action for that row', async () => {
-  const clause = '有断点恢复、沙箱执行或运行链路追踪中的至少一项实践经验';
+it.each([
+  '有断点恢复、沙箱执行或运行链路追踪中的至少一项实践经验',
+  '熟悉 LangChain/AutoGen 等至少一种主流 Agent 开发框架',
+  '具备实际的 Agent 应用开发经验',
+])('shows a practice requirement awaiting clarification without a resume-edit action for that row: %s', async clause => {
   const jd = '需要 Java。' + clause + '。';
   api.read.mockResolvedValue({ ...source, jd });
   await render(jd);

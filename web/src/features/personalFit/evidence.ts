@@ -242,6 +242,32 @@ function openLanguageClauses(line: string) {
   return parts;
 }
 
+// A named example of a framework is not a framework qualification. Preserve
+// explicit open framework floors and actual Agent application experience as
+// separate source requirements until project scope can be verified. This
+// bounded grammar does not infer framework membership or application work
+// from a runtime, a technology name, or a manually selected phrase.
+function opaquePracticeClauses(line: string) {
+  const frameworks = new RegExp(
+    String.raw`(?:^|[，,])\s*((?:另需\s*|还需\s*)?(?:熟练\s*)?(?:掌握|熟悉|精通|了解)\s*` +
+    languageExample + String.raw`(?:\s*[/／、，,]\s*` + languageExample +
+    String.raw`)*\s*等\s*至少\s*一[种项个]\s*(?:主流\s*)?(?:(?:AI\s*)?Agent\s*(?:开发)?|(?:前端|后端|Web)\s*(?:开发)?)?\s*框架)(?=\s*(?:[，,]|$))`, 'gi',
+  );
+  const application = /(?:^|[，,])\s*((?:另需\s*|还需\s*)?(?:具备|有)\s*实际(?:的)?\s*(?:AI\s*)?Agent\s*应用开发经验)(?=\s*(?:[，,]|$))/gi;
+  const hits = [...line.matchAll(frameworks), ...line.matchAll(application)].sort((a, b) => a.index! - b.index!);
+  const parts: { text: string; opaque: boolean }[] = [];
+  let offset = 0;
+  for (const hit of hits) {
+    const start = hit.index!;
+    if (start < offset) continue;
+    if (start > offset) parts.push({ text: line.slice(offset, start), opaque: false });
+    parts.push({ text: hit[1], opaque: true });
+    offset = start + hit[0].length;
+  }
+  if (offset < line.length) parts.push({ text: line.slice(offset), opaque: false });
+  return parts;
+}
+
 // Reuse the graph's negation, action and exact word rules for private, local clues.
 export function clueMatcher(jd: string, selected: string[]) {
   const pattern = vocabulary(jd, selected);
@@ -387,6 +413,18 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
     }
   }
   const unparsed = new Map<string, Finding>();
+  function addUnparsed(text: string) {
+    const evidence: Citation = { source: 'jd', text };
+    if (cited.some(ref => ref.text.trim() && (text.includes(ref.text) || ref.text.includes(text)))) evidence.review = citations?.stage;
+    unparsed.set(termKey(text), { label: text, state: 'check', unresolved: true, blocking: false,
+      evidence: [evidence], note: t('这项实践要求暂不能自动判断，请核对原文，不代表缺少经历。'),
+      question: t('请问岗位原文中「{requirement}」具体认可哪些项目实践？', { requirement: text }) });
+    // Explicit original-JD selections can still help tailor a resume,
+    // but are supplementary and never satisfy this unparsed group.
+    for (const hit of scan(text, 'jd', pattern.slice(1))) {
+      if (hit.key !== termKey(text) && !requirements.has(hit.key)) requirements.set(hit.key, { ...hit, optional: true });
+    }
+  }
   const hasExample = ({ key }: Term) => proof.has(key) && proof.get(key)?.source !== 'raw_text';
   for (const line of clauses(jd)) {
     // Preserve an explicitly required practice group when a member is not a
@@ -396,16 +434,7 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
     if (practice && /[、或]/.test(practice[1])) {
       const options = practice[1].split(/、|或者?/).map(x => x.trim());
       if (options.some(option => !scan(option, 'jd', jdPatterns).some(hit => termKey(option) === hit.key))) {
-        const evidence: Citation = { source: 'jd', text: line };
-        if (cited.some(ref => ref.text.trim() && (line.includes(ref.text) || ref.text.includes(line)))) evidence.review = citations?.stage;
-        unparsed.set(termKey(line), { label: line, state: 'check', unresolved: true, blocking: false,
-          evidence: [evidence], note: t('这项实践要求暂不能自动判断，请核对原文，不代表缺少经历。'),
-          question: t('请问岗位原文中「{requirement}」具体认可哪些项目实践？', { requirement: line }) });
-        // Explicit original-JD selections can still help tailor a resume,
-        // but are supplementary and never satisfy this unparsed group.
-        for (const hit of scan(line, 'jd', pattern.slice(1))) {
-          if (hit.key !== termKey(line) && !requirements.has(hit.key)) requirements.set(hit.key, { ...hit, optional: true });
-        }
+        addUnparsed(line);
         continue;
       }
       const unique = [...new Map(options.map(label => [termKey(label), { key: termKey(label), label, evidence: { source: 'jd' as const, text: line } }])).values()];
@@ -427,7 +456,12 @@ export function compareEvidence(jd: string, content: ResumeContent, citations?: 
           }
           continue;
         }
-        for (const { part, choice: named } of namedLanguageChoices(text, pattern)) {
+        const regular: ReturnType<typeof namedLanguageChoices> = [];
+        for (const part of opaquePracticeClauses(text)) {
+          if (part.opaque) addUnparsed(part.text);
+          else regular.push(...namedLanguageChoices(part.text, pattern));
+        }
+        for (const { part, choice: named } of regular) {
           const hits = named ?? scan(part, 'jd', pattern);
           const stack = named ? undefined : stackChoice(part, pattern, hasExample);
           const alternative = !!named || !stack && hits.length > 1 && either.test(part) && !together.test(part);

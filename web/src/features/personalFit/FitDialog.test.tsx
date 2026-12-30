@@ -412,6 +412,28 @@ it('keeps an unrecognized practical choice visible and offers clarification rath
   expect(write).not.toHaveBeenCalled();
 });
 
+it('shows separate original Agent framework and application requirements as pending review after matching a language', async () => {
+  api.listConfirmedMemory.mockResolvedValue([]);
+  const framework = '熟悉 LangChain/AutoGen 等至少一种主流 Agent 开发框架';
+  const experience = '具备实际的 Agent 应用开发经验';
+  const jd = '精通 Python/TypeScript等至少一种编程语言，' + framework + '，' + experience;
+  await render({ jd, resumes: [{ ...resume, content_json: {
+    projects: [{ highlights: ['用 TypeScript 开发订单服务'] }], skills: ['LangChain', 'AutoGen'],
+  } }] });
+  await waitFor('建议观望');
+  await click('岗位要求待核对 ·');
+  const cards = [...document.querySelectorAll('article')];
+  expect(cards).toHaveLength(2);
+  for (const [card, source] of [[cards[0], framework], [cards[1], experience]] as const) {
+    expect(card.textContent).toContain(source);
+    expect(card.textContent).toContain('不代表缺少经历');
+  }
+  await click('帮我问 HR');
+  expect(body()).toContain(framework);
+  expect(body()).toContain(experience);
+  expect(write).not.toHaveBeenCalled();
+});
+
 it('shows the counted floor and concrete evidence progress rather than a named missing option', async () => {
   api.listConfirmedMemory.mockResolvedValue([]);
   const jd = '精通 Java、Go、Python 中至少两种。';

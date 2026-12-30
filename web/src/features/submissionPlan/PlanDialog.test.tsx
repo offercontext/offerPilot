@@ -155,8 +155,11 @@ it('leaves the kit out by default and refuses a different archive after a replay
   expect(api.archives).not.toHaveBeenCalled();
 });
 
-it('keeps unparsed practice requirements distinct from missing experience without changing the consent gate', async () => {
-  const clause = '有断点恢复、沙箱执行或运行链路追踪中的至少一项实践经验';
+it.each([
+  '有断点恢复、沙箱执行或运行链路追踪中的至少一项实践经验',
+  '熟悉 LangChain/AutoGen 等至少一种主流 Agent 开发框架',
+  '具备实际的 Agent 应用开发经验',
+])('keeps unparsed practice requirements distinct from missing experience without changing the consent gate: %s', async clause => {
   const jd = '需要 Java。' + clause + '。';
   api.read.mockResolvedValue({ ...plan, candidate: { ...plan.candidate!, jd_text: jd } });
   await act(async () => root.render(<QueryClientProvider client={client}>

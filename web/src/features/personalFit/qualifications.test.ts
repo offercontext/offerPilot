@@ -338,6 +338,67 @@ describe('job skill requirements independent of resume tags', () => {
     expect(analyze(text, content).verdict).toBe('wait');
     expect(analyze('熟悉 Java 或 Python。', content).verdict).toBe('advance');
   });
+  it('keeps the actual open Agent framework and application experience separate from a satisfied open language requirement', () => {
+    const framework = '熟悉 LangChain/AutoGen 等至少一种主流 Agent 开发框架';
+    const application = '具备实际的 Agent 应用开发经验';
+    const jd = '精通 Python/TypeScript等至少一种编程语言，' + framework + '，' + application;
+    for (const [skills, highlights] of [
+      [[], ['使用 TypeScript 开发订单服务']],
+      [['LangChain', 'AutoGen'], ['使用 TypeScript 开发订单服务']],
+      [[], ['使用 TypeScript 开发订单服务', '使用 LangChain 开发 Agent 应用']],
+      [[], ['使用 Rust 开发订单服务', '使用 LangGraph 开发 Agent 应用']],
+    ]) {
+      const content: ResumeContent = { skills, projects: [{ highlights }] };
+      const result = analyze(jd, content);
+      expect(result.verdict).toBe('wait');
+      expect(result.nodes.skills.map(row => row.label)).toEqual(['至少一门编程语言']);
+      expect(result.nodes.gaps).toMatchObject([framework, application].map(text => ({
+        label: text, state: 'check', unresolved: true, blocking: false, evidence: [{ source: 'jd', text }],
+      })));
+      expect(result.nodes.gaps).toHaveLength(2);
+      const tailored = compareRequirements({ title: '示例', content, hints: [], jd });
+      expect(tailored.filter(row => row.state === 'review')).toMatchObject([framework, application].map(text => ({
+        label: text, jd: text, optional: false, clues: [],
+      })));
+      expect(tailored).toHaveLength(3);
+      expect(reviewRows({ content, jd_text: jd } as Candidate)).toEqual(tailored);
+      expect(prepare(result, 'hr')).toContain(framework);
+      expect(prepare(result, 'hr')).toContain(application);
+    }
+  });
+
+  it.each(['/', '、', '，', ', '])('retains the open framework group with %s and an independent Kafka requirement', separator => {
+    const framework = '熟悉 ' + ['LangChain', 'AutoGen'].join(separator) + ' 等至少一种主流 Agent 开发框架';
+    const jd = '需要 Kafka，' + framework + '，精通 Python/TypeScript等至少一种编程语言';
+    const content: ResumeContent = { projects: [{ highlights: ['使用 TypeScript 开发服务', '使用 LangChain 开发 Agent 应用'] }] };
+    const result = analyze(jd, content);
+    expect(result.nodes.gaps).toMatchObject([
+      { label: 'Kafka', blocking: true },
+      { label: framework, unresolved: true, blocking: false, evidence: [{ source: 'jd', text: framework }] },
+    ]);
+    expect(result.nodes.gaps).toHaveLength(2);
+    const selected = compareRequirements({ title: '示例', content, hints: [], jd }, ['LangChain']);
+    expect(selected.find(row => row.label === framework)?.state).toBe('review');
+    expect(selected.find(row => row.label === 'LangChain')).toMatchObject({ state: 'covered', optional: true });
+    expect(selected.find(row => row.label === 'Kafka')).toMatchObject({ state: 'missing', optional: false });
+    expect(analyze(jd, { projects: [{ highlights: ['使用 TypeScript 开发服务', '使用 Kafka 开发消息队列'] }] }).nodes.gaps)
+      .toMatchObject([{ label: framework, unresolved: true, blocking: false }]);
+    expect(analyze('熟悉 React 或 Vue。', { projects: [{ highlights: ['使用 React 开发组件'] }] }).verdict).toBe('advance');
+  });
+
+  it('preserves an explicitly open framework group even when its examples are known literal skills', () => {
+    const framework = '熟悉 React/Vue 等至少一种主流前端开发框架';
+    const jd = '需要 Java；' + framework + '；另需 Kafka';
+    const content: ResumeContent = { projects: [{ highlights: ['使用 Java 开发服务', '使用 React 开发组件'] }] };
+    const result = analyze(jd, content);
+    expect(result.nodes.skills.map(row => row.label)).toEqual(['Java']);
+    expect(result.nodes.gaps).toMatchObject([
+      { label: 'Kafka', blocking: true },
+      { label: framework, unresolved: true, blocking: false, evidence: [{ source: 'jd', text: framework }] },
+    ]);
+    expect(result.nodes.gaps).toHaveLength(2);
+  });
+
   it('does not create extra JD rows from tags in a descriptive clause, but supports a literal explicit requirement without tags', () => {
     const jd = '需要 Java。团队使用 RabbitX。要求熟悉 AcmeQL。';
     const input = (skills: string[]) => ({ skills, projects: [{ highlights: ['使用 Java 开发订单服务', '使用 AcmeQL 开发查询'] }] });
