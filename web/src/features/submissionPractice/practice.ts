@@ -5,7 +5,7 @@ import { clauses, compareEvidence } from '../personalFit/evidence';
 type Archive = Pick<ApplicationSubmissionSnapshot, 'application_id' | 'id' | 'resume_id' | 'jd_version_id'
   | 'jd_version_number' | 'jd_snapshot' | 'resume_snapshot'>;
 type Topic = { section: 'projects' | 'experience'; title: string; line: string };
-export type PracticeObjective = 'verify_impact';
+export type PracticeObjective = 'verify_impact' | 'explain_system_design';
 export type Session = { topic: Topic; jd: string; objective?: PracticeObjective };
 type Kind = 'opening' | 'ownership' | 'boundary' | 'measurement' | 'reconcile' | 'impact' | 'tradeoff' | 'pressure' | 'transfer';
 type Prompt = { kind: Kind; question: string; quote: string };
@@ -231,6 +231,12 @@ export function ask({ topic, jd, objective }: Session, turns: Turn[]): Prompt | 
   const seen = (kind: Kind) => turns.some(turn => turn.kind === kind);
   if (!turns.length && objective === 'verify_impact') return prompt('measurement',
     t('投递版写到「{line}」。你怎么验证这项改动的效果？说说对照基线、观察了多久，以及怎样区分其他同时变化的影响。没有可核对的数据就直接说明，并说说你会查什么。', {
+      line: short(topic.line, 94).replace(/[。.]$/, ''),
+    }));
+  // The chosen archive is still the source. A possible failure is an
+  // exercise, not evidence that it occurred or that the user owned the system.
+  if (!turns.length && objective === 'explain_system_design') return prompt('pressure',
+    t('投递版写到「{line}」。请讲清这段经历涉及的系统关键路径、一个可能的故障，以及你会依据什么决定回退或恢复。区分实际参与和假设；不清楚的环节请说明。', {
       line: short(topic.line, 94).replace(/[。.]$/, ''),
     }));
   if (!turns.length) return prompt('opening', t('简历里写到「{line}」。当时要解决什么问题？请分开讲团队的目标和你亲手做的一步。', { line: short(topic.line, 94).replace(/[。.]$/, '') }));

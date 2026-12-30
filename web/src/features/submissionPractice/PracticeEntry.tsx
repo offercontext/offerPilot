@@ -28,6 +28,10 @@ function Picker({ items, lines, objective, start }: {
   const [jd, setJd] = useState(() => linkedRequirement(items[0], lines));
   const topic = items[index];
   const data = metrics(topic.line);
+  const objectiveLabels: Record<PracticeObjective, string> = {
+    verify_impact: t('按复盘重点练习：讲清怎么验证效果'),
+    explain_system_design: t('按复盘重点练习：讲清关键路径、故障与恢复'),
+  };
   return <div className={css.picker}>
     <h3>{t('从一句真实经历开始')}</h3>
     <p>{t('选好经历和岗位要求，接下来会根据回答连续追问 5 轮。')}</p>
@@ -50,8 +54,8 @@ function Picker({ items, lines, objective, start }: {
       </select>
     </label>
     {jd && <p>{jd}</p>}
-    {objective === 'verify_impact' && <Checkbox checked={useObjective} onChange={event => setUseObjective(event.target.checked)}>
-      {t('按复盘重点练习：讲清怎么验证效果')}
+    {objective && <Checkbox checked={useObjective} onChange={event => setUseObjective(event.target.checked)}>
+      {objectiveLabels[objective]}
     </Checkbox>}
     <div className={css.bottom}>
       <span>{t('本地规则追问，回答仅在本次窗口保留。')}</span>

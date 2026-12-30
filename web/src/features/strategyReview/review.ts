@@ -20,6 +20,10 @@ export const tagNames = (): Record<ApplicationFeedbackTag, string> => ({
   domain_experience: t('领域经验'), leadership: t('领导力'), collaboration: t('协作'), other: t('其他'),
 });
 
+const practiceObjectives: Partial<Record<ApplicationFeedbackTag, PracticeObjective>> = {
+  technical_depth: 'verify_impact', system_design: 'explain_system_design',
+};
+
 function actionFor(tag: ApplicationFeedbackTag) {
   return {
     technical_depth: t('选一条投递版经历，练习解释用什么做对照、观察了多久、怎么区分其他变化。没有数据就说明还能查什么。'),
@@ -104,7 +108,9 @@ function recurring(outcomes: Outcome[]): Step | undefined {
     title: t('先核对「{tag}」相关反馈', { tag: names[tag] }),
     basis: t('{jobs} 个岗位在{stage}阶段的未通过记录中，都有反馈原文和这个标签。标签不代表未通过的原因。', { jobs, stage: name }),
     action: actionFor(tag),
-    objective: stage === 'interview' && tag === 'technical_depth' ? 'verify_impact' : undefined,
+    // Only interview-stage, recurring themes already supported by the selected
+    // records may suggest a focus; it is not a diagnosis or a required test.
+    objective: stage === 'interview' ? practiceObjectives[tag] : undefined,
   };
   return {
     kind: 'stage', facts, check,

@@ -212,14 +212,82 @@ it('opens practice only from an explicitly selected supporting archive and rejec
   expect(api.open).not.toHaveBeenCalled();
 });
 
-it('does not offer interview practice for screening-stage or single outcome suggestions', async () => {
+it('turns repeated system-design feedback into practice on the explicitly chosen archived experience', async () => {
+  const design = { ...record.outcomes[0], feedback_tags: ['system_design'] };
+  const other = {
+    ...record, id: 8, application_id: 4, resume_id: 7, jd_version_id: 12,
+    outcomes: [{ ...design, id: 11 }],
+  };
+  api.review.mockResolvedValue({ ...report, archives: [{ ...record, outcomes: [design] }, other] });
+  await render();
+  expect(body()).toContain('先核对「系统设计」相关反馈');
+  expect(body()).toContain('准备一个故障场景和回退条件');
+  await click('选一份投递版练习');
+  expect(api.histories).not.toHaveBeenCalled();
+  const selectArchive = () => Array.from(document.querySelectorAll('article')).find(node =>
+    node.textContent?.includes('档案 #8') && node.textContent?.includes('选这份档案'))!
+    .querySelector('button')!;
+  const frozen = {
+    ...archive, ...other, jd_version_number: 2, jd_snapshot: '使用 Java 实现任务服务。',
+    resume_snapshot: { projects: [{ highlights: ['使用 Java 开发账号管理', '使用 Java 实现 Agent 任务重试和状态恢复'] }] },
+  };
+  const current = {
+    ...frozen, id: 77, resume_id: 77, jd_version_id: 77, jd_version_number: 3,
+    submitted_at: '2026-12-10T01:00:00Z', jd_snapshot: '熟悉 Rust。',
+    resume_snapshot: { projects: [{ highlights: ['当前简历的 Rust 项目'] }] },
+  };
+  // Even a matching archive ID cannot substitute a different frozen JD or time.
+  api.histories.mockResolvedValue([current, { ...frozen, jd_version_id: 77 }]);
+  await act(async () => selectArchive().click());
+  expect(body()).toContain('这条来源暂时无法核实');
+  expect(button('用投递版练习')).toBeUndefined();
+
+  await click('返回选择档案');
+  api.histories.mockResolvedValue([current, { ...frozen, submitted_at: current.submitted_at }]);
+  await act(async () => selectArchive().click());
+  expect(body()).toContain('这条来源暂时无法核实');
+  expect(button('用投递版练习')).toBeUndefined();
+
+  await click('返回选择档案');
+  api.histories.mockResolvedValue([current, frozen]);
+  await act(async () => selectArchive().click());
+  expect(api.histories).toHaveBeenLastCalledWith(4, expect.any(AbortSignal));
+  expect(button('开始追问')).toBeUndefined();
+  await click('用投递版练习');
+  expect(body()).toContain('按复盘重点练习：讲清关键路径、故障与恢复');
+  const chooseExperience = Array.from(document.querySelectorAll('select')).find(select =>
+    Array.from(select.options).some(option => option.text.includes('Agent 任务重试和状态恢复')))!;
+  act(() => { chooseExperience.value = '1'; chooseExperience.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(body()).not.toContain('当前简历的 Rust 项目');
+  const opt = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(opt.checked).toBe(true);
+  await click('开始追问');
+  const firstQuestion = document.querySelector('h3[aria-live="polite"]')?.textContent;
+  expect(firstQuestion).toContain('使用 Java 实现 Agent 任务重试和状态恢复');
+  expect(firstQuestion).toMatch(/关键路径.*故障.*回退或恢复/);
+  expect(firstQuestion).toContain('区分实际参与和假设');
+  await act(async () => document.querySelector<HTMLTextAreaElement>('textarea')!.closest('.ant-modal')!
+    .querySelector<HTMLButtonElement>('.ant-modal-close')!.click());
+  await click('用投递版练习');
+  const optOut = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(optOut.checked).toBe(true);
+  await act(async () => optOut.click());
+  await click('开始追问');
+  expect(document.querySelector('h3[aria-live="polite"]')?.textContent).toContain('团队的目标');
+  expect(api.results).not.toHaveBeenCalled();
+  expect(api.open).not.toHaveBeenCalled();
+});
+
+it.each([['technical_depth', '技术深度'], ['system_design', '系统设计']])('does not offer interview practice for screening-stage or single outcome suggestions: %s', async (tag, label) => {
+  const tagged = { ...record, outcomes: [{ ...record.outcomes[0], feedback_tags: [tag] }] };
+  api.review.mockResolvedValue({ ...report, archives: [tagged] });
   await render();
   expect(button('选一份投递版练习')).toBeUndefined();
-  const rejected = { ...record.outcomes[0], stage: 'screening' };
+  const rejected = { ...tagged.outcomes[0], stage: 'screening' };
   api.review.mockResolvedValue({ ...report, archives: [{ ...record, outcomes: [rejected] },
     { ...record, id: 8, application_id: 4, outcomes: [{ ...rejected, id: 10 }] }] });
   await click('刷新复盘');
-  await waitFor('先核对「技术深度」相关反馈');
+  await waitFor('先核对「' + label + '」相关反馈');
   expect(button('选一份投递版练习')).toBeUndefined();
   expect(api.histories).not.toHaveBeenCalled();
 });
