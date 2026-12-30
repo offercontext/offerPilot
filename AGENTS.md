@@ -58,6 +58,18 @@
 - 产品运行时的写工具必须保留 HITL 确认，除非配置明确开启 `chat_auto_approve_writes=true`（默认 false）。开发任务的授权不等于允许关闭产品 HITL。
 - Agent checkpoint 与 pending/confirm 恢复链路必须保持可用；保留 `provider_blocks` 中的 provider 特定内容。provider fallback 行为以当前配置、实现与测试为准。
 
+### 5.1 Agent-native 设计原则
+
+- **Agent 负责决策，Tool 负责执行，Harness 负责约束。** 面向开放式求职与学习任务，由 Agent 根据用户诉求、上下文、真实证据和工具结果自主理解意图、规划、选工具、调整下一步、判断何时澄清或结束。不要在 Agent 调用前用大量关键词、正则、固定意图枚举或人工维护的决策树替代语义判断，也不要在工具内部再隐式做同样的意图路由。
+- **工具按业务职责和作用范围设计。** 一个工具提供一项清晰、内聚的业务能力，而非一项 UI 操作或一个底层 API 的机械映射；也不要把不相关的职责打包为万能工具。明确工具用途、何时使用、必要参数、操作对象与范围、读/写及副作用、前置条件、返回结构和可恢复错误。返回足够且可追溯的事实、原文依据、记录身份或版本，不把模糊判断包装成确定事实，不隐式执行超出声明的动作。
+- **授权与正确性由程序保障。** 工具目录与实际执行权限必须一致；对象归属、来源/版本、参数与领域约束、HITL、幂等性、原子提交、回执、失败分类、预算与恢复由 Harness 和领域服务强制校验。模型提供的参数、提示或 Skill 不得扩大权限；建议或模型生成成功不代表用户确认或业务写入成功。Agent 自主决策不等于自主绕过上述边界。
+- **区分 Agent、Workflow 与 Skill。** Agent 选择任务路径；明确用户指定的操作、固定顺序的业务事务及可靠性流程可用确定性 Workflow（或有明确契约的多阶段能力）；Skill 提供可复用、按需加载的方法与参考，不承担授权，也不把开放式任务锁死为唯一的工具调用顺序。只在确有稳定业务约束时固定流程，不为每类自然语言表达另建一个工作流。
+- **语义判断和事实分离。** 岗位匹配由工具提供 JD、真实经历、明确条件与证据，Agent 判断含义、缺口和下一步；面试由工具提供冻结的投递材料、实际回答与记录，Agent 选择追问与补练；策略复盘由程序准确统计已记录事实，Agent 解释和提出行动。不以缺失资料、单个标签或关键词推定资格、个人贡献、能力或失败原因；无法确认时保留未知、说明依据或向用户澄清。
+- **复用现有基础，渐进改造。** 优先使用 PilotRuntime、Agent Loop、工具目录/授权和已有领域服务；前端、CLI、Pilot 与外部 Agent 尽可能复用同一业务操作契约，不为智能入口复制领域规则。保留明确标注的本地离线/保守回退，模型不可用时不伪装智能判断；不暗中增加模型调用或费用，不因本原则一次性推翻成熟运行时、改变已有业务契约或撤掉安全门禁。
+- **用结果验证智能决策。** 对开放式任务用不同表述、上下文、证据缺失、错误调用/工具拒绝、取消与恢复等场景验收目标达成、证据忠实和安全边界；不要只断言固定关键词命中或唯一工具顺序。领域确定性规则仍用严格测试。模拟模型只证明编排与工具契约，真实语义质量须按 §7 在授权的模型/预算内另行验收。
+
+设计参考（按需阅读）：[Codex Harness](https://developers.openai.com/blog/codex-as-a-platform)、[Pi Agent Loop](https://github.com/earendil-works/pi/blob/main/packages/agent/src/agent-loop.ts)、[DeepTutor Tools / Capabilities](https://github.com/HKUDS/DeepTutor/blob/main/docs-for-dev/ARCHITECTURE.md)、[Anthropic Agent 与 Workflow](https://www.anthropic.com/research/building-effective-agents)、[Anthropic 工具设计](https://www.anthropic.com/research/writing-tools-for-agents)。这些是设计参考，不替代本仓库事实源、用户确认和安全约束。
+
 ## 6. 领域红线
 
 - 事件表和 API 语义是 `application_events`。不要把旧 `events` 表/API 作为长期兼容层重新引入。
