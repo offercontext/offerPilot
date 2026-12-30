@@ -79,30 +79,45 @@ function focusedValue(token: string) {
   return { dimension: seconds ? 'ms' : rawUnit, number: (coefficient || '0') + 'e' + exponent };
 }
 
-// A lone number can be a target or a threshold rather than an observation.
-// Scope the qualifier to its clause, and let an explicit later measurement qualify it.
+// Qualifiers belong to the adjacent figure, not another value in the same
+// clause (e.g. a target followed by an actual measurement).
+const numericBoundary = /[，,；;。！？!?\n]|\.(?=\s|$)/;
+function figurePrefix(source: string, figure: RegExpExecArray) {
+  const clause = source.slice(0, figure.index).split(numericBoundary).slice(-1)[0] ?? '';
+  const previous = Array.from(clause.matchAll(measure)).slice(-1)[0];
+  return previous ? clause.slice(previous.index + previous[0].length) : clause;
+}
 function nonObservedArchiveFigure(source: string, figure: RegExpExecArray) {
-  const boundary = /[，,；;。！？!?\n]|\.(?=\s|$)/;
-  const index = figure.index;
-  const left = source.slice(0, index).split(boundary).slice(-1)[0] ?? '';
-  const right = source.slice(index + figure[0].length).split(boundary)[0];
+  const left = figurePrefix(source, figure);
+  const right = source.slice(figure.index + figure[0].length).split(numericBoundary)[0];
   const qualifiers = Array.from(left.matchAll(/目标|假设|预计|预期|计划|如能|若能|未达到|未达|实测|实际|测得|\b(?:target|expected|planned|forecast|actual|measured|observed)\b/gi));
   const last = qualifiers.slice(-1)[0]?.[0] ?? '';
   return /目标|假设|预计|预期|计划|如能|若能|未达到|未达|\b(?:target|expected|planned|forecast)\b/i.test(last)
-    || /^\s*(?:[（(]\s*)?(?:是目标|作为目标|目标值|目标|预计|预期|\b(?:(?:as (?:a |the )?)?target|planned|expected)\b)/i.test(right);
+    || !Array.from(right.matchAll(measure)).length && /^\s*(?:[（(]\s*)?(?:是目标|作为目标|目标值|目标|预计|预期|\b(?:(?:as (?:a |the )?)?target|planned|expected)\b)/i.test(right);
 }
 
-// The archive is fixed for the entire session. Never use generic numeric
-// mismatch checks to reinterpret a target on later or non-focused turns.
-function singleNonObservedFigure(source: string) {
-  const figures = Array.from(source.matchAll(measure));
-  return figures.length === 1 && nonObservedArchiveFigure(source, figures[0]);
+// The archive is fixed for the entire session. A stated target must never
+// become a competing observation when later turns mention measured results.
+function hasNonObservedFigure(source: string, figures = Array.from(source.matchAll(measure))) {
+  return figures.some(figure => nonObservedArchiveFigure(source, figure));
 }
 
-// Only resolve two figures when the archived wording explicitly links a
-// before/after pair. A list of values cannot establish the expected outcome.
+// Resolve a mixed baseline/goal/observation only if one explicitly measured
+// non-baseline figure remains. Otherwise retain the original conservative
+// rule for two linked before/after observations, not an arbitrary value list.
 function archivedOutcome(source: string, figures: RegExpExecArray[]) {
-  if (figures.length === 1) return nonObservedArchiveFigure(source, figures[0]) ? undefined : figures[0][0];
+  if (hasNonObservedFigure(source, figures)) {
+    const observed = figures.filter(figure => {
+      const left = figurePrefix(source, figure);
+      return !nonObservedArchiveFigure(source, figure)
+        && /实测|实际|测得|\b(?:actual|measured|observed)\b/i.test(left)
+        && !/发布前|上线前|基线|\b(?:baseline|before)\b/i.test(left)
+        // Explicitly not measured or not reached is not another observed result.
+        && !/(?:未(?:能)?|尚未|没(?:有|能)?|无法|不是)\s*(?:实测|实际(?:测得)?|测得|达到)|\b(?:not|never)\s+(?:actually\s+)?(?:measured|observed|actual)\b/i.test(left);
+    });
+    return observed.length === 1 ? observed[0][0] : undefined;
+  }
+  if (figures.length === 1) return figures[0][0];
   if (figures.length !== 2) return undefined;
   const [before, after] = figures;
   if (focusedValue(before[0]).dimension !== focusedValue(after[0]).dimension
@@ -125,8 +140,8 @@ function focusedNumbers(source: string, answer: string) {
   const values = metrics(answer);
   // Even an equal reply cannot make a planned archive figure an observed
   // result. Ask about the measurement without asserting a contradiction.
-  if (figures.length === 1 && !expected
-      && values.some(value => focusedValue(value).dimension === stated[0].dimension)) {
+  if (!expected && hasNonObservedFigure(source, figures)
+      && values.some(value => stated.some(term => focusedValue(value).dimension === term.dimension))) {
     return { unclear: true };
   }
   const matchesStated = (value: ReturnType<typeof focusedValue>) =>
@@ -143,7 +158,7 @@ function focusedNumbers(source: string, answer: string) {
   const cited = percentiles(source);
   const sameReference = /同一口径|相同口径|\bsame (?:metric|scope)\b/i.test(answer)
     || (/简历|投递版|\bresume\b|résumé/i.test(answer) && values.some(value => matchesStated(focusedValue(value))));
-  const sourceHasOutcome = /降至|降到|提升|增长|发布后|上线后|\b(?:to|after)\b/i.test(source);
+  const sourceHasOutcome = /降至|降到|提升|增长|发布后|上线后|实测|实际|测得|\b(?:to|after|actual|measured|observed)\b/i.test(source);
   const differentScope = /另(?:一个|一项|一组)|不同|(?:压测|测试|预发)环境|\b(?:different|another|staging)\b/i.test(answer);
   const outcome = /发布后|上线后|实测|实际|降至|降到|提升(?:了|至)?|(?:after (?:release|deploy)|actual|\bto)\b/i;
   const baseline = /发布前|上线前|基线|从\s*$|\b(?:baseline|before|from)\b/i;
@@ -227,7 +242,7 @@ export function ask({ topic, jd, objective }: Session, turns: Turn[]): Prompt | 
   const stated = metrics(topic.line);
   const numbers = metrics(last);
   const initialFocused = objective === 'verify_impact' && turns.length === 1 && turns[0].kind === 'measurement';
-  const nonObserved = singleNonObservedFigure(topic.line);
+  const nonObserved = hasNonObservedFigure(topic.line);
   const focused = initialFocused || nonObserved ? focusedNumbers(topic.line, last) : undefined;
   const delta = focused ? focused.discrepancy : different(stated, numbers);
   if (!uncertain && delta && !seen('reconcile')) return prompt('reconcile',
@@ -265,17 +280,18 @@ const checkpoints = (): Record<Kind, string> => ({
 export function notes(session: Session, turns: Turn[]) {
   const next = checkpoints();
   const stated = metrics(session.topic.line);
-  const nonObserved = singleNonObservedFigure(session.topic.line);
+  const nonObserved = hasNonObservedFigure(session.topic.line);
   const mentioned = new Set<string>();
   return turns.map(({ answer, kind }, index) => {
     // An explicit focus belongs to this question, not to keywords in its answer.
     // Adaptive follow-ups and their own retests can still cover responsibility.
     const chosenMeasurement = index === 0 && session.objective === 'verify_impact' && kind === 'measurement';
-    const focused = (chosenMeasurement || nonObserved && (index === 0 || kind === 'measurement')) && answer
+    const focused = (chosenMeasurement || nonObserved) && answer
       ? focusedNumbers(session.topic.line, answer) : undefined;
     const clarification = nonObserved && !!focused && !!focused.unclear;
-    const number = nonObserved ? undefined : focused ? focused.discrepancy
+    const reported = focused ? focused.discrepancy
       : answer && different(stated, metrics(answer).filter(value => !mentioned.has(normalized(value))));
+    const number = reported && !mentioned.has(normalized(reported)) ? reported : undefined;
     if (number) mentioned.add(normalized(number));
     const uncertain = !!answer && unsure.test(answer);
     const follow = turns[index + 1];
