@@ -29,6 +29,17 @@ class SubmissionPracticeSource:
     resume_evidence_json: str
     jd_text: str
 
+    def origin(self) -> dict[str, Any]:
+        return {
+            "schema_version": "submission-practice-origin-v1",
+            "application_id": self.application_id,
+            "archive_id": self.archive_id,
+            "resume_id": self.resume_id,
+            "jd_version_id": self.jd_version_id,
+            "resume_source_hash": self.resume_source_hash,
+            "jd_source_hash": self.jd_source_hash,
+        }
+
     def provider_snapshot(self) -> dict[str, Any]:
         # Unlike the durable origin, the model payload only carries evidence.
         return {
@@ -45,48 +56,55 @@ def resolve_submission_practice_source(
     archive_id: int,
 ) -> SubmissionPracticeSource:
     """Resolve the explicitly chosen archive in the current workspace database."""
-    if any(type(value) is not int or value <= 0 for value in (application_id, archive_id)):
-        raise SubmissionPracticeSourceUnavailable("submission archive unavailable")
     with factory() as session:
-        application = session.get(Application, application_id)
-        archive = session.get(ApplicationSubmissionSnapshot, archive_id)
-        if (
-            application is None
-            or application.deleted_at is not None
-            or archive is None
-            or archive.application_id != application_id
-        ):
-            raise SubmissionPracticeSourceUnavailable("submission archive unavailable")
-        jd_version = session.get(ApplicationJDVersion, archive.jd_version_id)
-        if (
-            jd_version is None
-            or jd_version.application_id != application_id
-            or jd_version.content_sha256 != archive.jd_snapshot_hash
-            or jd_version.jd_text != archive.jd_snapshot
-            or not archive.jd_snapshot.strip()
-            or sha256_text(archive.jd_snapshot) != archive.jd_snapshot_hash
-            or sha256_text(archive.resume_snapshot_json) != archive.resume_snapshot_hash
-        ):
-            raise SubmissionPracticeSourceUnavailable("submission evidence unverifiable")
-        try:
-            evidence = _practice_evidence(parse_json_object("submitted resume", archive.resume_snapshot_json))
-        except ValueError as exc:
-            raise SubmissionPracticeSourceUnavailable("submission evidence unverifiable") from exc
-        if not evidence.get("experience") and not evidence.get("projects"):
-            # Do not silently turn raw imported documents or a skill list into an
-            # asserted project history. The caller can offer separate local practice.
-            raise SubmissionPracticeSourceUnavailable("no structured submitted experience")
-        return SubmissionPracticeSource(
-            application_id=application_id,
-            archive_id=archive.id,
-            resume_id=archive.resume_id,
-            jd_version_id=archive.jd_version_id,
-            resume_source_hash=archive.resume_snapshot_hash,
-            jd_source_hash=archive.jd_snapshot_hash,
-            resume_evidence_json=canonical_json(evidence),
-            jd_text=archive.jd_snapshot,
+        return resolve_submission_practice_source_in_session(
+            session, application_id=application_id, archive_id=archive_id
         )
 
+
+def resolve_submission_practice_source_in_session(
+    session: Session, *, application_id: int, archive_id: int
+) -> SubmissionPracticeSource:
+    if any(type(value) is not int or value <= 0 for value in (application_id, archive_id)):
+        raise SubmissionPracticeSourceUnavailable("submission archive unavailable")
+    application = session.get(Application, application_id)
+    archive = session.get(ApplicationSubmissionSnapshot, archive_id)
+    if (
+        application is None
+        or application.deleted_at is not None
+        or archive is None
+        or archive.application_id != application_id
+    ):
+        raise SubmissionPracticeSourceUnavailable("submission archive unavailable")
+    jd_version = session.get(ApplicationJDVersion, archive.jd_version_id)
+    if (
+        jd_version is None
+        or jd_version.application_id != application_id
+        or jd_version.content_sha256 != archive.jd_snapshot_hash
+        or jd_version.jd_text != archive.jd_snapshot
+        or not archive.jd_snapshot.strip()
+        or sha256_text(archive.jd_snapshot) != archive.jd_snapshot_hash
+        or sha256_text(archive.resume_snapshot_json) != archive.resume_snapshot_hash
+    ):
+        raise SubmissionPracticeSourceUnavailable("submission evidence unverifiable")
+    try:
+        evidence = _practice_evidence(parse_json_object("submitted resume", archive.resume_snapshot_json))
+    except ValueError as exc:
+        raise SubmissionPracticeSourceUnavailable("submission evidence unverifiable") from exc
+    if not evidence.get("experience") and not evidence.get("projects"):
+        # Do not silently turn raw imported documents or a skill list into an
+        # asserted project history. The caller can offer separate local practice.
+        raise SubmissionPracticeSourceUnavailable("no structured submitted experience")
+    return SubmissionPracticeSource(
+        application_id=application_id,
+        archive_id=archive.id,
+        resume_id=archive.resume_id,
+        jd_version_id=archive.jd_version_id,
+        resume_source_hash=archive.resume_snapshot_hash,
+        jd_source_hash=archive.jd_snapshot_hash,
+        resume_evidence_json=canonical_json(evidence),
+        jd_text=archive.jd_snapshot,
+    )
 
 def _practice_evidence(content: dict[str, Any]) -> dict[str, Any]:
     """Project explicitly supported resume evidence fields, not arbitrary nested text."""

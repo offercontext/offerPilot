@@ -1221,6 +1221,14 @@ class InterviewPracticeCase(Base):
     )
     resume_content_snapshot_json: Mapped[str] = mapped_column(Text, nullable=False)
     resume_fingerprint_sha256: Mapped[str] = mapped_column(String, nullable=False)
+    archive_origin: Mapped[InterviewPracticeOrigin | None] = relationship(
+        lazy="joined", cascade="all, delete-orphan", uselist=False
+    )
+
+    @property
+    def archive_origin_json(self) -> str | None:
+        return self.archive_origin.origin_json if self.archive_origin is not None else None
+
     status: Mapped[str] = mapped_column(
         String, nullable=False, default="active", server_default="active"
     )
@@ -1228,6 +1236,16 @@ class InterviewPracticeCase(Base):
         DateTime(timezone=True), nullable=False, server_default=func.current_timestamp()
     )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class InterviewPracticeOrigin(Base):
+    """Additive historical source binding. No FK to application/archive for deletion safety."""
+
+    __tablename__ = "interview_practice_origins"
+    case_id: Mapped[int] = mapped_column(
+        ForeignKey("interview_practice_cases.id", ondelete="CASCADE"), primary_key=True
+    )
+    origin_json: Mapped[str] = mapped_column(Text, nullable=False)
 
 
 class MockInterviewAttempt(Base):

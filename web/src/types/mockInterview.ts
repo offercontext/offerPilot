@@ -1,3 +1,5 @@
+import type { ArchivePracticeOrigin } from './interviewPracticeCase';
+
 export interface AnswerAcceptance {
   input_source: 'text' | 'voice';
   acceptance_method: 'manual' | 'session_auto';
@@ -47,6 +49,7 @@ export interface MockInterviewAttemptResponse {
   application_id?: number | null;
   event_id?: number | null;
   practice_case_id?: number | null;
+  archive_origin?: ArchivePracticeOrigin;
   turn: MockInterviewTurn;
 }
 

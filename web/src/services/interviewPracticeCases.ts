@@ -23,6 +23,19 @@ export async function createInterviewPracticeCase(input: {
   return data;
 }
 
+// The server resolves the selected submitted archive; no client-supplied résumé/JD.
+export async function createArchiveInterviewPracticeCase(input: {
+  applicationId: number;
+  archiveId: number;
+  idempotencyKey: string;
+}): Promise<InterviewPracticeCase> {
+  const { data } = await http.post<InterviewPracticeCase>(
+    `/applications/${input.applicationId}/submission-snapshots/${input.archiveId}/interview-practice-case`,
+    { idempotency_key: input.idempotencyKey },
+  );
+  return data;
+}
+
 export async function listInterviewPracticeCases(): Promise<InterviewPracticeCaseListResponse> {
   const { data } = await http.get<InterviewPracticeCaseListResponse>('/interview-practice-cases');
   return data;

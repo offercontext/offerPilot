@@ -121,6 +121,10 @@ def init_database(db_path: Path) -> SessionFactory:
     _reset_knowledge_legacy_tables(engine, db_path.parent)
     Base.metadata.create_all(engine)
     _record_migration(
+        engine, "0048_submission_practice_origin",
+        "Record optional exact submitted archive provenance for interview practice cases",
+    )
+    _record_migration(
         engine, "0047_application_submission_plans",
         "Track reviewed application resume selections and their submission archives",
     )

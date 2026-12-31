@@ -1,3 +1,13 @@
+export interface ArchivePracticeOrigin {
+  schema_version: 'submission-practice-origin-v1';
+  application_id: number;
+  archive_id: number;
+  resume_id: number;
+  jd_version_id: number;
+  resume_source_hash: string;
+  jd_source_hash: string;
+}
+
 export interface InterviewPracticeCase {
   id: number;
   idempotency_key: string;
@@ -7,6 +17,7 @@ export interface InterviewPracticeCase {
   resume_id: number;
   resume_content_snapshot: Record<string, unknown>;
   resume_fingerprint_sha256: string;
+  archive_origin?: ArchivePracticeOrigin;
   status: 'active' | 'archived';
   source_status: 'current' | 'source_changed' | 'unknown';
   created_at: string;
@@ -22,4 +33,5 @@ export interface InterviewAttemptContext {
   application_id: number | null;
   event_id: number | null;
   practice_case_id: number | null;
+  archive_origin?: ArchivePracticeOrigin;
 }

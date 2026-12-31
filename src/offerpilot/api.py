@@ -348,6 +348,7 @@ from offerpilot.repositories.interview_practice_cases import (
     InterviewPracticeCaseRepository,
     InterviewPracticeCaseValidationError,
 )
+from offerpilot.repositories.submission_practice_sources import SubmissionPracticeSourceUnavailable
 from offerpilot.repositories.interview_stories import (
     InterviewStoriesRepository,
     InterviewStoryProductActionHandler,
@@ -1003,7 +1004,12 @@ def _mock_interview_retry_after_ms(attempt: Any) -> int:
     return max(250, min(5000, remaining))
 
 
-def _interview_practice_case_json(case: Any) -> dict[str, Any]:
+def _interview_practice_case_json(case: Any, source_status: str = "current") -> dict[str, Any]:
+    try:
+        origin = json.loads(case.archive_origin_json) if case.archive_origin_json else None
+    except (ValueError, TypeError):
+        origin = None
+        source_status = "source_changed"
     return {
         "id": case.id,
         "idempotency_key": case.idempotency_key,
@@ -1014,18 +1020,24 @@ def _interview_practice_case_json(case: Any) -> dict[str, Any]:
         "resume_content_snapshot": json.loads(case.resume_content_snapshot_json),
         "resume_fingerprint_sha256": case.resume_fingerprint_sha256,
         "status": case.status,
-        "source_status": "current",
+        "source_status": source_status,
+        **({"archive_origin": origin} if isinstance(origin, dict) else {}),
         "created_at": case.created_at.isoformat() if case.created_at else None,
         "archived_at": case.archived_at.isoformat() if case.archived_at else None,
     }
 
 
 def _mock_interview_attempt_context_json(attempt: Any) -> dict[str, Any]:
+    try:
+        origin = json.loads(attempt.input_snapshot_json).get("archive_origin")
+    except (ValueError, TypeError, AttributeError):
+        origin = None
     return {
         "context_kind": attempt.context_kind,
         "application_id": attempt.application_id,
         "event_id": attempt.event_id,
         "practice_case_id": attempt.practice_case_id,
+        **({"archive_origin": origin} if isinstance(origin, dict) else {}),
     }
 
 
@@ -6881,30 +6893,54 @@ def create_app(
             _interview_practice_case_json(case), status_code=201 if created else 200
         )
 
+    @app.post("/api/applications/{application_id}/submission-snapshots/{archive_id}/interview-practice-case")
+    def create_archive_interview_practice_case(
+        application_id: int, archive_id: int, payload: dict[str, Any] = Body(...)
+    ) -> JSONResponse:
+        # Only the server-owned archive may supply evidence; no client résumé/JD text.
+        if set(payload) != {"idempotency_key"} or not isinstance(payload["idempotency_key"], str):
+            return recovery_error("interview_practice_case_invalid_payload", "请选择有效投递档案。")
+        try:
+            case, created = interview_practice_cases.create_or_replay_archive(
+                application_id=application_id, archive_id=archive_id,
+                idempotency_key=payload["idempotency_key"],
+            )
+        except InterviewPracticeCaseIdempotencyConflict:
+            return recovery_error("interview_practice_case_idempotency_conflict", "练习档案已变化，请重新确认。")
+        except SubmissionPracticeSourceUnavailable:
+            return recovery_error("mock_interview_source_conflict", "本次练习使用的投递档案不可验证。")
+        except InterviewPracticeCaseValidationError as exc:
+            return recovery_error("interview_practice_case_invalid_payload", str(exc))
+        return JSONResponse(_interview_practice_case_json(case), status_code=201 if created else 200)
+
     @app.get("/api/interview-practice-cases")
     def list_interview_practice_cases(
         limit: int = Query(50, ge=1, le=200), before_id: int | None = Query(None, ge=1)
     ) -> JSONResponse:
         try:
-            items = interview_practice_cases.list(limit=limit, before_id=before_id)
+            items = interview_practice_cases.list_with_source_status(limit=limit, before_id=before_id)
         except InterviewPracticeCaseValidationError as exc:
             return recovery_error("interview_practice_case_invalid_payload", str(exc))
-        return JSONResponse({"items": [_interview_practice_case_json(item) for item in items]})
+        return JSONResponse({"items": [
+            _interview_practice_case_json(item, status)
+            for item, status in items
+        ]})
 
     @app.get("/api/interview-practice-cases/{case_id}")
     def get_interview_practice_case(case_id: int) -> JSONResponse:
-        case = interview_practice_cases.get(case_id)
-        if case is None:
+        result = interview_practice_cases.get_with_source_status(case_id)
+        if result is None:
             return recovery_error("interview_practice_case_not_found", "快速练习档案不存在。")
-        return JSONResponse(_interview_practice_case_json(case))
+        case, status = result
+        return JSONResponse(_interview_practice_case_json(case, status))
 
     @app.post("/api/interview-practice-cases/{case_id}/archive")
     def archive_interview_practice_case(case_id: int) -> JSONResponse:
         try:
-            case = interview_practice_cases.archive(case_id)
+            case, status = interview_practice_cases.archive_with_source_status(case_id)
         except InterviewPracticeCaseValidationError:
             return recovery_error("interview_practice_case_not_found", "快速练习档案不存在。")
-        return JSONResponse(_interview_practice_case_json(case))
+        return JSONResponse(_interview_practice_case_json(case, status))
 
     # 模拟问答链路：docs/architecture/code-map/interview-mock.md。
     # 快速模拟与事件绑定各自校验归属/来源；领取生成权之后才进入共享
