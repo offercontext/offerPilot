@@ -348,7 +348,10 @@ from offerpilot.repositories.interview_practice_cases import (
     InterviewPracticeCaseRepository,
     InterviewPracticeCaseValidationError,
 )
-from offerpilot.repositories.submission_practice_sources import SubmissionPracticeSourceUnavailable
+from offerpilot.repositories.submission_practice_sources import (
+    SubmissionPracticeSourceUnavailable,
+    public_archive_origin,
+)
 from offerpilot.repositories.interview_stories import (
     InterviewStoriesRepository,
     InterviewStoryProductActionHandler,
@@ -1006,7 +1009,7 @@ def _mock_interview_retry_after_ms(attempt: Any) -> int:
 
 def _interview_practice_case_json(case: Any, source_status: str = "current") -> dict[str, Any]:
     try:
-        origin = json.loads(case.archive_origin_json) if case.archive_origin_json else None
+        origin = public_archive_origin(json.loads(case.archive_origin_json)) if case.archive_origin_json else None
     except (ValueError, TypeError):
         origin = None
         source_status = "source_changed"
@@ -1021,7 +1024,8 @@ def _interview_practice_case_json(case: Any, source_status: str = "current") -> 
         "resume_fingerprint_sha256": case.resume_fingerprint_sha256,
         "status": case.status,
         "source_status": source_status,
-        **({"archive_origin": origin} if isinstance(origin, dict) else {}),
+        **({"archive_origin": origin, "archive_origin_status": "verified"}
+           if origin is not None and source_status == "current" else {}),
         "created_at": case.created_at.isoformat() if case.created_at else None,
         "archived_at": case.archived_at.isoformat() if case.archived_at else None,
     }
@@ -1029,7 +1033,7 @@ def _interview_practice_case_json(case: Any, source_status: str = "current") -> 
 
 def _mock_interview_attempt_context_json(attempt: Any) -> dict[str, Any]:
     try:
-        origin = json.loads(attempt.input_snapshot_json).get("archive_origin")
+        origin = public_archive_origin(json.loads(attempt.input_snapshot_json).get("archive_origin"))
     except (ValueError, TypeError, AttributeError):
         origin = None
     return {
@@ -1037,7 +1041,8 @@ def _mock_interview_attempt_context_json(attempt: Any) -> dict[str, Any]:
         "application_id": attempt.application_id,
         "event_id": attempt.event_id,
         "practice_case_id": attempt.practice_case_id,
-        **({"archive_origin": origin} if isinstance(origin, dict) else {}),
+        # Historical attempt origin is frozen, not a new source verification.
+        **({"archive_origin": origin, "archive_origin_status": "frozen"} if origin is not None else {}),
     }
 
 

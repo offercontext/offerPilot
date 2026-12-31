@@ -18,6 +18,7 @@ export interface InterviewPracticeCase {
   resume_content_snapshot: Record<string, unknown>;
   resume_fingerprint_sha256: string;
   archive_origin?: ArchivePracticeOrigin;
+  archive_origin_status?: 'verified';
   status: 'active' | 'archived';
   source_status: 'current' | 'source_changed' | 'unknown';
   created_at: string;
@@ -34,4 +35,5 @@ export interface InterviewAttemptContext {
   event_id: number | null;
   practice_case_id: number | null;
   archive_origin?: ArchivePracticeOrigin;
+  archive_origin_status?: 'frozen';
 }

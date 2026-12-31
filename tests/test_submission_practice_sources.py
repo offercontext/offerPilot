@@ -60,14 +60,29 @@ class Model:
     def __init__(self):
         self.inputs = []
         self.error = False
+        self.on_complete = None
 
     def complete(self, messages, tools, **kwargs):
         payload = json.loads(messages[-1].content)
         self.inputs.append(payload)
+        if self.on_complete is not None:
+            self.on_complete()
         if self.error:
             raise RuntimeError("simulated unknown provider response")
         catalog = payload["evidence_catalog"]
         turns = [row for row in catalog if row["source"] == "turn"]
+        if any("mock-interview-feedback-v1" in message.content for message in messages):
+            return Assistant(content=json.dumps({
+                "schema_version": "mock-interview-feedback-v1",
+                "proposal_status": "normal",
+                "strengths": [{"id": "strength-1", "text": "Explained the timeout test",
+                               "evidence_ids": [turns[0]["id"]]}],
+                "practice_points": [{"id": "practice-1", "text": "Explain fallback criteria",
+                                     "evidence_ids": [turns[0]["id"]]}],
+                "follow_up_questions": [],
+                "next_practice_steps": [{"id": "practice-2", "text": "Rehearse fallback validation",
+                                         "evidence_ids": [turns[0]["id"]]}],
+            }))
         return Assistant(content=json.dumps({
             "question": "How did you validate the fallback?" if turns else "How did you use Kafka?",
             "evidence_ids": [turns[-1]["id"]] if turns else [catalog[0]["id"]],
@@ -156,6 +171,7 @@ def test_archive_case_api_reuses_mock_engine_and_recovers_same_operation(archive
         assert created.status_code == 201, created.text
         case = created.json()
         assert case["archive_origin"]["archive_id"] == archive
+        assert case["archive_origin_status"] == "verified"
         assert case["jd_text_snapshot"] == "Kafka JD A"
         replay = admission(archive, payload)
         assert replay.status_code == 200 and replay.json() == case
@@ -166,6 +182,7 @@ def test_archive_case_api_reuses_mock_engine_and_recovers_same_operation(archive
         assert started.status_code == 201, started.text
         attempt = started.json()
         assert attempt["archive_origin"] == case["archive_origin"]
+        assert attempt["archive_origin_status"] == "frozen"
         assert attempt["application_id"] is None and attempt["event_id"] is None
         assert client.post(base, json=keys).status_code == 200
         assert len(model.inputs) == 1
@@ -243,7 +260,7 @@ def test_migration_preserves_legacy_case_and_no_archive_foreign_key(tmp_path):
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
-@pytest.mark.parametrize("origin_failure", ["missing", "substitution"])
+@pytest.mark.parametrize("origin_failure", ["missing", "substitution", "malformed", "arbitrary_extra"])
 def test_origin_loss_cannot_be_replayed_as_generic_case(archives, tmp_path, monkeypatch, origin_failure):
     from fastapi.testclient import TestClient
     from offerpilot.api import create_app
@@ -263,12 +280,18 @@ def test_origin_loss_cannot_be_replayed_as_generic_case(archives, tmp_path, monk
             origin = session.get(InterviewPracticeOrigin, case)
             if origin_failure == "missing":
                 session.delete(origin)
+            elif origin_failure == "malformed":
+                origin.origin_json = "{"
+            elif origin_failure == "arbitrary_extra":
+                origin.origin_json = json.dumps({**json.loads(origin.origin_json), "private": "private-injected"})
             else:
                 origin.origin_json = json.dumps(resolve_submission_practice_source(
                     factory, application_id=app, archive_id=newer
                 ).origin())
             session.commit()
-        assert client.get(f"/api/interview-practice-cases/{case}").json()["source_status"] == "source_changed"
+        failed_case = client.get(f"/api/interview-practice-cases/{case}").json()
+        assert failed_case["source_status"] == "source_changed"
+        assert "archive_origin" not in failed_case and "private-injected" not in json.dumps(failed_case)
         assert client.post(base, json=keys).status_code == 409
         assert client.post(base, json={**keys, "attempt_idempotency_key": "second-attempt"}).status_code == 409
         assert len(model.inputs) == 1
@@ -316,3 +339,61 @@ def test_archive_origin_backup_stage_recovery(archives, tmp_path, predecessor):
         replay, created = InterviewPracticeCaseRepository(restored).create_or_replay_archive(
             application_id=app, archive_id=archive, idempotency_key="archive-restore")
         assert not created and replay.id == case.id
+
+
+@pytest.mark.parametrize("withdraw_during", ["none", "question", "feedback"])
+def test_archive_feedback_and_withdrawn_source_fence(archives, tmp_path, monkeypatch, withdraw_during):
+    from fastapi.testclient import TestClient
+    from offerpilot.api import create_app
+    from offerpilot.models import MockInterviewFeedbackProposal, MockInterviewTurn
+    factory, app, archive, _, _, _ = archives
+    monkeypatch.setattr("offerpilot.api.session_factory_for_data_dir", lambda _: factory)
+    model = Model()
+
+    def withdraw():
+        with factory() as session:
+            session.get(Application, app).deleted_at = datetime.now(timezone.utc)
+            session.commit()
+
+    with TestClient(create_app(data_dir=tmp_path, chat_model=model)) as client:
+        created = client.post(f"/api/applications/{app}/submission-snapshots/{archive}/interview-practice-case",
+                              json={"idempotency_key": "feedback-case"})
+        assert created.status_code == 201
+        case = created.json()["id"]
+        base = f"/api/interview-practice-cases/{case}/mock-interview/attempts"
+        start_keys = {"attempt_idempotency_key": "feedback-attempt",
+                      "initial_question_idempotency_key": "feedback-question"}
+        started = client.post(base, json=start_keys)
+        assert started.status_code == 201
+        attempt = started.json()["attempt_id"]
+        url = f"{base}/{attempt}"
+        accepted = {"turn_no": 1, "answer_text": "I tested timeout fallback", "turn_idempotency_key": "feedback-answer"}
+        assert client.post(f"{url}/turns", json=accepted).status_code in (200, 201)
+        if withdraw_during == "question":
+            model.on_complete = withdraw
+            endpoint = f"{url}/turns/2/question"
+            operation = {"question_idempotency_key": "withdrawn-question"}
+        else:
+            if withdraw_during == "feedback":
+                model.on_complete = withdraw
+            endpoint = f"{url}/finish"
+            operation = {"feedback_idempotency_key": "finish-key"}
+        result = client.post(endpoint, json=operation)
+        if withdraw_during == "none":
+            assert result.status_code == 201, result.text
+            refs = result.json()["proposal"]["strengths"][0]["evidence_refs"]
+            assert refs[0]["excerpt"] == accepted["answer_text"]
+            assert client.post(endpoint, json=operation).status_code == 200
+        else:
+            assert result.status_code == 409, result.text
+            assert client.post(endpoint, json=operation).status_code == 409
+            with factory() as session:
+                assert session.query(MockInterviewFeedbackProposal).filter_by(attempt_id=attempt).count() == 0
+                next_turn = session.query(MockInterviewTurn).filter_by(attempt_id=attempt, turn_no=2).one_or_none()
+                assert next_turn is None or not next_turn.question_text
+        assert len(model.inputs) == 2
+        provider = json.dumps(model.inputs[-1])
+        assert "Kafka JD A" in provider and "Implemented Kafka retry" in provider and accepted["answer_text"] in provider
+        assert all(sentinel not in provider for sentinel in (
+            "private-", "Redis live replacement", "newer JD", "unrelated JD B", "archive_origin", "content_sha256",
+        ))

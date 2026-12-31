@@ -50,6 +50,7 @@ export interface MockInterviewAttemptResponse {
   event_id?: number | null;
   practice_case_id?: number | null;
   archive_origin?: ArchivePracticeOrigin;
+  archive_origin_status?: 'frozen';
   turn: MockInterviewTurn;
 }
 

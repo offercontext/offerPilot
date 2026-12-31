@@ -49,6 +49,27 @@ class SubmissionPracticeSource:
         }
 
 
+def public_archive_origin(value: Any) -> dict[str, Any] | None:
+    """Only return the typed server-owned origin shape, never arbitrary stored fields."""
+    ids = ("application_id", "archive_id", "resume_id", "jd_version_id")
+    hashes = ("resume_source_hash", "jd_source_hash")
+    if (
+        not isinstance(value, dict)
+        or set(value) != {"schema_version", *ids, *hashes}
+        or value["schema_version"] != "submission-practice-origin-v1"
+    ):
+        return None
+    if any(type(value[key]) is not int or value[key] <= 0 for key in ids):
+        return None
+    if any(
+        not isinstance(value[key], str) or len(value[key]) != 64
+        or any(char not in "0123456789abcdef" for char in value[key])
+        for key in hashes
+    ):
+        return None
+    return {key: value[key] for key in ("schema_version", *ids, *hashes)}
+
+
 def resolve_submission_practice_source(
     factory: sessionmaker[Session],
     *,
