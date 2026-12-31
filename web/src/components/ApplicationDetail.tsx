@@ -1166,6 +1166,11 @@ export default function ApplicationDetail({ initialTab = 'overview', entry, cons
             open={taskOwnerOpen}
             currentJdText={applicationJdQuery.data?.current?.jd_text ?? ''}
             jdVersionId={applicationJdQuery.data?.current?.id ?? null}
+            suggestedResumeId={applicationJdQuery.data?.current?.application_id === application.id
+              && active.request.hints?.suggestedJdVersionId != null
+              && active.request.hints.suggestedJdVersionId === applicationJdQuery.data?.current?.id
+              ? active.request.hints?.suggestedResumeId : undefined}
+            suggestedWorkspaceScope={active.request.hints?.suggestedWorkspaceScope}
             onOwnerStateChange={(state) => {
               if (!isCurrent()) return;
               setOpportunityFitOwnerState(state);
@@ -2063,7 +2068,12 @@ export default function ApplicationDetail({ initialTab = 'overview', entry, cons
                   requestOpen={shortcut?.appId === application.id && shortcut.jdId === currentJd.id && shortcut.step === 'fit'}
                   consumeOpen={() => setShortcut(undefined)}
                   suggestedResumeId={submission.selected ?? linkedResume?.id}
-                  onReview={fitTask?.executable && !externalTaskBlocked ? () => launchResolvedTask(fitTask) : undefined}
+                  onReview={fitTask?.executable && !externalTaskBlocked ? (resumeId, workspaceScope) => launchTask({
+                    ref: fitTask.ref,
+                    source: 'application_task_card',
+                    focus: 'overview',
+                    hints: workspaceScope ? { suggestedResumeId: resumeId, suggestedJdVersionId: currentJd.id, suggestedWorkspaceScope: workspaceScope } : undefined,
+                  }) : undefined}
                   onMaterials={materialTask?.executable && !materialEntryBlocked && !materialKit
                     ? resumeID => launchMaterialKit({ resumeID, jdSnapshot: currentJd.jd_text, jdVersionID: currentJd.id })
                     : undefined}

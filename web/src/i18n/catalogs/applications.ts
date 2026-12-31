@@ -329,6 +329,7 @@ const applications: Record<string, string> = {
   "已满足": "Met",
   "未满足": "Not met",
   "岗位决策漏斗": "Opportunity decision funnel",
+  "开始判断后会使用所选简历内容、当前 JD 和本次补充断言调用已配置的 AI；打开匹配图谱不会调用 AI。": "Starting the review sends the selected resume content, current JD and your assertions to the configured AI. Opening the fit map does not call AI.",
   "先判断是否值得投入，再决定是否准备材料。分析只基于本地 Application、选定简历、用户粘贴 JD 和你的补充断言。": "Decide whether this role is worth pursuing before preparing materials. Analysis uses only the local application, selected resume, pasted JD, and your additional statements.",
   "历史评估（只读快照）": "Assessment history (read-only snapshots)",
   "用于审阅的简历": "Resume to review",

@@ -1,3 +1,5 @@
+import { getApplicationCreationScope } from '@/services/applications';
+import { visibleResumes } from '@/lib/visibleResumes';
 import { applicationUiMessage } from '@/components/applicationUiText';
 import './OpportunityFitReviewDrawer.css';
 import { t, useLocale, getLocale } from '@/i18n';
@@ -64,6 +66,8 @@ interface Props {
   open: boolean;
   currentJdText?: string;
   jdVersionId?: number | null;
+  suggestedResumeId?: number;
+  suggestedWorkspaceScope?: string;
   onClose: () => void;
   onPrepareMaterials?: (reviewOrResumeId: OpportunityFitReview | number, jdText: string, jdVersionId?: number) => void;
   draft?: OpportunityFitV2Draft;
@@ -266,6 +270,8 @@ export default function OpportunityFitReviewDrawer({
   open,
   currentJdText = '',
   jdVersionId,
+  suggestedResumeId,
+  suggestedWorkspaceScope,
   onClose,
   onPrepareMaterials,
   draft: initialDraftProp,
@@ -288,6 +294,9 @@ export default function OpportunityFitReviewDrawer({
   ownedDraftRef.current = ownedDraft;
   const [stage, setStage] = useState<'input' | 'review'>('input');
   const [resumeID, setResumeID] = useState<number | undefined>(initialDraft.resumeId);
+  // A map handoff is a suggestion for a fresh input, never a resumed draft.
+  // Keep it tied to the current owner/confirmed JD until the user chooses or submits.
+  const [mapSuggestion, setMapSuggestion] = useState<{ resumeId: number; applicationId: number; jdVersionId: number; scope: string }>();
   const [jdText, setJdText] = useState(initialDraft.jdText || currentJdText);
   const [assertionsText, setAssertionsText] = useState(initialDraft.assertionsText ?? '');
   const [review, setReview] = useState<OpportunityFitReview | null>(null);
@@ -360,6 +369,23 @@ export default function OpportunityFitReviewDrawer({
     queryKey: ['resumes'],
     queryFn: () => listResumes(),
     enabled: open,
+    refetchOnMount: 'always',
+  });
+
+  // Verify the hint in a separate fresh, bounded read. The normal resume list
+  // is not workspace-stamped; checking both sides of this read avoids using its
+  // cached rows alone as provenance. V2 still verifies current sources on submit.
+  const mapSourceQuery = useQuery({
+    queryKey: ['opportunity-fit-map-source', mapSuggestion?.applicationId,
+      mapSuggestion?.jdVersionId, mapSuggestion?.resumeId, mapSuggestion?.scope],
+    enabled: open && !!mapSuggestion,
+    retry: false, gcTime: 0, refetchOnMount: 'always',
+    queryFn: async () => {
+      if (!mapSuggestion || await getApplicationCreationScope() !== mapSuggestion.scope) return false;
+      const rows = await listResumes();
+      return await getApplicationCreationScope() === mapSuggestion.scope
+        && Array.isArray(rows) && visibleResumes(rows).some(row => row.id === mapSuggestion.resumeId);
+    },
   });
 
   const frozenJdQuery = useQuery({
@@ -398,6 +424,9 @@ export default function OpportunityFitReviewDrawer({
     setOwnedDraft(nextDraft);
     setStage(nextDraft.triage || nextDraft.deep ? 'review' : 'input');
     setResumeID(nextDraft.resumeId);
+    setMapSuggestion(!hasDraftContent(nextDraft) && suggestedResumeId && application && jdVersionId
+      && suggestedWorkspaceScope && /^[a-zA-Z0-9_-]{1,128}$/.test(suggestedWorkspaceScope)
+      ? { resumeId: suggestedResumeId, applicationId: application.id, jdVersionId, scope: suggestedWorkspaceScope } : undefined);
     setJdText(nextDraft.jdText || currentJdText);
     setAssertionsText(nextDraft.assertionsText ?? '');
     setReview(null);
@@ -846,9 +875,18 @@ export default function OpportunityFitReviewDrawer({
     },
   });
 
+  const mapResumeID = mapSuggestion && application?.id === mapSuggestion.applicationId
+    && jdVersionId === mapSuggestion.jdVersionId && suggestedResumeId === mapSuggestion.resumeId
+    && suggestedWorkspaceScope === mapSuggestion.scope && !mapSourceQuery.isFetching && !mapSourceQuery.error
+    && mapSourceQuery.data === true
+    && !resumesQuery.isFetching && !resumesQuery.error && Array.isArray(resumesQuery.data)
+    && visibleResumes(resumesQuery.data).some(row => row.id === mapSuggestion.resumeId)
+    ? mapSuggestion.resumeId : undefined;
+  const chosenResumeID = resumeID ?? mapResumeID;
+
   const canSubmit = Boolean(
     application
-      && (draft?.triageKey ? draft.resumeId && draft.jdVersionId : resumeID && jdVersionId)
+      && (draft?.triageKey ? draft.resumeId && draft.jdVersionId : chosenResumeID && jdVersionId)
       && !assertionError
       && !createMutation.isPending,
   );
@@ -867,7 +905,7 @@ export default function OpportunityFitReviewDrawer({
 
   const buildTriageInput = () => {
     const frozen = Boolean(draft?.triageKey);
-    const selectedResumeID = frozen ? draft?.resumeId : resumeID;
+    const selectedResumeID = frozen ? draft?.resumeId : chosenResumeID;
     const selectedJdVersionId = frozen ? draft?.jdVersionId : jdVersionId;
     if (!selectedResumeID || !selectedJdVersionId) return null;
     return {
@@ -887,6 +925,8 @@ export default function OpportunityFitReviewDrawer({
     const input = buildTriageInput();
     if (!input) return;
     invalidateHistoryRead();
+    setResumeID(input.resume_id);
+    setMapSuggestion(undefined);
     activeAttemptRef.current = { kind: 'triage', key: input.idempotency_key, generation: reviewGenerationRef.current };
     persistDraft({
       resumeId: input.resume_id,
@@ -938,6 +978,7 @@ export default function OpportunityFitReviewDrawer({
       setActionError(null);
       const historicalReview = await getOpportunityFitReview(application.id, reviewID);
       if (generation !== reviewGenerationRef.current || requestGeneration !== historyRequestGenerationRef.current) return;
+      setMapSuggestion(undefined);
       setResumeID(historicalReview.source.resume.id);
       setJdText(historicalReview.source.jd.text);
       setAssertionsText(historicalReview.source.candidate_assertions.map((item) => item.text).join('\n'));
@@ -964,6 +1005,7 @@ export default function OpportunityFitReviewDrawer({
     try {
       const historical = await getOpportunityFitV2Review(application.id, reviewID);
       if (generation !== reviewGenerationRef.current || requestGeneration !== historyRequestGenerationRef.current) return;
+      setMapSuggestion(undefined);
       const triage = historical.stages.find((item) => item.stage === 'triage') ?? null;
       const deep = historical.stages.find((item) => item.stage === 'deep_review') ?? null;
       setReview(null);
@@ -990,6 +1032,7 @@ export default function OpportunityFitReviewDrawer({
     activeAttemptRef.current = null;
     persistDraft(null);
     setStage('input');
+    setMapSuggestion(undefined);
     setResumeID(undefined);
     setJdText(currentJdText);
     setAssertionsText('');
@@ -1052,6 +1095,7 @@ export default function OpportunityFitReviewDrawer({
       <div className={`${workflowStyles.surface} ${workflowStyles.stack}`}>
       <Typography.Paragraph type="secondary">
         {OPPORTUNITY_FIT_COPY.drawer.description}
+        {stage === 'input' && <> {' '}{t('开始判断后会使用所选简历内容、当前 JD 和本次补充断言调用已配置的 AI；打开匹配图谱不会调用 AI。')}</>}
       </Typography.Paragraph>
       {actionError ? <Alert type="error" showIcon message={applicationUiMessage(actionError)} /> : null}
       {stage === 'input' && (historyProjection.items.length > 0 || historyProjection.partial) ? (
@@ -1105,9 +1149,10 @@ export default function OpportunityFitReviewDrawer({
         <Form layout="vertical">
           <Form.Item label={OPPORTUNITY_FIT_COPY.drawer.resumeLabel} required>
             <Select
-              value={resumeID}
+              value={chosenResumeID}
               disabled={Boolean(draft?.resultUnknown)}
               onChange={(value) => {
+                setMapSuggestion(undefined);
                 setResumeID(value as number);
                 persistDraft({ resumeId: value as number });
               }}

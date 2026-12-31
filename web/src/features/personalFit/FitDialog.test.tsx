@@ -12,16 +12,17 @@ import FitDialog from './FitDialog';
 import PersonalFitEntry from './PersonalFitEntry';
 
 const api = vi.hoisted(() => ({
-  getContextPolicies: vi.fn(), listConfirmedMemory: vi.fn(), reviews: vi.fn(), version: vi.fn(), resumes: vi.fn(),
+  scope: vi.fn(), currentJd: vi.fn(), getResume: vi.fn(), getContextPolicies: vi.fn(), listConfirmedMemory: vi.fn(), reviews: vi.fn(), version: vi.fn(), resumes: vi.fn(),
 }));
+vi.mock('@/services/applications', () => ({ getApplicationCreationScope: api.scope }));
 vi.mock('@/services/opportunityFitReviews', () => ({ listOpportunityFitV2Reviews: api.reviews, listOpportunityFitReviews: async () => [] }));
-vi.mock('@/services/applicationJdVersions', () => ({ getApplicationJdVersion: api.version }));
-vi.mock('@/services/resumes', () => ({ listResumes: api.resumes }));
+vi.mock('@/services/applicationJdVersions', () => ({ getApplicationJdVersion: api.version, getCurrentApplicationJd: api.currentJd }));
+vi.mock('@/services/resumes', () => ({ listResumes: api.resumes, getResume: api.getResume }));
 vi.mock('@/services/contextPolicies', () => ({ getContextPolicies: api.getContextPolicies }));
 vi.mock('@/services/confirmedMemory', () => ({ listConfirmedMemory: api.listConfirmedMemory }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const resume = { id: 8, title: '后端简历', content_json: { projects: [{ bullets: ['用 Java 实现支付对账'] }] } } as Resume;
+const resume = { id: 8, created_at: '2026-12-01T00:00:00Z', title: '后端简历', content_json: { projects: [{ bullets: ['用 Java 实现支付对账'] }] } } as Resume;
 const props = {
   application: { id: 3, company_name: '测试', position_name: '后端开发' } as Application,
   jd: '需要 Java 和 Kafka。要求长期出差。', jdVersionId: 7, resumes: [resume],
@@ -39,6 +40,9 @@ let client: QueryClient;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  api.scope.mockResolvedValue('workspace-a');
+  api.currentJd.mockResolvedValue({ current: { id: 7, application_id: 3, jd_text: props.jd } });
+  api.getResume.mockImplementation(async (id: number) => ({ ...resume, id }));
   api.getContextPolicies.mockResolvedValue(policy(true));
   api.reviews.mockResolvedValue([]);
   api.listConfirmedMemory.mockResolvedValue([preference]);
@@ -89,6 +93,25 @@ it('passes the displayed resume for review only after an explicit click', async 
   await click('核对这份简历');
   expect(onReviewResume).toHaveBeenCalledWith(expect.objectContaining({ id: 23 }));
   expect(props.onClose).toHaveBeenCalled();
+});
+
+it('opens the opt-in AI review with only the selected resume identity', async () => {
+  const onReview = vi.fn();
+  await render({ onReview, resumes: [resume, { ...resume, id: 23 }], suggestedResumeId: 23 });
+  await waitFor('打开岗位初筛与深入分析');
+  expect(onReview).not.toHaveBeenCalled();
+  await click('打开岗位初筛与深入分析');
+  expect(onReview.mock.calls).toEqual([[23, 'workspace-a']]);
+  expect(props.onClose).toHaveBeenCalled();
+});
+
+it('opens ordinary manual AI review when the displayed resume does not match the fresh source', async () => {
+  const onReview = vi.fn();
+  api.getResume.mockResolvedValue({ ...resume, content_json: { projects: [{ bullets: ['不同工作区的资料'] }] } });
+  await render({ onReview });
+  await waitFor('打开岗位初筛与深入分析');
+  await click('打开岗位初筛与深入分析');
+  expect(onReview.mock.calls).toEqual([[8, undefined]]);
 });
 
 it('only reads memory on explicit opening and refuses stale cached text when disabled', async () => {

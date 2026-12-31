@@ -85,9 +85,11 @@ vi.mock('./MaterialKitDrawer', () => ({
   },
 }));
 vi.mock('@/features/personalFit/PersonalFitEntry', () => ({
-  default: ({ resumes, onInterview, requestOpen }: { resumes: Resume[]; onInterview?: (id: number) => void; requestOpen?: boolean }) =>
-    requestOpen ? <span data-testid="fit-open" /> :
-    onInterview ? <button data-testid="fit-interview" onClick={() => onInterview(resumes[0].id)}>面试准备</button> : null,
+  default: ({ resumes, onInterview, onReview, requestOpen }: { resumes: Resume[]; onInterview?: (id: number) => void; onReview?: (id: number, scope?: string) => void; requestOpen?: boolean }) =>
+    requestOpen ? <span data-testid="fit-open" /> : <>
+      {onInterview && <button data-testid="fit-interview" onClick={() => onInterview(resumes[0].id)}>面试准备</button>}
+      {onReview && <button data-testid="fit-ai" onClick={() => onReview(resumes[resumes.length - 1].id, 'workspace-a')}>AI review</button>}
+    </>,
 }));
 vi.mock('./InterviewPreparationProposalDrawer', () => ({
   default: (props: { context: { applicationId: number; eventId: number; resumeId: number } }) => {
@@ -97,10 +99,12 @@ vi.mock('./InterviewPreparationProposalDrawer', () => ({
 }));
 vi.mock('./OpportunityFitReviewDrawer', () => ({
   default: (props: {
+    suggestedResumeId?: number;
     onPrepareMaterials: (review: unknown, jdText: string, jdVersionId?: number) => void;
     onOwnerStateChange?: (state: { pending: boolean; resultUnknown: boolean; unsaved: boolean }) => void;
   }) => (
     <>
+      <span data-testid="fit-ai-hint" data-resume-id={props.suggestedResumeId} />
       <button onClick={() => props.onPrepareMaterials({ source: { resume: { id: 11 } } }, 'Frozen JD text', 1)}>
         prepare
       </button>
@@ -239,6 +243,22 @@ describe('ApplicationDetail opportunity fit handoff', () => {
       entry={{ owner: application, step: 'fit', jdId }} consumeEntry={consume} resumes={[resume]} />));
     expect(consume).toHaveBeenCalled();
     expect(!!container?.querySelector('[data-testid="fit-open"]')).toBe(jdId === 41);
+  });
+
+  it('passes the selected graph resume only while the same confirmed JD is owned', () => {
+    state.jdCurrent = { current: { id: 41, application_id: 7, jd_text: '岗位资料' } };
+    const controller = createCoreTaskSurfaceController();
+    const show = () => act(() => root?.render(<ApplicationDetail application={application}
+      resumes={[resume, { ...resume, id: 23 }]} open onClose={vi.fn()} taskController={controller} />));
+    show();
+    const entry = container?.querySelector<HTMLButtonElement>('[data-testid="fit-ai"]');
+    expect(entry).toBeTruthy();
+    act(() => entry?.click());
+    expect(controller.getState().active?.request.hints).toEqual({ suggestedResumeId: 23, suggestedJdVersionId: 41, suggestedWorkspaceScope: 'workspace-a' });
+    expect(container?.querySelector('[data-testid="fit-ai-hint"]')?.getAttribute('data-resume-id')).toBe('23');
+    state.jdCurrent = { current: { id: 42, application_id: 7, jd_text: '不同岗位资料' } };
+    show();
+    expect(container?.querySelector('[data-testid="fit-ai-hint"]')?.getAttribute('data-resume-id')).toBeNull();
   });
 
   it('projects application-only interview choices with stable lifecycle and identity guards', () => {

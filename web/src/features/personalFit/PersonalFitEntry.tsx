@@ -18,7 +18,7 @@ export interface FitInputs {
   resumes: Resume[];
   suggestedResumeId?: number;
   citations?: ReviewCitations;
-  onReview?: () => void;
+  onReview?: (resumeId: number, workspaceScope?: string) => void;
   onMaterials?: (resumeId: number) => void;
   onInterview?: (resumeId: number) => void;
 }

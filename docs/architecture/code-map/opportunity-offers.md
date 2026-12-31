@@ -18,7 +18,7 @@
 
 2026-12-12 核对，基线 `49a922a3` 加本次图谱改动。
 
-1. [FitDialog](../../../web/src/features/personalFit/FitDialog.tsx) 优先采用已关联简历。多份未关联时等待选择。当前评估入口只使用当次简历，历史、冲突和未完成的阶段不展示该入口。概览打开时单独读取最新阶段，不改变任务解析器的确认与恢复状态。
+1. [FitDialog](../../../web/src/features/personalFit/FitDialog.tsx) 优先采用已关联简历。多份未关联时等待选择。当前评估入口只使用当次简历，历史、冲突和未完成的阶段不展示该入口。概览打开时单独读取最新阶段，不改变任务解析器的确认与恢复状态。2026-12-31 基于 2c3b442 核对：图谱显式打开 AI 初筛时只传选中简历 ID、JD 版本和工作区提示；仅新输入且当前岗位、版本、工作区核实、可见简历一致才预选（图谱本地重新对照简历内容和当前 JD，两端独立读取前后核对工作区，不是原子快照），已有草稿或原尝试优先，缺失来源不替换。点击开始判断才调用 V2 AI，现有冻结内容（完整选中简历、当前 JD、用户本次补充断言）与确认契约不变，图谱标记和记忆不随提示传给模型。
 2. [comparePriorities](../../../web/src/features/personalFit/priorities.ts) 只用当前有效的已确认目标和偏好。设置关闭、用户临时跳过或读取失败时只对照岗位与简历。无法确定的条件保留待核对。记忆不进入模型、投递材料或 HR 话术原文。
 3. [compareEvidence](../../../web/src/features/personalFit/evidence.ts) 用岗位原文与简历中的工作或项目片段核对技能。单独的技能列表只提示补充经历。V2 仅标注投递、JD 版本、简历均一致且当前原文可核对的 JD 引用，不把历史判断当成当前事实。
 4. [analyzeFit 与 prepare](../../../web/src/features/personalFit/analysis.ts) 生成建议、简历改写提示、练习计划和沟通草稿。复制由用户触发，任务跳转仍走已有任务入口。回归见[判断规则](../../../web/src/features/personalFit/analysis.test.ts)和[图谱交互](../../../web/src/features/personalFit/FitDialog.test.tsx)。

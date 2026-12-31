@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   create: vi.fn(),
+  resumes: vi.fn(), scope: vi.fn(),
   deep: vi.fn(),
   confirm: vi.fn(),
   deepV2: vi.fn(),
@@ -20,8 +21,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@/services/resumes', () => ({
-  listResumes: vi.fn().mockResolvedValue([{ id: 11, name: 'Backend Resume', title: 'Backend Resume' }]),
+  listResumes: state.resumes,
 }));
+vi.mock('@/services/applications', () => ({ getApplicationCreationScope: state.scope }));
 vi.mock('@/services/opportunityFitReviews', () => ({
   createOpportunityFitReview: state.create,
   createOpportunityFitV2Triage: state.create,
@@ -183,6 +185,8 @@ async function render(
     onOwnerStateChange?: (state: { pending: boolean; resultUnknown: boolean; unsaved: boolean }) => void;
     onOwnerProjectionChange?: (projection: unknown) => void;
     onClose?: () => void;
+    suggestedResumeId?: number;
+    suggestedWorkspaceScope?: string;
   } = {},
 ) {
   container = document.createElement('div');
@@ -195,6 +199,8 @@ async function render(
         open
         currentJdText={currentJdText}
         jdVersionId={1}
+        suggestedResumeId={ownerOptions.suggestedResumeId}
+        suggestedWorkspaceScope={ownerOptions.suggestedWorkspaceScope}
         draft={draft as never}
         onDraftChange={onDraftChange as never}
         ownerStore={ownerOptions.ownerStore}
@@ -210,6 +216,8 @@ async function render(
 
 beforeEach(() => {
   state.create.mockReset();
+  state.scope.mockReset().mockResolvedValue('workspace-a');
+  state.resumes.mockReset().mockResolvedValue([{ id: 11, name: 'Backend Resume', title: 'Backend Resume' }]);
   state.deep.mockReset();
   state.confirm.mockReset();
   state.deepV2.mockReset();
@@ -343,6 +351,65 @@ describe('OpportunityFitReviewDrawer', () => {
     await act(async () => setValue(select, '11'));
     await waitFor(() => expect(start.disabled).toBe(false));
     expect(state.create).not.toHaveBeenCalled();
+  });
+  it('suggests the exact visible resume from the map but only generates on explicit submit', async () => {
+    const view = await render(undefined, 'Confirmed job description', undefined, undefined, { suggestedResumeId: 11, suggestedWorkspaceScope: 'workspace-a' });
+    const select = getByLabelText(view, '用于审阅的简历') as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe('11'));
+    expect(state.create).not.toHaveBeenCalled();
+    await click(getByRole(view, 'button', '开始快速判断'));
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
+    expect(state.create.mock.calls[0][1]).toEqual(expect.objectContaining({
+      resume_id: 11, jd_version_id: 1, candidate_assertions: [],
+    }));
+  });
+  it('does not substitute another visible resume for a missing handoff source', async () => {
+    const view = await render(undefined, 'Confirmed job description', undefined, undefined, { suggestedResumeId: 99, suggestedWorkspaceScope: 'workspace-a' });
+    const select = getByLabelText(view, '用于审阅的简历') as HTMLSelectElement;
+    await waitFor(() => expect(select.querySelector('option[value="11"]')).toBeTruthy());
+    expect(select.value).toBe('');
+    expect(getByRole(view, 'button', '开始快速判断')).toHaveProperty('disabled', true);
+    expect(state.create).not.toHaveBeenCalled();
+  });
+  it.each([
+    { rows: [{ id: 11, name: 'Hidden', hidden: true }] },
+    { rows: [{ id: 11, name: 'A' }, { id: 11, name: 'B' }] },
+  ])('does not preselect an ambiguous or hidden resume', async ({ rows }) => {
+    state.resumes.mockResolvedValue(rows);
+    const view = await render(undefined, 'Confirmed job description', undefined, undefined,
+      { suggestedResumeId: 11, suggestedWorkspaceScope: 'workspace-a' });
+    await waitFor(() => expect(state.scope).toHaveBeenCalledTimes(2));
+    expect((getByLabelText(view, '用于审阅的简历') as HTMLSelectElement).value).toBe('');
+    expect(getByRole(view, 'button', '开始快速判断')).toHaveProperty('disabled', true);
+    expect(state.create).not.toHaveBeenCalled();
+  });
+  it('does not rebind a graph suggestion to a different workspace with a coincident resume ID', async () => {
+    state.scope.mockResolvedValueOnce('workspace-a').mockResolvedValueOnce('workspace-b');
+    const view = await render(undefined, 'Confirmed job description', undefined, undefined,
+      { suggestedResumeId: 11, suggestedWorkspaceScope: 'workspace-a' });
+    await waitFor(() => expect(state.scope).toHaveBeenCalledTimes(2));
+    expect((getByLabelText(view, '用于审阅的简历') as HTMLSelectElement).value).toBe('');
+    expect(getByRole(view, 'button', '开始快速判断')).toHaveProperty('disabled', true);
+    expect(state.create).not.toHaveBeenCalled();
+  });
+  it('keeps manual selection available when no workspace provenance is supplied', async () => {
+    const view = await render(undefined, 'Confirmed job description', undefined, undefined, { suggestedResumeId: 11 });
+    const select = getByLabelText(view, '用于审阅的简历') as HTMLSelectElement;
+    await waitFor(() => expect(select.querySelector('option[value="11"]')).toBeTruthy());
+    expect(select.value).toBe('');
+    expect(state.scope).not.toHaveBeenCalled();
+    await act(async () => setValue(select, '11'));
+    expect(getByRole(view, 'button', '开始快速判断')).toHaveProperty('disabled', false);
+    expect(state.create).not.toHaveBeenCalled();
+  });
+  it('never replaces a saved draft selection with a map handoff', async () => {
+    const ownerStore = createOpportunityFitOwnerStore();
+    ownerStore.setDraft(7, { ...ownerStore.getDraft(7), resumeId: 77, jdText: 'Frozen draft', jdVersionId: 1, assertionsText: 'Earlier assertion' });
+    const view = await render(undefined, 'Current JD', undefined, undefined, { ownerStore, suggestedResumeId: 11, suggestedWorkspaceScope: 'workspace-a' });
+    await waitFor(() => expect(ownerStore.getDraft(7).resumeId).toBe(77));
+    expect(ownerStore.getDraft(7).assertionsText).toBe('Earlier assertion');
+    expect(state.create).not.toHaveBeenCalled();
+    expect((getByLabelText(view, '用于审阅的简历') as HTMLSelectElement).value).not.toBe('11');
   });
   it('renders stable source and action surfaces without changing the input workflow', async () => {
     const rendered = await render();

@@ -50,6 +50,8 @@ export type TaskLaunchFocus = 'overview' | 'current' | 'history' | 'source';
 
 export interface TaskLaunchHints {
   readonly suggestedResumeId?: number;
+  readonly suggestedJdVersionId?: number;
+  readonly suggestedWorkspaceScope?: string;
   readonly suggestedOfferId?: number;
   readonly suggestedEventId?: number;
 }

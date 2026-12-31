@@ -10,6 +10,10 @@ import { ProfileLens } from '@/components/ProfileLens';
 import { t, useLocale } from '@/i18n';
 import { listConfirmedMemory, type ConfirmedMemory } from '@/services/confirmedMemory';
 import { getContextPolicies } from '@/services/contextPolicies';
+import { getApplicationCreationScope } from '@/services/applications';
+import { getCurrentApplicationJd } from '@/services/applicationJdVersions';
+import { getResume } from '@/services/resumes';
+import { visibleResumes } from '@/lib/visibleResumes';
 import { listOpportunityFitV2Reviews } from '@/services/opportunityFitReviews';
 import type { Resume } from '@/types/resume';
 import type { FitInputs } from './PersonalFitEntry';
@@ -257,7 +261,7 @@ function FitWorkspace({ inputs, resume, rows, tailor }: {
     <div className={styles.body}>
       <FitGraph result={result} view={view} position={application.position_name} change={change} />
       <section ref={panel} className={styles.inspector} tabIndex={-1} aria-label={names[view]}>
-        {view === 'overview' ? <Summary result={result} change={change} onReview={launch(onReview)} /> : <>
+        {view === 'overview' ? <Summary result={result} change={change} onReview={launch(onReview && (() => onReview(resume.id)))} /> : <>
           <button type="button" className={styles.back} onClick={() => change('overview')}><ArrowLeftOutlined /> {names.overview}</button>
           <h3>{names[view]}</h3>
           {(view === 'resume' || view === 'gaps') && tailorLink}
@@ -307,6 +311,30 @@ export default function FitDialog(props: Props) {
     },
     enabled: !props.citations, retry: false, gcTime: 0, refetchOnMount: 'always',
   });
+  // A workspace token alone could bless stale graph props. Compare the
+  // displayed source with fresh current rows, bracketing the read by scope.
+  // The navigation hint contains IDs and scope only, never resume/memory text.
+  const reviewScope = useQuery({
+    queryKey: ['opportunity-fit-graph-scope', application.id, props.jdVersionId, resume?.id],
+    queryFn: async () => {
+      if (!resume) return null;
+      const before = await getApplicationCreationScope();
+      if (typeof before !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(before)) return null;
+      const [candidate, current] = await Promise.all([getResume(resume.id), getCurrentApplicationJd(application.id)]);
+      return await getApplicationCreationScope() === before
+        ? { scope: before, candidate, jd: current.current } : null;
+    },
+    enabled: !!props.onReview && !!resume,
+    retry: false, gcTime: 0, refetchOnMount: 'always',
+  });
+  const verified = reviewScope.isSuccess && !reviewScope.isFetching ? reviewScope.data : undefined;
+  const candidate = verified?.candidate;
+  const scope = verified && resume && candidate && visibleResumes([candidate]).length === 1
+    && candidate.id === resume.id && typeof resume.created_at === 'string' && !!resume.created_at
+    && candidate.created_at === resume.created_at && candidate.title === resume.title && candidate.name === resume.name
+    && JSON.stringify(candidate.content_json) === JSON.stringify(resume.content_json)
+    && verified.jd?.application_id === application.id && verified.jd.id === props.jdVersionId
+    && verified.jd.jd_text === props.jd ? verified.scope : undefined;
   const citations = props.citations ?? (latest.isSuccess && !latest.isFetching ? latest.data ?? undefined : undefined);
   // Opened explicitly by the user. No memory text is added to a review, a
   // task handoff, a query key, or any persisted draft.
@@ -349,7 +377,7 @@ export default function FitDialog(props: Props) {
       </div> : !busy && !allowed && <div className={styles.notice}>{t('个人记忆已关闭，仅对照岗位和简历。')}</div>}
       {!resume ? <div className={styles.loading}>{t('选择一份简历，查看这份工作的匹配依据。')}</div>
         : busy ? <div className={styles.loading} role="status"><Spin />{t('正在核对目标与偏好')}</div>
-          : <FitWorkspace key={[application.id, props.jdVersionId, resume.id].join('/')} inputs={{ ...props, citations }} resume={resume} rows={rows}
+          : <FitWorkspace key={[application.id, props.jdVersionId, resume.id].join('/')} inputs={{ ...props, citations, onReview: props.onReview && (id => props.onReview?.(id, scope)) }} resume={resume} rows={rows}
             tailor={tailoring ? () => tailoring.open({
               resumeId: resume.id, appId: application.id, jdVersion: props.jdVersionId, jd: props.jd,
               company: application.company_name, position: application.position_name, onClose,
