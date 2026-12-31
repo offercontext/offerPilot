@@ -145,6 +145,41 @@ describe('next experiment based only on attributable history', () => {
     expect(result.step?.kind).toBe('follow');
     expect(result.step?.facts.flatMap(row => row.kind === 'outcome' ? [row.result.id] : [])).toEqual([2, 3]);
   });
+  it('selects one stable same-instant wait representative, retaining all history', () => {
+    const first = outcome(1, { result: 'no_response', stage: 'screening' });
+    const sameInstant = outcome(2, { result: 'no_response', stage: 'screening' });
+    for (const rows of [[first, sameInstant], [sameInstant, first]]) {
+      const report = deriveReview(sample([archive(1, 2, ...rows)]), apps, '');
+      expect(report.outcomes.map(row => row.result.id)).toEqual([2, 1]);
+      expect(report.step?.facts.flatMap(row => row.kind === 'outcome' ? [row.result.id] : [])).toEqual([2]);
+    }
+    // The API retains microseconds. Row IDs are not event chronology.
+    const later = { ...first, occurred_at: '2026-11-20T04:00:00.000002Z' };
+    const earlier = { ...sameInstant, occurred_at: '2026-11-20T04:00:00.000001Z' };
+    const report = deriveReview(sample([archive(1, 2, earlier, later)]), apps, '');
+    expect(report.step?.facts.flatMap(row => row.kind === 'outcome' ? [row.result.id] : [])).toEqual([1]);
+    expect(report.outcomes).toHaveLength(2);
+  });
+
+  it('suggests achievable offline practice without assuming shared feedback or a timer', () => {
+    for (const stage of ['interview', 'written_test'] as const) {
+      const records = [archive(1, 1, outcome(1, { stage, has_external_feedback: false, feedback_tags: [] })),
+        archive(2, 2, outcome(2, { stage, has_external_feedback: false, feedback_tags: [] }))];
+      const report = deriveReview(sample(records), apps, '');
+      expect(report.step?.kind).toBe('stage');
+      expect(report.step?.facts).toHaveLength(2);
+      if (stage === 'interview') {
+        expect(report.step?.action).toContain('选一份投递档案');
+        expect(report.step?.action).toContain('两次追问都有记录时');
+        expect(rehearsalSources(report.step)).toHaveLength(2);
+      } else {
+        expect(report.step?.action).toContain('先回忆一道笔试题');
+        expect(report.step?.action).toContain('如果记录了原时间限制');
+        expect(rehearsalSources(report.step)).toHaveLength(0);
+      }
+    }
+  });
+
   it('does not recommend following an old wait after a newer submission already has a wait record', () => {
     const older = archive(1, 2, outcome(1, { stage: 'screening', result: 'no_response' }));
     const latest = { ...archive(2, 2, outcome(2, { stage: 'screening', result: 'no_response', occurred_at: '2026-11-23T10:00:00Z' })),
@@ -156,6 +191,32 @@ describe('next experiment based only on attributable history', () => {
     expect(result.step?.facts.flatMap(row => row.kind === 'outcome' ? [row.archive.id] : [])).toEqual([2]);
     expect(rehearsalSources(result.step)).toEqual([]);
   });
+  it('supersedes an old wait when a new submission occurs later in the same millisecond', () => {
+    const before = '2026-11-20T04:00:00.000001Z';
+    const after = '2026-11-20T04:00:00.000002Z';
+    const older = archive(1, 2, outcome(1, { result: 'no_response', stage: 'screening', occurred_at: before }));
+    const newer = { ...archive(2, 2), submitted_at: after };
+    const report = deriveReview(sample([older, newer]), apps, '');
+    expect(report.step?.kind).toBe('missing');
+    expect(report.outcomes.map(row => row.result.id)).toEqual([1]);
+    expect(report.step?.facts.flatMap(row => row.kind === 'submission' ? [row.archive.id] : [])).toEqual([2]);
+  });
+
+  it('does not suppress a wait after earlier activity in the same millisecond, but suppresses it at the same or later instant', () => {
+    const at = '2026-11-20T04:00:00.000002Z';
+    const wait = outcome(1, { result: 'no_response', stage: 'screening', occurred_at: at });
+    for (const [activityAt, expected] of [
+      ['2026-11-20T04:00:00.000001Z', 'follow'],
+      [at, 'progress'],
+      ['2026-11-20T04:00:00.000003Z', 'progress'],
+    ] as const) {
+      const activity = outcome(2, { result: 'advanced', stage: 'applied', occurred_at: activityAt });
+      const report = deriveReview(sample([archive(1, 2, wait, activity)]), apps, '');
+      expect(report.step?.kind).toBe(expected);
+      expect(report.outcomes).toHaveLength(2);
+    }
+  });
+
   it('does not treat a later wait at a different stage as proof that the earlier record was updated', () => {
     const first = outcome(1, { result: 'no_response', stage: 'screening' });
     const later = outcome(2, { result: 'no_response', stage: 'interview', occurred_at: '2026-11-20T04:00:00Z' });
@@ -222,6 +283,16 @@ it('keeps the same later interview evidence and exact archived practice in 30 an
     expect(report.step?.facts.flatMap(f => f.kind === 'outcome' ? [f.result.id] : [])).toEqual([18, 17]);
     expect(rehearsalSources(report.step).flatMap(f => f.kind === 'submission' ? [f.archive.id] : [])).toEqual([72, 71]);
   }
+});
+
+it('recognises a distinct prior round earlier within the same millisecond without using record ID as chronology', () => {
+  const earlier = advanced(19, 122, '2026-11-19T10:00:00.000001Z');
+  const later = { ...rejected(17, 123), occurred_at: '2026-11-19T10:00:00.000002Z' };
+  const other = rejected(18, 456);
+  const report = deriveReview(sample([archive(71, 1, later, earlier), archive(72, 2, other)]), apps, '');
+  expect(report.step?.kind).toBe('theme');
+  expect(report.step?.facts.flatMap(row => row.kind === 'outcome' ? [row.result.id] : [])).toEqual([17, 18]);
+  expect(report.outcomes).toHaveLength(3);
 });
 
 it.each([

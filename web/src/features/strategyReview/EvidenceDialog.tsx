@@ -19,6 +19,28 @@ type Read = { status: 'loading' | 'failed' } | { status: 'feedback'; text: strin
 const keyFor = (fact: Fact) => fact.kind + '/' + fact.app.id + '/' +
   (fact.kind === 'interview' ? fact.event.id : fact.kind === 'submission' ? fact.archive.id : fact.result.id);
 
+// The review API keeps microseconds; Date.parse alone drops the last three
+// digits. Compare the validated instant plus the full fractional precision.
+function sameArchiveInstant(left: string, right: string) {
+  const a = applicationEvidenceInstant(left, 'archive_utc');
+  const b = applicationEvidenceInstant(right, 'archive_utc');
+  const fraction = (value: string) => (value.match(/\.(\d+)/)?.[1] ?? '').padEnd(9, '0');
+  return a !== null && a === b && fraction(left) === fraction(right);
+}
+
+function matchesSelection(item: Fact, active: Source) {
+  if (item.kind === 'interview' || keyFor(item) !== keyFor(active.fact)
+    || item.archive.id !== active.fact.archive.id || item.archive.resume_id !== active.fact.archive.resume_id
+    || item.archive.jd_version_id !== active.fact.archive.jd_version_id
+    || !sameArchiveInstant(item.archive.submitted_at, active.fact.archive.submitted_at)) return false;
+  if (active.kind !== 'feedback') return true;
+  if (item.kind !== 'outcome') return false;
+  const { result } = active.fact;
+  return item.result.stage === result.stage && item.result.result === result.result
+    && item.result.interview_event_id === result.interview_event_id
+    && item.result.has_external_feedback && sameArchiveInstant(item.result.occurred_at, result.occurred_at);
+}
+
 export function momentLabel(when: string) {
   return applicationEvidenceTime(when, Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', 'archive_utc')
     ?? t('时间不可用');
@@ -32,7 +54,7 @@ async function read(source: Source, signal: AbortSignal): Promise<Read> {
     const data = await listSubmissionSnapshots(app.id, signal);
     const row = visibleRows(data, app.id).find(item => item.id === archive.id);
     if (row && row.resume_id === archive.resume_id && row.jd_version_id === archive.jd_version_id
-      && applicationEvidenceInstant(row.submitted_at, 'archive_utc') === Date.parse(archive.submitted_at)) {
+      && sameArchiveInstant(row.submitted_at, archive.submitted_at)) {
       return { status: 'archive', row };
     }
   } else {
@@ -42,7 +64,8 @@ async function read(source: Source, signal: AbortSignal): Promise<Read> {
     const row = matches[0];
     if (matches.length === 1 && row.application_id === app.id && row.submission_snapshot_id === archive.id
       && row.result === result.result && row.stage === result.stage
-      && applicationEvidenceInstant(row.occurred_at, 'archive_utc') === Date.parse(result.occurred_at)
+      && sameArchiveInstant(row.occurred_at, result.occurred_at)
+      && (result.interview_event_id == null || row.application_event_id === result.interview_event_id)
       && typeof row.feedback_text === 'string' && row.feedback_text.trim()) {
       return { status: 'feedback', text: row.feedback_text };
     }
@@ -111,9 +134,8 @@ export default function EvidenceDialog({ title, facts, close, openJob, practice 
   const [active, setActive] = useState<Source>();
   const [count, setCount] = useState(8);
   const top = useRef<HTMLDivElement>(null);
-  const source = active && facts.some(item => item.kind !== 'interview' && keyFor(item) === keyFor(active.fact)
-    && item.archive.id === active.fact.archive.id && item.archive.resume_id === active.fact.archive.resume_id
-    && item.archive.jd_version_id === active.fact.archive.jd_version_id) ? active : null;
+  const source = active && facts.some(item => matchesSelection(item, active)) ? active : null;
+  useEffect(() => { if (active && !source) setActive(undefined); }, [active, source]);
   useEffect(() => { top.current?.scrollIntoView?.({ block: 'nearest' }); }, [active]);
   return <Modal open centered width={760} footer={null} title={title} onCancel={close} maskClosable={!source}>
     <div className={css.evidence}>

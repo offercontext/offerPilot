@@ -1,5 +1,6 @@
 import { t } from '@/i18n';
 import { STAGE_LABELS } from '@/lib/applicationCommunicationDraft';
+import { strategyReviewUtcMicros } from '@/lib/strategyReviewTime';
 import type { Application } from '@/types/application';
 import type { ApplicationFeedbackTag, ApplicationOutcomeStage } from '@/types/applicationOutcome';
 import type { RecordedOutcome, ReviewArchive, ReviewData, ReviewInterview } from '@/services/strategyReview';
@@ -51,8 +52,8 @@ function recurrenceKey(app: Owner) {
   return 'posting:' + JSON.stringify([app.company_name.trim(), app.position_name.trim(), url]);
 }
 const jobCount = (facts: Fact[]) => new Set(facts.map(fact => recurrenceKey(fact.app))).size;
-const byNewest = (a: Outcome, b: Outcome) => Date.parse(b.result.occurred_at) - Date.parse(a.result.occurred_at)
-  || b.result.id - a.result.id;
+const byNewest = (a: Outcome, b: Outcome) => strategyReviewUtcMicros(b.result.occurred_at)
+  - strategyReviewUtcMicros(a.result.occurred_at) || b.result.id - a.result.id;
 const stages: ApplicationOutcomeStage[] = ['screening', 'written_test', 'interview'];
 
 // Distinct owned interview events let a prior advance and later rejection
@@ -65,7 +66,7 @@ function isPriorInterviewProgress(earlier: Outcome, later: Outcome) {
     && earlier.archive.id === later.archive.id
     && typeof first === 'number' && Number.isSafeInteger(first) && first > 0
     && typeof next === 'number' && Number.isSafeInteger(next) && next > 0 && next !== first
-    && Date.parse(earlier.result.occurred_at) < Date.parse(later.result.occurred_at);
+    && strategyReviewUtcMicros(earlier.result.occurred_at) < strategyReviewUtcMicros(later.result.occurred_at);
 }
 
 // A tag belongs to a user-entered record, not necessarily to a particular
@@ -117,8 +118,8 @@ function recurring(outcomes: Outcome[]): Step | undefined {
     title: t('对照两次{stage}的记录', { stage: name }),
     basis: t('{jobs} 个岗位记过{stage}未通过。仅凭相同阶段，无法判断原因是否相同。', { jobs, stage: name }),
     action: stage === 'screening' ? t('对照两份投递版的主要要求和经历，只改一条最缺依据的表述。可在历史记录里选择「把改法带到下一次投递」。')
-      : stage === 'written_test' ? t('从两次笔试里找一道相似的题，按原来的时间限制再做一次。')
-        : t('挑一个两次都被追问的项目，按投递当时的简历练一遍职责、取舍和结果。'),
+      : stage === 'written_test' ? t('先回忆一道笔试题并练习；如果记录了原时间限制，可以按该限制再做。两次题目都有依据时，再比较。')
+        : t('选一份投递档案，按当时的简历练一个项目的职责、取舍和结果。两次追问都有记录时，再对照。'),
   };
 }
 
@@ -142,33 +143,36 @@ function suggest(outcomes: Outcome[], interviews: Interview[], submissions: Subm
   if (rejected.length) return {
     kind: 'inspect', facts: rejected, title: t('逐条核实未通过记录'),
     basis: t('有 {n} 条未通过记录，当前依据不足以归纳共同问题。', { n: rejected.length }),
-    action: t('先读对应档案和原始反馈，把对方明确说过的内容和自己的推测分开。'),
+    action: t('先读对应档案；有原始反馈时再核对，把对方明确说过的内容和自己的推测分开。没有反馈时，先记下一个想核实的问题。'),
     check: t('在下一条同阶段记录里确认这个问题是否再次出现。'),
   };
   // A historical "no response" remains visible. Only recommend following up
   // when no subsequent result, interview or newer submission supersedes it.
   const activity = new Map<number, number>();
-  const track = (id: number, at: string) => activity.set(id, Math.max(activity.get(id) ?? -Infinity, Date.parse(at)));
+  const track = (id: number, at: string) => activity.set(id, Math.max(activity.get(id) ?? -Infinity, strategyReviewUtcMicros(at)));
   for (const row of outcomes) if (row.result.result !== 'no_response') track(row.app.id, row.result.occurred_at);
   for (const row of interviews) track(row.app.id, row.event.scheduled_at);
   const submitted = new Map<number, number>();
-  for (const row of submissions) submitted.set(row.app.id, Math.max(submitted.get(row.app.id) ?? -Infinity, Date.parse(row.archive.submitted_at)));
+  for (const row of submissions) submitted.set(row.app.id, Math.max(submitted.get(row.app.id) ?? -Infinity, strategyReviewUtcMicros(row.archive.submitted_at)));
   // A later explicit wait for this same archive and stage replaces only
   // the action's evidence, not the earlier recorded outcomes. A different
   // stage, a different application or a different interview event may
   // represent an independent wait. Unknown interview identity proves nothing.
-  const latestWait = new Map<string, number>();
+  const latestWait = new Map<string, Outcome>();
   const waitKey = (row: Outcome) => JSON.stringify([row.app.id, row.archive.id, row.result.stage,
     row.result.stage === 'interview' ? row.result.interview_event_id ?? 'record:' + row.result.id : null]);
   for (const row of outcomes) {
     if (row.result.result !== 'no_response') continue;
     const key = waitKey(row);
-    latestWait.set(key, Math.max(latestWait.get(key) ?? -Infinity, Date.parse(row.result.occurred_at)));
+    const previous = latestWait.get(key);
+    // Equal recorded times have no known event order. Choose one stable
+    // representative by the existing display order without erasing history.
+    if (!previous || byNewest(row, previous) < 0) latestWait.set(key, row);
   }
   const waiting = outcomes.filter(row => mayStillBeWaiting(row)
-    && (activity.get(row.app.id) ?? -Infinity) < Date.parse(row.result.occurred_at)
-    && (submitted.get(row.app.id) ?? -Infinity) <= Date.parse(row.result.occurred_at)
-    && Date.parse(row.result.occurred_at) === latestWait.get(waitKey(row)));
+    && (activity.get(row.app.id) ?? -Infinity) < strategyReviewUtcMicros(row.result.occurred_at)
+    && (submitted.get(row.app.id) ?? -Infinity) <= strategyReviewUtcMicros(row.result.occurred_at)
+    && row === latestWait.get(waitKey(row)));
   if (waiting.length) return {
     kind: 'follow', facts: waiting, title: t('核对历史等待记录'),
     basis: t('{n} 个岗位有明确的「暂无回复」记录，请核实最新状态。', { n: jobCount(waiting) }),

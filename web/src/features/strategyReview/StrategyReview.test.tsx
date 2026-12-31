@@ -112,6 +112,51 @@ it('rejects a substituted archive or outcome and discards a late source after na
   expect(body()).not.toContain('需要解释测量过程。');
 });
 
+it('checks the exact known interview event and sub-millisecond outcome time before showing feedback', async () => {
+  const outcome = { ...record.outcomes[0], interview_event_id: 15, occurred_at: '2026-12-09T01:00:00.000002Z' };
+  api.review.mockResolvedValue({ ...report, archives: [{ ...record, outcomes: [outcome] }] });
+  const exact = { ...result, application_event_id: 15, occurred_at: '2026-12-09T01:00:00.000002' };
+  api.results.mockResolvedValueOnce([{ ...exact, application_event_id: 16 }])
+    .mockResolvedValueOnce([{ ...exact, occurred_at: '2026-12-09T01:00:00.000001' }])
+    .mockResolvedValueOnce([exact]);
+  await render();
+  await click('核对 1 条依据');
+  await click('核对原始反馈');
+  expect(body()).toContain('这条来源暂时无法核实');
+  expect(body()).not.toContain(exact.feedback_text);
+  await click('重试');
+  expect(body()).toContain('这条来源暂时无法核实');
+  expect(body()).not.toContain(exact.feedback_text);
+  await click('重试');
+  expect(body()).toContain(exact.feedback_text);
+  expect(api.histories).not.toHaveBeenCalled();
+});
+
+it('does not attach a late response from one selected outcome to another on the same archive', async () => {
+  const first = { ...record.outcomes[0], interview_event_id: 15 };
+  const second = { ...first, id: 10, interview_event_id: 16 };
+  api.review.mockResolvedValue({ ...report, archives: [{ ...record, outcomes: [first, second] }] });
+  let finish!: (value: unknown) => void;
+  const rollback = { ...result, application_event_id: 15, feedback_text: '缺少回退决策和停止信号' };
+  const queue = { ...result, id: 10, application_event_id: 16, feedback_text: '明确队列饱和与吞吐边界' };
+  api.results.mockReturnValueOnce(new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce([rollback, queue]);
+  await render();
+  await click('结果记录');
+  const select = (id: number) => Array.from(document.querySelectorAll('article'))
+    .find(node => node.textContent?.includes('结果 #' + id))!.querySelector('button')!;
+  await act(async () => select(9).click());
+  await click('返回复盘依据');
+  expect(api.results.mock.calls[0][1].aborted).toBe(true);
+  await act(async () => select(10).click());
+  expect(body()).toContain(queue.feedback_text);
+  expect(body()).not.toContain(rollback.feedback_text);
+  await act(async () => finish([rollback, queue]));
+  expect(body()).toContain(queue.feedback_text);
+  expect(body()).not.toContain(rollback.feedback_text);
+  expect(api.open).not.toHaveBeenCalled();
+  expect(api.histories).not.toHaveBeenCalled();
+});
+
 it('does not lose a practice answer on network reconnect or a shell rerender', async () => {
   await render();
   await click('核对 1 条依据');

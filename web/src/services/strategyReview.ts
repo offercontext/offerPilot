@@ -1,6 +1,7 @@
 import type { ApplicationFeedbackTag, ApplicationOutcome } from '@/types/applicationOutcome';
-import { applicationEvidenceInstant, RESULT_LABELS, STAGE_LABELS } from '@/lib/applicationCommunicationDraft';
+import { RESULT_LABELS, STAGE_LABELS } from '@/lib/applicationCommunicationDraft';
 import { createApiClient } from './http';
+import { strategyReviewUtcMicros } from '@/lib/strategyReviewTime';
 
 export type ReviewPeriod = '30d' | '90d' | 'all';
 export type RecordedOutcome = Pick<ApplicationOutcome, 'id' | 'stage' | 'result' | 'occurred_at' | 'feedback_tags'>
@@ -42,30 +43,22 @@ function unique() {
     return true;
   };
 }
-function utc(value: string) {
-  const instant = applicationEvidenceInstant(value, 'event_rfc3339');
-  if (instant === null || !value.endsWith('Z')) return NaN;
-  // SQLite and the review API retain microseconds, including at the period boundary.
-  const fraction = value.split('.')[1]?.slice(0, -1) ?? '';
-  return fraction.length > 6 ? NaN : instant * 1000 + Number(fraction.padEnd(6, '0').slice(3));
-}
-
 function valid(data: ReviewData, period: ReviewPeriod) {
   if (data?.period !== period || !Array.isArray(data.archives) || !Array.isArray(data.interviews)) return false;
-  const now = utc(data.as_of);
-  const since = data.since === null ? -Infinity : utc(data.since);
+  const now = strategyReviewUtcMicros(data.as_of);
+  const since = data.since === null ? -Infinity : strategyReviewUtcMicros(data.since);
   if (!Number.isFinite(now) || (period === 'all' ? data.since !== null
     : now - since !== (period === '30d' ? 30 : 90) * 86400_000_000)) return false;
   const archive = unique();
   const outcome = unique();
   const interview = unique();
   for (const row of data.archives) {
-    const submitted = utc(row?.submitted_at);
+    const submitted = strategyReviewUtcMicros(row?.submitted_at);
     if (!archive(row?.id) || !validId(row.application_id) || !validId(row.resume_id) || !validId(row.jd_version_id)
       || !Number.isFinite(submitted) || submitted > now || row.in_period !== (submitted >= since)
       || !Array.isArray(row.outcomes) || (!row.in_period && !row.outcomes.length)) return false;
     for (const record of row.outcomes) {
-      const time = utc(record?.occurred_at);
+      const time = strategyReviewUtcMicros(record?.occurred_at);
       if (!outcome(record?.id) || !(time >= Math.max(since, submitted) && time <= now)
         || (record.interview_event_id != null
           && (!validId(record.interview_event_id) || record.stage !== 'interview'))
@@ -78,7 +71,7 @@ function valid(data: ReviewData, period: ReviewPeriod) {
   }
   return data.interviews.every(item => interview(item?.id) && validId(item.application_id)
     && Number.isInteger(item.round) && typeof item.has_note === 'boolean'
-    && utc(item.scheduled_at) >= since && utc(item.scheduled_at) <= now);
+    && strategyReviewUtcMicros(item.scheduled_at) >= since && strategyReviewUtcMicros(item.scheduled_at) <= now);
 }
 
 export async function readStrategyReview(period: ReviewPeriod, signal?: AbortSignal) {
