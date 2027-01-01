@@ -5,6 +5,9 @@
 #   curl -sSL https://get.offerpilot.dev | sh -s -- --install-dir ~/.local/bin
 #
 # Installs the Python `op` CLI using uv. This requires Python 3.11+ and uv.
+# The canonical op remains registered when using --name; choose an unused
+# bin directory if op is already occupied. Do not concurrently change
+# the launcher paths or the uv tool installation while installing/upgrading.
 
 set -eu
 
@@ -75,6 +78,8 @@ alias = bin_dir / name
 # A registered entrypoint can be removed during upgrades, including from
 # an old bin directory. Only allow a recognized, in-place receipt and an
 # absent or exact uv-owned launcher. No repair of ambiguous installations.
+# This is a preflight, not an atomic check against external changes during
+# uv execution: do not concurrently mutate this installation or bin paths.
 if os.path.lexists(package):
     if package.is_symlink() or not package.is_dir() or receipt.is_symlink():
         fail("unrecognized OfferPilot installation; inspect it before upgrading")
@@ -142,7 +147,7 @@ main() {
       --name) INSTALL_NAME="$2"; shift 2 ;;
       --source) SOURCE="$2"; shift 2 ;;
       -h|--help)
-        sed -n '2,12p' "$0"
+        sed -n '2,13p' "$0"
         exit 0 ;;
       *) err "unknown flag: $1"; exit 1 ;;
     esac
