@@ -30,7 +30,8 @@ from offerpilot.repositories.json_contract import canonical_json, sha256_text
 from offerpilot.repositories.interview_preparation_proposals import (
     source_is_current_for_mock_interview,
 )
-from offerpilot.repositories.interview_practice_cases import validate_context
+from offerpilot.repositories.interview_practice_cases import validate_context, verify_archive_case
+from offerpilot.repositories.submission_practice_sources import SubmissionPracticeSourceUnavailable
 from offerpilot.interview_voice.admission import (
     AnswerAcceptance, check_answer_admission, set_answer_acceptance,
 )
@@ -368,7 +369,13 @@ class MockInterviewRepository:
                 return MockInterviewStartResult(existing, turn, False)
             if case.status != "active":
                 raise ValueError("interview practice case is archived")
+            try:
+                origin = verify_archive_case(session, case)
+            except SubmissionPracticeSourceUnavailable as exc:
+                raise MockInterviewSourceChanged("mock_interview_source_conflict") from exc
             snapshot = self._build_quick_input_snapshot(case)
+            if origin is not None:
+                snapshot["archive_origin"] = origin
             fingerprint = sha256_text(canonical_json(snapshot))
             validate_context(
                 context_kind="quick_practice",
@@ -941,6 +948,7 @@ class MockInterviewRepository:
                 raise MockInterviewSourceChanged("mock_interview_source_conflict")
             try:
                 frozen_resume = _json_object(case.resume_content_snapshot_json)
+                origin = verify_archive_case(session, case)
             except ValueError as exc:
                 raise MockInterviewSourceChanged("mock_interview_source_conflict") from exc
             expected = {
@@ -953,7 +961,8 @@ class MockInterviewRepository:
             }
             stored_resume = snapshot.get("resume") if isinstance(snapshot.get("resume"), dict) else {}
             if (
-                snapshot.get("context_kind") != "quick_practice"
+                snapshot.get("archive_origin") != origin
+                or snapshot.get("context_kind") != "quick_practice"
                 or snapshot.get("practice_case_id") != case.id
                 or snapshot.get("position_name") != expected["position_name"]
                 or snapshot.get("jd") != expected["jd"]
@@ -1246,6 +1255,14 @@ def _question_source_snapshot(attempt: MockInterviewAttempt) -> dict[str, Any]:
 
 def _provider_mock_interview_snapshot(attempt: MockInterviewAttempt) -> dict[str, Any]:
     snapshot = json.loads(attempt.input_snapshot_json)
+    if snapshot.get("archive_origin") is not None:
+        # Keep server-owned provenance outside the model context; evidence paths
+        # remain the same as the frozen attempt for citation checking.
+        return {
+            "jd": {"text": snapshot["jd"]["text"]},
+            "resume": {"content_json": snapshot["resume"]["content_json"]},
+            "selected_preparation": [],
+        }
     return {
         "jd": snapshot.get("jd", {}),
         "resume": snapshot.get("resume", {}),

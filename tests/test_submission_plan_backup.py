@@ -33,6 +33,8 @@ def test_archives_survive_upgrade_and_confirmation_replays_only_after_restoring_
         zipped.extractall(extracted)
     with closing(sqlite3.connect(extracted / "data.db")) as db:
         if era == "previous":
+            db.execute("DROP TABLE interview_practice_origins")
+            db.execute("DELETE FROM schema_migrations WHERE version=\'0048_submission_practice_origin\'")
             db.execute("DROP TABLE application_submission_plans")
             db.execute("DELETE FROM schema_migrations WHERE version='0047_application_submission_plans'")
             assert sha256(json.dumps(_schema(db)).encode()).hexdigest() == _V4_SCHEMA
@@ -48,7 +50,7 @@ def test_archives_survive_upgrade_and_confirmation_replays_only_after_restoring_
         assert not stage.exists() and workspace_files(live) == live_before
         return
     result = stage_archive(archive, stage, live / "data.db")
-    assert result["schema_upgrade"] == ("submission_plans_v1" if era == "previous" else None)
+    assert result["schema_upgrade"] == ("submission_plans_v1+submission_practice_origin_v1" if era == "previous" else None)
     assert workspace_files(live) == live_before
     with TestClient(create_app(data_dir=stage)) as client:
         restored = client.get(url).json()

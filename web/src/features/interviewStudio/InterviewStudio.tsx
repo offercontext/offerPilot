@@ -19,6 +19,7 @@ import {
   type InterviewStudioContext as InterviewApiContext,
 } from '@/services/mockInterviews';
 import { saveInterviewStudioVoiceCoachingSnapshot } from '@/services/voiceCoaching';
+import type { ArchivePracticeOrigin } from '@/types/interviewPracticeCase';
 import type { AnswerAcceptance, MockInterviewProposalResponse, MockInterviewTurn } from '@/types/mockInterview';
 import { resolveErrorRecovery, type RecoveryDecision } from '@/lib/recoveryPolicy/recoveryPolicy';
 import type { RecoveryAttemptRetention, RecoveryUserAction } from '@/lib/recoveryPolicy/generatedRecoveryPolicy';
@@ -52,6 +53,8 @@ export interface QuickPracticeStudioContext {
   resumeId: number;
   positionName: string;
   jdText: string;
+  archiveOrigin?: ArchivePracticeOrigin;
+  archiveWorkspaceScope?: string;
 }
 
 type Props = {
@@ -139,19 +142,30 @@ function previewText(value: string, length = 180): string {
   return trimmed.length > length ? `${trimmed.slice(0, length)}…` : trimmed;
 }
 
+function archiveRecoverySuffix(context: Props['context']): string | undefined {
+  return context.kind === 'quick_practice' && context.archiveOrigin && context.archiveWorkspaceScope
+    ? ['archive', context.archiveWorkspaceScope, context.archiveOrigin.application_id, context.archiveOrigin.archive_id, context.caseId].join(':') : undefined;
+}
+
 function voiceRecoveryStorageKey(context: Props['context']): string {
+  const suffix = archiveRecoverySuffix(context);
+  if (suffix) return 'offerpilot:interview-studio:voice-recovery:' + suffix;
   return context.kind === 'quick_practice'
     ? `offerpilot:interview-studio:voice-recovery:quick:${context.caseId}`
     : `offerpilot:interview-studio:voice-recovery:real:${context.applicationId}:${context.eventId}`;
 }
 
 function studioRecoveryStorageKey(context: Props['context']): string {
+  const suffix = archiveRecoverySuffix(context);
+  if (suffix) return 'offerpilot:interview-studio:business-recovery:' + suffix;
   return context.kind === 'quick_practice'
     ? `offerpilot:interview-studio:business-recovery:quick:${context.caseId}`
     : `offerpilot:interview-studio:business-recovery:real:${context.applicationId}:${context.eventId}`;
 }
 
 function studioStartRecoveryStorageKey(context: Props['context']): string {
+  const suffix = archiveRecoverySuffix(context);
+  if (suffix) return 'offerpilot:interview-studio:start-recovery:' + suffix;
   return context.kind === 'quick_practice'
     ? `offerpilot:interview-studio:start-recovery:quick:${context.caseId}`
     : `offerpilot:interview-studio:start-recovery:real:${context.applicationId}:${context.eventId}`;
@@ -171,14 +185,14 @@ function readVoiceReviewRecovery(storageKey: string): VoiceReviewRecovery | null
   }
 }
 
-function readStudioBusinessRecovery(storageKey: string): StudioBusinessRecovery | null {
+function readStudioBusinessRecovery(storageKey: string, allowReady = false): StudioBusinessRecovery | null {
   if (typeof window === 'undefined') return null;
   try {
     const parsed = JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null') as Partial<StudioBusinessRecovery> | null;
     return parsed
       && typeof parsed.attemptKey === 'string'
       && typeof parsed.attemptId === 'number'
-      && parsed.state?.phase === 'result_unknown'
+      && (parsed.state?.phase === 'result_unknown' || (allowReady && parsed.state?.phase === 'question_ready'))
       && Array.isArray(parsed.timeline)
       ? parsed as StudioBusinessRecovery
       : null;
@@ -219,7 +233,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
   if (recoveryRef.current === undefined) recoveryRef.current = readVoiceReviewRecovery(recoveryStorageKey);
   const recovery = recoveryRef.current;
   const businessRecoveryRef = useRef<StudioBusinessRecovery | null | undefined>(undefined);
-  if (businessRecoveryRef.current === undefined) businessRecoveryRef.current = readStudioBusinessRecovery(studioRecoveryKey);
+  if (businessRecoveryRef.current === undefined) businessRecoveryRef.current = readStudioBusinessRecovery(studioRecoveryKey, Boolean(archiveRecoverySuffix(context)));
   const businessRecovery = businessRecoveryRef.current;
   const startRecoveryRef = useRef<StudioStartRecovery | null | undefined>(undefined);
   if (startRecoveryRef.current === undefined) startRecoveryRef.current = readStudioStartRecovery(studioStartRecoveryKey);
@@ -549,6 +563,12 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
     setStartError(null);
     setWorking(true);
     try {
+      if (context.kind === 'quick_practice' && context.archiveOrigin) {
+        // Save before the first response can be lost on navigation/reload.
+        const receipt = { attemptKey: attemptKeyRef.current, questionKey: initialQuestionKeyRef.current,
+          message: '第一题结果待确认，输入已冻结。请使用原尝试恢复。' } satisfies StudioStartRecovery;
+        window.sessionStorage.setItem(studioStartRecoveryKey, JSON.stringify(receipt));
+      }
       const result = await startInterviewStudioAttempt({
         context: serviceContext,
         resumeId: context.kind === 'application_event' ? context.resumeId : undefined,
@@ -576,12 +596,29 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
         window.clearTimeout(startRetryTimerRef.current);
         startRetryTimerRef.current = null;
       }
+      if (context.kind === 'quick_practice' && context.archiveOrigin) {
+        const expected = context.archiveOrigin;
+        const actual = result.archive_origin;
+        if (result.archive_origin_status !== 'frozen' || result.practice_case_id !== context.caseId
+          || !actual || Object.keys(expected).some(k => actual[k as keyof ArchivePracticeOrigin] !== expected[k as keyof ArchivePracticeOrigin])) {
+          throw new Error('Archive attempt origin could not be verified');
+        }
+      }
+      const firstTimeline = [{ ...result.turn, confirmed: false }];
+      const firstState = createStudioState({ turnNo: result.turn.turn_no, question: result.turn.question });
+      if (context.kind === 'quick_practice' && context.archiveOrigin) {
+        // Persist accepted first question synchronously before clearing the unknown-result receipt.
+        // Otherwise reload between server success and React state update could start a second attempt.
+        window.sessionStorage.setItem(studioRecoveryKey, JSON.stringify({
+          attemptKey: attemptKeyRef.current, attemptId: result.attempt_id, state: firstState, timeline: firstTimeline,
+        } satisfies StudioBusinessRecovery));
+      }
       clearStudioStartRecovery();
       setStartError(null);
       setTerminalFailure(null);
       setAttemptId(result.attempt_id);
-      setTimeline([{ ...result.turn, confirmed: false }]);
-      setState(createStudioState({ turnNo: result.turn.turn_no, question: result.turn.question }));
+      setTimeline(firstTimeline);
+      setState(firstState);
     } catch (error) {
       if (requestId !== startRequestRef.current || !isBusinessRequestCurrent(businessGeneration)) return;
       const failure = resolveErrorRecovery(error, 'start');
@@ -860,6 +897,15 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
     const businessGeneration = businessGenerationRef.current;
     if (!state || !attemptId || working || realtimeController.state.locked || state.phase === 'answer_submitting' || state.phase === 'next_question_generating' || !isBusinessRequestCurrent(businessGeneration)) return;
     const feedbackKey = state.feedbackKey ?? key('feedback');
+    if (context.kind === 'quick_practice' && context.archiveOrigin) {
+      try {
+        const submitting = reduceStudioState(state, { type: 'feedback_submitting', feedbackKey });
+        window.sessionStorage.setItem(studioRecoveryKey, JSON.stringify({
+          attemptKey: attemptKeyRef.current, attemptId, timeline,
+          state: { ...submitting, phase: 'result_unknown', resultUnknown: true, error: '复盘结果待确认，已保留原 feedback key。' },
+        } satisfies StudioBusinessRecovery));
+      } catch { return; }
+    }
     update({ type: 'feedback_submitting', feedbackKey });
     setWorking(true);
     try {
@@ -907,7 +953,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
   };
 
   const title = context.kind === 'quick_practice'
-    ? t("{position} · 快速练习", { position: context.positionName })
+    ? context.archiveOrigin ? t("{position} · 投递档案 Agent 面试", { position: context.positionName }) : t("{position} · 快速练习", { position: context.positionName })
     : t("{company} · {position}", { company: context.companyName ?? t('真实投递'), position: context.positionName ?? t('模拟面试') });
   const currentQuestion = state?.question ?? t("正在准备第一题…");
   const enableContinuous = () => {
@@ -1010,8 +1056,9 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
       <header className={styles.topbar}>
         <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => closeRequestRef.current()}>{t("退出工作台")}</Button>
         <div className={styles.titleBlock}>
-          <span className={styles.kicker}>{context.kind === 'quick_practice' ? t("快速练习") : t("真实投递")}</span>
+          <span className={styles.kicker}>{context.kind === 'quick_practice' ? context.archiveOrigin ? t("投递档案 Agent 面试") : t("快速练习") : t("真实投递")}</span>
           <h1 id="interview-studio-title">{title}</h1>
+          {context.kind === 'quick_practice' && context.archiveOrigin && <small>{t("冻结档案 #{archive} · 简历 #{resume} · JD #{jd}", { archive: context.archiveOrigin.archive_id, resume: context.archiveOrigin.resume_id, jd: context.archiveOrigin.jd_version_id })}</small>}
         </div>
         <div className={styles.topActions}>
           <span className={styles.round}>{state ? t("第 {round} / {total} 轮", { round: state.turnNo, total: state.maxTurns }) : t("准备中")}</span>

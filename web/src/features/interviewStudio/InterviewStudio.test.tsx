@@ -737,6 +737,41 @@ describe('InterviewStudio continuous voice integration', () => {
     expect(window.sessionStorage.getItem('offerpilot:interview-studio:business-recovery:real:7:8')).toBeNull();
   });
 
+  it('persists archive first-question identity before any response and explicitly recovers it', async () => {
+    const origin = { schema_version: 'submission-practice-origin-v1' as const, application_id: 7, archive_id: 71, resume_id: 9,
+      jd_version_id: 10, resume_source_hash: 'a'.repeat(64), jd_source_hash: 'b'.repeat(64) };
+    const context = { kind: 'quick_practice' as const, caseId: 200, resumeId: 9, jdText: 'Archived JD', positionName: 'Role',
+      archiveOrigin: origin, archiveWorkspaceScope: 'scopeA' };
+    let finish!: (value: unknown) => void;
+    serviceSpies.start.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
+    await act(async () => { root!.render(<InterviewStudio context={context} onClose={vi.fn()} />); });
+    const storageKey = 'offerpilot:interview-studio:start-recovery:archive:scopeA:7:71:200';
+    const stored = JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null');
+    expect(stored.attemptKey).toBeTruthy();
+    expect(stored.questionKey).toBeTruthy();
+    expect(serviceSpies.start).toHaveBeenCalledTimes(1);
+    await act(async () => root!.unmount());
+    host.remove();
+    host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
+    await act(async () => root!.render(<InterviewStudio context={context} onClose={vi.fn()} />));
+    expect(serviceSpies.start).toHaveBeenCalledTimes(1);
+    const response = { attempt_id: 41, practice_case_id: 200, archive_origin: origin, archive_origin_status: 'frozen',
+      turn: { turn_no: 1, question: 'Recovered archived question', answer: '', question_kind: 'new_topic', basis_refs: [] } };
+    await act(async () => finish(response));
+    expect(serviceSpies.start).toHaveBeenCalledTimes(1);
+    serviceSpies.start.mockResolvedValueOnce(response);
+    await act(async () => { button('使用原尝试恢复').click(); await Promise.resolve(); });
+    expect(serviceSpies.start).toHaveBeenLastCalledWith(expect.objectContaining({ attemptKey: stored.attemptKey, questionKey: stored.questionKey }));
+    expect(host.textContent).toContain('Recovered archived question');
+    expect(window.sessionStorage.getItem(storageKey)).toBeNull();
+    await act(async () => root!.unmount()); host.remove();
+    host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
+    await act(async () => root!.render(<InterviewStudio context={context} onClose={vi.fn()} />));
+    expect(serviceSpies.start).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain('Recovered archived question');
+  });
+
   it('persists an initial result-unknown attempt key until the user retries it', async () => {
     serviceSpies.start.mockRejectedValueOnce({
       response: { status: 502, data: { error_code: 'mock_interview_provider_error' } },
