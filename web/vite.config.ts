@@ -13,13 +13,17 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // Mail writes compare Origin with Host. Preserve the browser authority
+      // Guarded requests compare Origin with Host. Preserve the browser authority
       // only for guarded APIs; keep the existing proxy behavior elsewhere.
       '^/api/job-mail(?:/|$)': {
         target: 'http://localhost:8080',
         changeOrigin: false,
       },
       '^/api/interview-voice(?:/|$)': {
+        target: 'http://localhost:8080',
+        changeOrigin: false,
+      },
+      '^/api/applications/[0-9]+/outcomes/[0-9]+/strategy(?:/|$)': {
         target: 'http://localhost:8080',
         changeOrigin: false,
       },
