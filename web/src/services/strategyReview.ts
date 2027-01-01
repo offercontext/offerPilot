@@ -79,3 +79,21 @@ export async function readStrategyReview(period: ReviewPeriod, signal?: AbortSig
   if (!valid(data, period)) throw new Error('Invalid strategy review');
   return data;
 }
+
+export type FeedbackAdvice = { evidence: string; objective: string; exercise: string; check: string };
+export async function requestFeedbackAdvice(appId: number, outcomeId: number, source: {
+  workspace_scope: string; archive_id: number; resume_id: number; jd_version_id: number; submitted_at: string;
+  occurred_at: string; interview_event_id: number | null; result: string; feedback_text: string;
+  language: 'zh-CN' | 'en-US';
+}, signal: AbortSignal): Promise<FeedbackAdvice> {
+  const { data } = await http.post<FeedbackAdvice>(
+    '/applications/' + appId + '/outcomes/' + outcomeId + '/strategy/feedback-advice', source, { signal, timeout: 90_000 },
+  );
+  const limits = { evidence: 1000, objective: 500, exercise: 2000, check: 1000 } as const;
+  if (!data || !Object.keys(limits).every(key => {
+    const value = data[key as keyof FeedbackAdvice];
+    return typeof value === 'string' && !!value.trim() && Array.from(value).length <= limits[key as keyof FeedbackAdvice];
+  })
+    || !source.feedback_text.includes(data.evidence)) throw new Error('Invalid feedback advice');
+  return data;
+}

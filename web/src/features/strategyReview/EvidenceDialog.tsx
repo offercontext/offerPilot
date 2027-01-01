@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Modal, Spin } from 'antd';
 import { ArrowLeftOutlined, ArrowRightOutlined } from '@ant-design/icons';
-import { t } from '@/i18n';
+import { getLocale, t } from '@/i18n';
+import { requestFeedbackAdvice, type FeedbackAdvice } from '@/services/strategyReview';
+import { getApplicationCreationScope } from '@/services/applications';
 import { applicationEvidenceInstant, applicationEvidenceTime, RESULT_LABELS, STAGE_LABELS } from '@/lib/applicationCommunicationDraft';
 import { listApplicationOutcomes, listSubmissionSnapshots } from '@/services/applicationOutcomes';
 import type { ApplicationSubmissionSnapshot } from '@/types/applicationOutcome';
@@ -13,7 +15,7 @@ import css from './Review.module.css';
 
 type ArchiveFact = Exclude<Fact, { kind: 'interview' }>;
 type Source = { kind: 'archive'; fact: ArchiveFact; objective?: PracticeObjective } | { kind: 'feedback'; fact: Extract<Fact, { kind: 'outcome' }> };
-type Read = { status: 'loading' | 'failed' } | { status: 'feedback'; text: string }
+type Read = { status: 'loading' | 'failed' } | { status: 'feedback'; text: string; eventId: number | null; scope: string | null }
   | { status: 'archive'; row: ApplicationSubmissionSnapshot };
 
 const keyFor = (fact: Fact) => fact.kind + '/' + fact.app.id + '/' +
@@ -58,6 +60,7 @@ async function read(source: Source, signal: AbortSignal): Promise<Read> {
       return { status: 'archive', row };
     }
   } else {
+    const scope = await getApplicationCreationScope().catch(() => null);
     const data = await listApplicationOutcomes(app.id, signal);
     const { result } = source.fact;
     const matches = data.filter(item => item?.id === result.id);
@@ -67,10 +70,64 @@ async function read(source: Source, signal: AbortSignal): Promise<Read> {
       && sameArchiveInstant(row.occurred_at, result.occurred_at)
       && (result.interview_event_id == null || row.application_event_id === result.interview_event_id)
       && typeof row.feedback_text === 'string' && row.feedback_text.trim()) {
-      return { status: 'feedback', text: row.feedback_text };
+      const verifiedScope = await getApplicationCreationScope().catch(() => null);
+      if (scope && verifiedScope && scope !== verifiedScope) return { status: 'failed' };
+      return { status: 'feedback', text: row.feedback_text, eventId: row.application_event_id ?? null,
+        scope: !!scope && scope === verifiedScope ? scope : null };
     }
   }
   return { status: 'failed' };
+}
+
+function FeedbackLearning({ source, feedback }: {
+  source: Extract<Source, { kind: 'feedback' }>;
+  feedback: Extract<Read, { status: 'feedback' }>;
+}) {
+  const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle');
+  const [advice, setAdvice] = useState<FeedbackAdvice>();
+  const pending = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => pending.current?.abort(), []);
+  const { app, archive, result } = source.fact;
+  const generate = async () => {
+    if (pending.current && !pending.current.signal.aborted) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setStatus('pending');
+    setAdvice(undefined);
+    try {
+      const scope = await getApplicationCreationScope();
+      if (controller.signal.aborted) return;
+      if (!scope || scope !== feedback.scope) throw new Error('Workspace changed');
+      const data = await requestFeedbackAdvice(app.id, result.id, {
+        workspace_scope: scope, archive_id: archive.id, resume_id: archive.resume_id, jd_version_id: archive.jd_version_id,
+        submitted_at: archive.submitted_at, occurred_at: result.occurred_at,
+        interview_event_id: feedback.eventId, result: result.result,
+        feedback_text: feedback.text, language: getLocale(),
+      }, controller.signal);
+      if (controller.signal.aborted) return;
+      if (await getApplicationCreationScope() !== scope) throw new Error('Workspace changed');
+      if (!controller.signal.aborted) {
+        setAdvice(data);
+        setStatus('idle');
+      }
+    } catch {
+      if (!controller.signal.aborted) setStatus('failed');
+    } finally {
+      if (pending.current === controller) pending.current = undefined;
+    }
+  };
+  return <section>
+    <p>{t('仅在你主动请求后，将这条原始面试反馈交给已配置的 AI，生成一项学习建议。不会保存练习或更改求职记录。')}</p>
+    <Button onClick={() => void generate()} loading={status === 'pending'} disabled={status === 'pending' || !feedback.scope}>{t('生成针对本轮反馈的学习建议')}</Button>
+    {status === 'failed' && <p role="alert">{t('暂时无法生成学习建议。原反馈仍保留，可重新核对后再试。')}</p>}
+    {advice && <div aria-live="polite">
+      <h4>{t('学习建议（尚未保存）')}</h4>
+      <blockquote>{advice.evidence}</blockquote>
+      <p><strong>{t('目标')}：</strong>{advice.objective}</p>
+      <p><strong>{t('练习题')}：</strong>{advice.exercise}</p>
+      <p><strong>{t('自我核对')}：</strong>{advice.check}</p>
+    </div>}
+  </section>;
 }
 
 function Detail({ source }: { source: Source }) {
@@ -96,6 +153,7 @@ function Detail({ source }: { source: Source }) {
     {state.status === 'feedback' && source.kind === 'feedback' && <>
       <strong>{t('原始反馈')} · {t('结果 #')}{source.fact.result.id}</strong>
       <blockquote>{state.text}</blockquote>
+      {source.fact.result.stage === 'interview' && <FeedbackLearning source={source} feedback={state} />}
     </>}
     {state.status === 'archive' && <div className={archiveStyles.savedSubmission}>
       <ArchiveContent row={state.row} objective={source.kind === 'archive' ? source.objective : undefined} />

@@ -1,4 +1,11 @@
 export default {
+  "仅在你主动请求后，将这条原始面试反馈交给已配置的 AI，生成一项学习建议。不会保存练习或更改求职记录。": "Only when requested, send this interview feedback to your configured AI for one learning suggestion. This does not save an exercise or change job records.",
+  "生成针对本轮反馈的学习建议": "Generate learning advice for this feedback",
+  "暂时无法生成学习建议。原反馈仍保留，可重新核对后再试。": "Learning advice is unavailable. The original feedback is unchanged; verify it and try again.",
+  "学习建议（尚未保存）": "Learning suggestion (not saved)",
+  "练习题": "Exercise",
+  "自我核对": "Self-check",
+
   "选择一份投递版练习": "Choose a submitted version to practice with",
   "选一份投递版练习": "Choose a version to practice with",
   "选这份档案": "Choose this archive",
