@@ -38,6 +38,7 @@ UV_TOOL_DIR="$TOOL_DIR" UV_TOOL_BIN_DIR="$BIN_DIR" uv tool install --force '.[mc
 
 UV_TOOL_DIR="$INSTALL_TOOL_DIR" scripts/install.sh --source "$ROOT" --install-dir "$INSTALL_BIN" --name op-install-gate
 "$INSTALL_BIN/op-install-gate" --help >/dev/null
+"$INSTALL_TOOL_DIR/offerpilot/bin/python" scripts/install-safety-gate.py
 
 SUCCEEDED=1
 echo "Install gate passed (base + MCP extra, real stdio; no automated approval)"
