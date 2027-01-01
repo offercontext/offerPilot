@@ -2,6 +2,7 @@
 import { act, useEffect, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setLocale } from '@/i18n';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -278,6 +279,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  setLocale('zh-CN');
   await act(async () => {
     root?.unmount();
   });
@@ -1366,6 +1368,53 @@ describe('OpportunityFitReviewDrawer', () => {
     await waitFor(() => expect(state.create).toHaveBeenCalledTimes(2));
     expect(state.create.mock.calls[0][1].idempotency_key).toBe(key);
     expect(state.create.mock.calls[1][1].idempotency_key).toBe(key);
+  });
+
+  it.each([
+    { locale: 'zh-CN' as const, jd: 'JD B', version: 2, retry: '使用原尝试重试', originalCopy: '重试沿用原尝试选定的简历、JD 版本和补充断言', sourceCopy: '这里显示原尝试的岗位资料', freshCopy: '当前 JD 和本次补充断言', missingCopy: '当前投递尚未确认岗位资料' },
+    { locale: 'zh-CN' as const, jd: '', version: undefined, retry: '使用原尝试重试', originalCopy: '重试沿用原尝试选定的简历、JD 版本和补充断言', sourceCopy: '这里显示原尝试的岗位资料', freshCopy: '当前 JD 和本次补充断言', missingCopy: '当前投递尚未确认岗位资料' },
+    { locale: 'en-US' as const, jd: 'JD B', version: 2, retry: 'Retry original attempt', originalCopy: 'Retrying uses the resume, JD version and assertions selected for the original attempt', sourceCopy: 'This shows the job information from the original attempt', freshCopy: 'current JD and your assertions', missingCopy: 'This application has no confirmed job information' },
+    { locale: 'en-US' as const, jd: '', version: undefined, retry: 'Retry original attempt', originalCopy: 'Retrying uses the resume, JD version and assertions selected for the original attempt', sourceCopy: 'This shows the job information from the original attempt', freshCopy: 'current JD and your assertions', missingCopy: 'This application has no confirmed job information' },
+  ])('describes the original request on recovery ($locale, current version $version)', async ({ locale, jd, version, retry, originalCopy, sourceCopy, freshCopy, missingCopy }) => {
+    setLocale(locale);
+    state.create.mockRejectedValue({
+      response: { status: 502, data: { error_code: 'opportunity_fit_provider_error' } },
+    });
+    let draft: Record<string, unknown> = {
+      applicationId: 7, resumeId: 11, jdText: 'JD A', jdVersionId: 1,
+      assertionsText: 'Original assertion', triageKey: null, deepKey: null,
+      triage: null, deep: null, historical: false, resultUnknown: false, error: null,
+    };
+    const onDraftChange = vi.fn((patch: Record<string, unknown>) => {
+      draft = { ...draft, ...patch };
+    });
+    const view = await render(undefined, 'JD A', draft, onDraftChange);
+    expect(view.textContent).toContain(freshCopy);
+    expect(state.create).not.toHaveBeenCalled();
+    await waitFor(() => expect(getByRole(view, 'button')).toHaveProperty('disabled', false));
+    await click(getByRole(view, 'button'));
+    await waitFor(() => expect(draft.resultUnknown).toBe(true));
+    const original = state.create.mock.calls[0][1];
+    expect(original).toMatchObject({ resume_id: 11, jd_version_id: 1, candidate_assertions: ['Original assertion'] });
+
+    await act(async () => { root?.render(null); });
+    await act(async () => {
+      root?.render(
+        <OpportunityFitReviewDrawer application={application} open currentJdText={jd}
+          jdVersionId={version} draft={draft as never}
+          onDraftChange={onDraftChange as never} onClose={vi.fn()} />,
+      );
+    });
+    expect(state.create).toHaveBeenCalledTimes(1);
+    expect(view.textContent).toContain(originalCopy);
+    expect(view.textContent).toContain(sourceCopy);
+    expect(view.textContent).not.toContain(freshCopy);
+    expect(view.textContent).not.toContain(missingCopy);
+    expect(view.querySelector('textarea')).toHaveProperty('value', 'JD A');
+    expect(view.querySelector('select')).toHaveProperty('disabled', true);
+    await click(getByRole(view, 'button', retry));
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(2));
+    expect(state.create.mock.calls[1][1]).toEqual(original);
   });
 
   it('hands historical review frozen JD and resume to material preparation', async () => {

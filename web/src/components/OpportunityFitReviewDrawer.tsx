@@ -1095,7 +1095,9 @@ export default function OpportunityFitReviewDrawer({
       <div className={`${workflowStyles.surface} ${workflowStyles.stack}`}>
       <Typography.Paragraph type="secondary">
         {OPPORTUNITY_FIT_COPY.drawer.description}
-        {stage === 'input' && <> {' '}{t('开始判断后会使用所选简历内容、当前 JD 和本次补充断言调用已配置的 AI；打开匹配图谱不会调用 AI。')}</>}
+        {stage === 'input' && <> {' '}{draft?.triageKey
+          ? t('重试沿用原尝试选定的简历、JD 版本和补充断言，可能再次调用已配置的 AI；能否继续取决于来源核验。')
+          : t('开始判断后会使用所选简历内容、当前 JD 和本次补充断言调用已配置的 AI；打开匹配图谱不会调用 AI。')}</>}
       </Typography.Paragraph>
       {actionError ? <Alert type="error" showIcon message={applicationUiMessage(actionError)} /> : null}
       {stage === 'input' && (historyProjection.items.length > 0 || historyProjection.partial) ? (
@@ -1173,7 +1175,9 @@ export default function OpportunityFitReviewDrawer({
               placeholder={OPPORTUNITY_FIT_COPY.drawer.jdPlaceholder}
             />
             <Typography.Text type="secondary">
-              {currentJdText ? t("使用投递当前已确认的岗位资料；如需修改，请先返回 JD 版本入口。") : t("当前投递尚未确认岗位资料，请先保存 JD 版本。")}
+              {draft?.triageKey
+                ? t("这里显示原尝试的岗位资料；重试不会改用当前 JD 版本。")
+                : currentJdText ? t("使用投递当前已确认的岗位资料；如需修改，请先返回 JD 版本入口。") : t("当前投递尚未确认岗位资料，请先保存 JD 版本。")}
             </Typography.Text>
           </Form.Item>
           <Form.Item label={OPPORTUNITY_FIT_COPY.drawer.assertionsLabel}>
