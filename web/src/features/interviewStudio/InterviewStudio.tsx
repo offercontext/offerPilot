@@ -432,6 +432,8 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Studio may be portaled from an archive dialog: its Escape must not close the parent.
+        if (archiveRecoverySuffix(context)) event.stopPropagation();
         event.preventDefault();
         if (mobileWorkspaceOpenRef.current) {
           if (realtimeController.state.locked) void realtimeController.pause('回答工作台已关闭，实时对话已暂停。');
@@ -443,6 +445,7 @@ export default function InterviewStudio({ context, onClose, onContinueStandalone
         return;
       }
       if (event.key !== 'Tab') return;
+      if (archiveRecoverySuffix(context)) event.stopPropagation();
       const focusable = Array.from(studio.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((element) => !element.hidden);
       if (!focusable.length) {
         event.preventDefault();

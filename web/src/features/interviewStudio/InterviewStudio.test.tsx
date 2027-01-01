@@ -772,6 +772,27 @@ describe('InterviewStudio continuous voice integration', () => {
     expect(host.textContent).toContain('Recovered archived question');
   });
 
+  it('keeps archive Studio Escape and Tab from reaching an underlying dialog', async () => {
+    const context = { kind: 'quick_practice' as const, caseId: 200, resumeId: 9, jdText: 'Archived JD', positionName: 'Role',
+      archiveWorkspaceScope: 'scopeA', archiveOrigin: { schema_version: 'submission-practice-origin-v1' as const, application_id: 7,
+        archive_id: 71, resume_id: 9, jd_version_id: 10, resume_source_hash: 'a'.repeat(64), jd_source_hash: 'b'.repeat(64) } };
+    const close = vi.fn();
+    const parentKey = vi.fn();
+    serviceSpies.start.mockRejectedValueOnce({ response: { status: 502, data: { error_code: 'mock_interview_provider_error' } } });
+    host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
+    host.addEventListener('keydown', parentKey);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    try {
+      await act(async () => root!.render(<InterviewStudio context={context} onClose={close} />));
+      const dialog = host.querySelector('[data-interview-studio]')!;
+      await act(async () => dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+      expect(confirm).toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+      await act(async () => dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })));
+      expect(parentKey).not.toHaveBeenCalled();
+    } finally { confirm.mockRestore(); }
+  });
+
   it('persists an initial result-unknown attempt key until the user retries it', async () => {
     serviceSpies.start.mockRejectedValueOnce({
       response: { status: 502, data: { error_code: 'mock_interview_provider_error' } },
