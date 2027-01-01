@@ -1357,7 +1357,10 @@ def create_app(
     )
     register_memory_routes(app, session_factory)
     register_training_evidence_routes(app, session_factory)
-    register_application_strategy_routes(app, session_factory)
+    register_application_strategy_routes(
+        app, session_factory, model_factory=lambda: _mock_interview_chat_model(chat_model, resolved_data_dir),
+        scope_id=application_creation.scope_id,
+    )
     register_standalone_practice_routes(app, session_factory)
     register_companion_routes(app, session_factory)
     register_context_policy_routes(app, session_factory)

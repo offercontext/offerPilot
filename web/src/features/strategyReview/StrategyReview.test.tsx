@@ -6,8 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Application } from '@/types/application';
 import StrategyReview from './StrategyReview';
 
-const api = vi.hoisted(() => ({ review: vi.fn(), histories: vi.fn(), results: vi.fn(), open: vi.fn() }));
-vi.mock('@/services/strategyReview', () => ({ readStrategyReview: api.review }));
+const api = vi.hoisted(() => ({ review: vi.fn(), histories: vi.fn(), results: vi.fn(), advice: vi.fn(), scope: vi.fn(), open: vi.fn() }));
+vi.mock('@/services/strategyReview', () => ({ readStrategyReview: api.review, requestFeedbackAdvice: api.advice }));
+vi.mock('@/services/applications', () => ({ getApplicationCreationScope: api.scope }));
 vi.mock('@/services/applicationOutcomes', () => ({
   listSubmissionSnapshots: api.histories, listApplicationOutcomes: api.results,
 }));
@@ -45,6 +46,7 @@ beforeEach(() => {
   vi.spyOn(window, 'getComputedStyle').mockImplementation(node => getStyle(node));
   client = new QueryClient();
   root = createRoot(document.body.appendChild(document.createElement('div')));
+  api.scope.mockResolvedValue('workspace-1');
   api.review.mockResolvedValue(report);
   api.results.mockResolvedValue([result]);
   api.histories.mockResolvedValue([archive]);
@@ -402,4 +404,43 @@ it('recommends the current waiting record while keeping older reports accessible
   expect(body()).toContain('结果 #12');
   expect(body()).toContain('结果 #9');
   expect(button('选一份投递版练习')).toBeUndefined();
+});
+
+it('generates only on explicit selected feedback and drops late advice for another round', async () => {
+  const first = { ...record.outcomes[0], interview_event_id: 15, feedback_tags: ['system_design'] };
+  const second = { ...first, id: 10, interview_event_id: 16 };
+  const rollback = { ...result, application_event_id: 15, feedback_text: '超时后如何回退' };
+  const verification = { ...result, id: 10, application_event_id: 16, feedback_text: '如何判定恢复完成' };
+  api.review.mockResolvedValue({ ...report, archives: [{ ...record, outcomes: [first, second] }] });
+  api.results.mockResolvedValue([rollback, verification]);
+  let finish!: (value: unknown) => void;
+  api.advice.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce({ evidence: verification.feedback_text, objective: '观察恢复信号', exercise: '定义恢复完成指标', check: '独立验证' });
+  await render();
+  await click('结果记录');
+  const select = (id: number) => Array.from(document.querySelectorAll('article'))
+    .find(node => node.textContent?.includes('结果 #' + id))!.querySelector('button')!;
+  await act(async () => select(9).click());
+  expect(api.advice).not.toHaveBeenCalled();
+  await click('生成针对本轮反馈的学习建议');
+  expect(api.advice).toHaveBeenCalledWith(3, 9, expect.objectContaining({ feedback_text: rollback.feedback_text, interview_event_id: 15 }), expect.any(AbortSignal));
+  await click('返回复盘依据');
+  expect(api.advice.mock.calls[0][3].aborted).toBe(true);
+  await act(async () => select(10).click());
+  await click('生成针对本轮反馈的学习建议');
+  expect(api.advice).toHaveBeenLastCalledWith(3, 10, expect.objectContaining({ feedback_text: verification.feedback_text, interview_event_id: 16 }), expect.any(AbortSignal));
+  await waitFor('定义恢复完成指标');
+  await act(async () => finish({ evidence: rollback.feedback_text, objective: '超时回退', exercise: '旧回退题', check: '检查' }));
+  expect(body()).not.toContain('旧回退题');
+  expect(body()).toContain('学习建议（尚未保存）');
+});
+
+it('does not display or send feedback if verified workspace changes during its read', async () => {
+  api.scope.mockResolvedValueOnce('workspace-a').mockResolvedValueOnce('workspace-b');
+  await render();
+  await click('核对 1 条依据');
+  await click('核对原始反馈');
+  await waitFor('这条来源暂时无法核实');
+  expect(body()).not.toContain(result.feedback_text);
+  expect(api.advice).not.toHaveBeenCalled();
 });

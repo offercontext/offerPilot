@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, TypeAda
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 
+from offerpilot.ai.agent_contracts import ChatModel
+from offerpilot.application_strategy.feedback_advice import AdviceInput, advise, resolve
 from offerpilot.application_strategy.repository import (
     ApplicationStrategyRepository,
     ConfirmApplied,
@@ -61,7 +63,11 @@ _COMMAND: TypeAdapter[_Proposal | _Confirmation | _Decision] = TypeAdapter(
 )
 
 
-def register_application_strategy_routes(app: FastAPI, session_factory: sessionmaker[Session]) -> None:
+def register_application_strategy_routes(
+    app: FastAPI, session_factory: sessionmaker[Session],
+    *, model_factory: Callable[[], ChatModel | None] = lambda: None,
+    scope_id: Callable[[], str | None] = lambda: None,
+) -> None:
     """UI-only API, behind the ordinary application auth middleware."""
     repository = ApplicationStrategyRepository(session_factory)
 
@@ -70,6 +76,42 @@ def register_application_strategy_routes(app: FastAPI, session_factory: sessionm
         return _run(request, lambda: _response(asdict(
             read_review(session_factory, period, now=datetime.now(timezone.utc))
         )))
+
+    @app.post(_ROUTE + "/feedback-advice")
+    async def feedback_advice(request: Request, app_id: int, outcome_id: int) -> JSONResponse:
+        denied = _origin_denial(request)
+        if denied is not None:
+            return denied
+        if request.headers.get("content-type", "").partition(";")[0].strip().lower() != "application/json":
+            return _error(422, "application_strategy_invalid")
+        raw = bytearray()
+        async for chunk in request.stream():
+            if len(raw) + len(chunk) > 160_000:
+                return _error(422, "application_strategy_invalid")
+            raw.extend(chunk)
+        try:
+            source = AdviceInput.model_validate_json(raw)
+        except ValidationError:
+            return _error(422, "application_strategy_invalid")
+
+        def generate() -> JSONResponse:
+            if source.workspace_scope != scope_id():
+                return _error(409, "application_strategy_conflict")
+            evidence = resolve(session_factory, app_id, outcome_id, source)
+            try:
+                model = model_factory()
+                if model is None:
+                    return _error(503, "application_strategy_advice_unavailable")
+                advice = advise(model, evidence, source.language)
+            except Exception:
+                # Do not return provider errors or private source content.
+                return _error(502, "application_strategy_advice_unavailable")
+            if source.workspace_scope != scope_id():
+                return _error(409, "application_strategy_conflict")
+            resolve(session_factory, app_id, outcome_id, source)
+            return _response(advice.model_dump())
+
+        return await run_in_threadpool(_run, request, generate)
 
     @app.get(_ROUTE)
     def get_strategy(request: Request, app_id: int, outcome_id: int) -> JSONResponse:
