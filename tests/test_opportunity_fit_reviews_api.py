@@ -270,6 +270,59 @@ def test_api_v2_requires_confirmation_before_deep_and_preserves_v1_contract(tmp_
     assert model.calls == 2
 
 
+def test_v2_no_identified_risks_persists_and_deep_inherits_full_frozen_origin(tmp_path) -> None:
+    class Model:
+        prompts: list[dict] = []
+
+        def complete(self, messages, tools):  # type: ignore[no-untyped-def]
+            assert not tools
+            projected, _ = json.JSONDecoder().raw_decode(messages[-1].content.split("Snapshot: ", 1)[1])
+            self.prompts.append(projected)
+            payload = _v2_payload("triage" if len(self.prompts) == 1 else "deep_review")
+            payload["risks"] = []
+            return Assistant(content=json.dumps(payload))
+
+    model = Model()
+    client, application, resume = _ready(tmp_path, model)
+    path = f"/api/applications/{application['id']}/opportunity-fit-reviews"
+    payload = {
+        "schema_version": 2, "resume_id": resume["id"], "jd_version_id": application["jd_version_id"],
+        "jd_source_label": "copy", "candidate_assertions": ["I can work in Shanghai."],
+        "idempotency_key": "e8cd296c-6e2d-4bcb-af42-48328027fed7",
+    }
+    created = client.post(path, json=payload)
+    assert created.status_code == 201
+    body = created.json()
+    assert body["proposal"]["risks"] == []
+    replay = client.post(path, json=payload)
+    assert replay.json()["stage_id"] == body["stage_id"]
+    assert len(model.prompts) == 1
+    confirmed = client.post(
+        f"{path}/{body['review_id']}/triage/{body['stage_id']}/confirm",
+        json={"confirmation_token": body["confirmation_token"]},
+    )
+    assert confirmed.status_code == 200
+    deep_payload = {**payload, "parent_triage_stage_id": body["stage_id"], "idempotency_key": "443e9ff9-0fa2-4a7c-bbf1-e047312bf87f"}
+    deep_payload.pop("jd_version_id")
+    deep = client.post(f"{path}/{body['review_id']}/deep-review", json=deep_payload)
+    assert deep.status_code == 201
+    assert deep.json()["proposal"]["risks"] == []
+    assert len(model.prompts) == 2 and model.prompts[0] == model.prompts[1]
+    with session_factory_for_data_dir(tmp_path)() as session:
+        triage = session.get(OpportunityFitReviewStage, body["stage_id"])
+        deep_stage = session.get(OpportunityFitReviewStage, deep.json()["stage_id"])
+        assert triage is not None and deep_stage is not None
+        assert triage.source_snapshot_json == deep_stage.source_snapshot_json
+        assert triage.source_fingerprint_sha256 == deep_stage.source_fingerprint_sha256
+        frozen = json.loads(triage.source_snapshot_json)
+        assert frozen["resume"]["id"] == resume["id"] and frozen["resume"]["sha256"]
+        assert frozen["application"]["id"] == application["id"] and frozen["jd"]["sha256"]
+        assert model.prompts[0]["resume"] == {"content_json": frozen["resume"]["content_json"]}
+        assert model.prompts[0]["jd"] == {"text": frozen["jd"]["text"]}
+        assert model.prompts[0]["application"] == {"company_name": "Acme", "position_name": "Backend"}
+        assert model.prompts[0]["candidate_assertions"] == frozen["candidate_assertions"]
+
+
 def test_opportunity_fit_deep_review_v1_post_is_disabled_without_provider_call(tmp_path) -> None:
     class CountingModel(V2ReviewModel):
         calls = 0

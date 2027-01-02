@@ -41,7 +41,7 @@
 HTTP 在 [api.py](../../../src/offerpilot/api.py)：`create_opportunity_fit_review` → [create_triage_v2](../../../src/offerpilot/repositories/opportunity_fit_reviews.py)；`confirm_opportunity_fit_triage` → `confirm_triage_v2`；`create_opportunity_fit_deep_review` → `create_deep_review_v2`。
 
 1. 初筛先冻结来源、保存 session/stage 和生成资格，再调用模型。同 key 的请求要匹配原来源，活跃租约期间返回已有 stage；过期接管递增 generation 并换 provider token。
-2. [AI 契约](../../../src/offerpilot/ai/opportunity_fit_reviews.py) `_validate_v2_stage` / `_validate_v2_refs` / `_generate` 校验结构和引用。provider 异常可能留下 unknown，不能一概当成“模型没有执行”。
+2. [AI 契约](../../../src/offerpilot/ai/opportunity_fit_reviews.py) `_validate_v2_stage` / `_validate_v2_refs` / `_generate` 校验结构和引用来源（原文子串不证明语义成立）；有真实条件依据但未发现具体风险时允许空风险列表。`_v2_prompt` 只向模型传岗位名称、JD、完整简历证据字段与用户补充及已确认初筛，省略内部标识、摘要哈希、简历标题与 JD 来源标签；不改冻结快照和引用路径，不承诺内容脱敏。provider 异常可能留下 unknown，不能一概当成“模型没有执行”。
 3. 初筛结果通过当前 JD、有效期、签名和 generation 条件确认；确认凭据一次性消费，重复确认是 consumed 错误。
 4. 深入分析必须引用同一 review 下已确认的 triage，继承父阶段冻结快照；不是用这次请求重新拼简历事实。生成前后检查 JD 和所有权，迟到结果不能替换新代。
 5. 历史显示查 [opportunityFitHistory](../../../web/src/features/applicationTasks/opportunityFitHistory.ts)，草稿/会话交接查 [pilotOpportunityFitLifecycle](../../../web/src/features/pilot/pilotOpportunityFitLifecycle.ts)。历史旧 schema 与当前可继续操作资格分开。
