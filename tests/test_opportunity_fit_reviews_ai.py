@@ -215,10 +215,12 @@ class ScriptedModel:
         self.responses = list(responses)
         self.calls = 0
         self.prompts: list[str] = []
+        self.systems: list[str] = []
 
     def complete(self, messages, tools):  # type: ignore[no-untyped-def]
         self.calls += 1
         self.prompts.append(messages[-1].content)
+        self.systems.append(messages[0].content)
         response = self.responses[min(self.calls - 1, len(self.responses) - 1)]
         if isinstance(response, Exception):
             raise response
@@ -277,9 +279,73 @@ def test_v2_requires_evidence_for_conditions_and_risks() -> None:
         validate_triage_v2(payload, snapshot())
 
     payload = triage_v2_payload()
-    payload["risks"] = []
+    payload["risks"][0]["evidence_refs"] = []
     with pytest.raises(OpportunityFitModelError):
         validate_triage_v2(payload, snapshot())
+
+    payload = triage_v2_payload()
+    payload["risks"] = []
+    assert validate_triage_v2(payload, snapshot()).payload["risks"] == []
+
+
+def test_grounded_risk_free_result_does_not_trigger_repair() -> None:
+    for stage, payload in (("triage", triage_v2_payload()), ("deep_review", deep_v2_payload())):
+        payload["risks"] = []
+        model = ScriptedModel([payload])
+        if stage == "triage":
+            result = generate_triage_v2(model, snapshot())
+        else:
+            result = generate_deep_review_v2(model, snapshot(), triage_v2_payload())
+        assert result.payload == payload
+        assert model.calls == 1
+        assert "risks may be empty" in model.systems[0]
+
+
+def test_provider_projection_keeps_exact_evidence_paths_and_frozen_origin() -> None:
+    frozen = snapshot()
+    original = copy.deepcopy(frozen)
+    expected_input = {
+        "schema_version": 1,
+        "application": {"company_name": "Acme", "position_name": "Backend Engineer"},
+        "resume": {"content_json": frozen["resume"]["content_json"]},
+        "jd": {"text": frozen["jd"]["text"]},
+        "candidate_assertions": frozen["candidate_assertions"],
+    }
+    for deep in (False, True):
+        payload = deep_v2_payload() if deep else triage_v2_payload()
+        model = ScriptedModel(["bad json", payload])
+        if deep:
+            result = generate_deep_review_v2(model, frozen, triage_v2_payload())
+        else:
+            result = generate_triage_v2(model, frozen)
+        assert result.payload == payload and model.calls == 2
+        for prompt in model.prompts:
+            actual, _ = json.JSONDecoder().raw_decode(prompt.split("Snapshot: ", 1)[1])
+            assert actual == expected_input
+        assert frozen == original
+
+
+@pytest.mark.parametrize("exception", ["，优秀应届生也可考虑", "（优秀应届生也可考虑）"])
+def test_discretionary_exception_preserves_unknown_and_original_role_evidence(exception: str) -> None:
+    frozen = snapshot()
+    assert isinstance(frozen["jd"], dict)
+    jd = "相关专业硕士；三年以上相关工作经验" + exception
+    frozen["jd"]["text"] = jd
+    ref = v2_ref("jd", "/jd_text", jd)
+    payload = triage_v2_payload()
+    payload["summary"] = {"text": "学历和普通年限路径尚未核实，例外需向招聘方确认", "rationale": "原文允许酌情考虑；不能认定已豁免。", "evidence_refs": [ref]}
+    payload["conditions"] = [{"id": "normal-route", "text": "硕士条件独立，普通路径三年以上", "rationale": "保留毕业生酌情例外而非自动满足", "evidence_refs": [ref]}]
+    payload["risks"] = [{"id": "unknown", "text": "候选人是否满足条件尚不明确", "rationale": "岗位要求不等于候选人证据", "evidence_refs": [ref]}]
+    payload["questions"] = [{"question_id": "confirm-exception", "text": "招聘方会以哪些材料判断优秀应届生、是否可放宽年限？", "evidence_refs": [ref]}]
+    payload["next_steps"] = []
+    model = ScriptedModel([payload])
+    assert generate_triage_v2(model, frozen).payload == payload
+    assert model.calls == 1
+    assert jd in model.prompts[0]
+    assert "discretionary exception" in model.systems[0]
+    assert "provenance, not semantic support" in model.systems[0]
+    # The stub provides the output; this test proves contract transport/acceptance, not model judgment.
+
 
 
 def test_v2_rejects_whitespace_text_and_rationale() -> None:
