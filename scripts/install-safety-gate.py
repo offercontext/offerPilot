@@ -87,9 +87,11 @@ def main():
         result = install(env, bin_dir)
         assert "Warning:" in result.stderr
         next_line = next(line for line in result.stdout.splitlines() if line.startswith("Next: "))
-        assert shlex.split(next_line[6:])[0] == str(bin_dir / "op")
+        assert shlex.split(next_line[6:]) == [str(bin_dir / "op"), "start"]
         assert (earlier / "op").read_bytes() == marker
-        install(env, bin_dir, name="alt")
+        result = install(env, bin_dir, name="alt")
+        next_line = next(line for line in result.stdout.splitlines() if line.startswith("Next: "))
+        assert shlex.split(next_line[6:]) == [str(bin_dir / "alt"), "start"]
         assert os.readlink(bin_dir / "alt") == "op"
         install(env, bin_dir, source=two, name="alt")
         assert run([str(bin_dir / "alt")], env).stdout.strip() == "0.2"

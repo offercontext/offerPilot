@@ -132,8 +132,8 @@ if name != "op":
 
 launcher = shlex.quote(str(alias))
 print(f"Installed {alias}")
-print(f"Next: {launcher} config --api-key sk-xxx")
-print(f"Then: {launcher} start")
+print(f"Next: {launcher} start")
+print("AI is optional. Configure a provider in Settings > AI & Models when needed.")
 if shutil.which(name) != str(alias):
     print(f"Warning: {name} does not resolve to the installed launcher on PATH; use {launcher}.",
           file=sys.stderr)
