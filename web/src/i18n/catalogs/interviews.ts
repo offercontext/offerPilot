@@ -1,5 +1,14 @@
 // Authored interview, practice, review, and local voice UI copy.
 const interviews: Record<string, string> = {
+  "进入已核对的档案面试": "Enter verified archive interview",
+  "投递档案 Agent 面试": "Submitted archive Agent interview",
+  "{position} · 投递档案 Agent 面试": "{position} · Submitted archive Agent interview",
+  "冻结档案 #{archive} · 简历 #{resume} · JD #{jd}": "Frozen archive #{archive} · Resume #{resume} · JD #{jd}",
+  "开始后将向已配置的模型发送档案中的结构化工作或项目经历、岗位描述和后续文本回答。独立联系方式字段及导入原文字段不会发送，但所选字段或回答中的文本仍会发送。同一标签页可恢复待确认的操作，没有待恢复操作则开始新的面试。本地规则练习仍可单独使用。": "Starting sends selected structured work or project experience, the archived job description and subsequent text answers to your configured model. Dedicated contact fields and the raw import field are excluded; text in included fields and answers is still sent. Recover pending operations in the same tab or start a new interview. Local rule-based practice remains separate.",
+  "进入或恢复档案 Agent 面试": "Enter or recover archive Agent interview",
+  "开始档案 Agent 面试": "Start archive Agent interview",
+  "无法确认原档案或请求结果。请重新打开档案或使用原尝试恢复，不会改用其他资料。": "Cannot verify the original archive or request result. Reopen the archive or recover the original attempt. Other materials will not be substituted.",
+
   "查看已保存的投递材料": "View saved application materials",
   "收起已保存的投递材料": "Hide saved application materials",
   "这是你在 OfferPilot 保存的历史材料，不是用人方回执，也不会更改本次准备使用的简历或岗位描述。": "These are materials you saved in OfferPilot, not an employer receipt. Viewing them does not change the résumé or job description used for this preparation.",

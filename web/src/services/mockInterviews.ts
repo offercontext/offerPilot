@@ -5,13 +5,19 @@ import type {
   MockInterviewPendingResponse,
   AnswerAcceptance,
 } from '@/types/mockInterview';
+import type { ArchivePracticeOrigin } from '@/types/interviewPracticeCase';
 import { createApiClient } from './http';
 
 const http = createApiClient({ baseURL: '/api' });
 
 export type InterviewStudioContext =
   | { kind: 'application_event'; applicationId: number; eventId: number }
-  | { kind: 'quick_practice'; caseId: number };
+  | { kind: 'quick_practice'; caseId: number; archiveGuard?: {scope: string; origin: ArchivePracticeOrigin; case_key: string; attempt_key?: string} };
+
+function archiveConfig(context: InterviewStudioContext) {
+  return context.kind === 'quick_practice' && context.archiveGuard
+    ? { headers: { 'X-OfferPilot-Archive-Practice': JSON.stringify(context.archiveGuard) } } : undefined;
+}
 
 function attemptBase(context: InterviewStudioContext): string {
   return context.kind === 'quick_practice'
@@ -122,6 +128,7 @@ export async function startInterviewStudioAttempt(input: {
   const { data } = await http.post<MockInterviewAttemptResponse | MockInterviewPendingResponse>(
     attemptBase(input.context),
     payload,
+    archiveConfig(input.context),
   );
   return data;
 }
@@ -139,7 +146,7 @@ export async function submitInterviewStudioAnswer(input: {
     turn_no: input.turnNo,
     answer_text: input.answerText,
     turn_idempotency_key: input.turnKey,
-  });
+  }, archiveConfig(input.context));
   return data;
 }
 
@@ -152,6 +159,7 @@ export async function generateInterviewStudioQuestion(input: {
   const { data } = await http.post<MockInterviewAttemptResponse | MockInterviewPendingResponse>(
     `${attemptPath(input.context, input.attemptId)}/turns/${input.turnNo}/question`,
     { question_idempotency_key: input.questionKey },
+    archiveConfig(input.context),
   );
   return data;
 }
@@ -164,6 +172,7 @@ export async function finishInterviewStudio(input: {
   const { data } = await http.post<MockInterviewProposalResponse | MockInterviewPendingResponse>(
     `${attemptPath(input.context, input.attemptId)}/finish`,
     { feedback_idempotency_key: input.feedbackKey },
+    archiveConfig(input.context),
   );
   return data;
 }
@@ -172,7 +181,7 @@ export async function discardInterviewStudioAttempt(input: {
   context: InterviewStudioContext;
   attemptId: number;
 }): Promise<void> {
-  await http.delete(attemptPath(input.context, input.attemptId));
+  await http.delete(attemptPath(input.context, input.attemptId), archiveConfig(input.context));
 }
 
 export async function listInterviewStudioHistory(context: InterviewStudioContext): Promise<MockInterviewHistoryItem[]> {

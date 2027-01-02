@@ -176,6 +176,12 @@ class MockInterviewExecutionService:
         self.data_dir = data_dir
         self.load_model = load_model
 
+    @staticmethod
+    def _archive_attempt_identity(attempt: MockInterviewAttempt) -> tuple[int, str] | None:
+        if attempt.practice_case_id is not None and json.loads(attempt.input_snapshot_json).get("archive_origin") is not None:
+            return (attempt.practice_case_id, attempt.idempotency_key)
+        return None
+
     def question(
         self,
         attempt: MockInterviewAttempt,
@@ -213,7 +219,7 @@ class MockInterviewExecutionService:
                     "mock_interview_transcript_conflict",
                     context.transcript_conflict("question", initial=initial),
                 )
-            current = self.repository.get_turn(attempt.id, turn_no)
+            current = self.repository.get_turn(attempt.id, turn_no, expected_attempt_identity=self._archive_attempt_identity(attempt))
             assert current is not None
             trace.emit(
                 "success_after_repair" if diagnostic.get("repair_count") else "success",
@@ -258,12 +264,17 @@ class MockInterviewExecutionService:
                 proposal,
                 proposal["proposal_status"],
                 str(diagnostic.get("failure_category", "")),
+                expected_attempt_identity=self._archive_attempt_identity(attempt),
             )
         except MockInterviewSourceChanged as exc:
             trace.emit(outcome, diagnostic, code="mock_interview_source_conflict")
             raise trace.error("mock_interview_source_conflict", context.source_conflict) from exc
         if record is None:
-            replay, _ = self.repository.get_feedback(attempt.id, key)
+            try:
+                replay, _ = self.repository.get_feedback(attempt.id, key, expected_attempt_identity=self._archive_attempt_identity(attempt))
+            except MockInterviewSourceChanged as exc:
+                trace.emit(outcome, diagnostic, code="mock_interview_source_conflict")
+                raise trace.error("mock_interview_source_conflict", context.source_conflict) from exc
             if replay is not None:
                 trace.emit(outcome, diagnostic)
                 return FeedbackExecutionResult(replay, False, trace.operation_id)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
@@ -81,6 +82,8 @@ class InterviewVoiceRepository:
                 request.context_kind, request.application_id, request.event_id, request.practice_case_id
             ):
                 raise VoiceAdmissionError("voice_context_mismatch", "练习上下文不匹配。", 404)
+            if json.loads(attempt.input_snapshot_json).get("archive_origin") is not None:
+                raise VoiceAdmissionError("voice_context_mismatch", "档案练习仅支持文本回答。", 409)
             MockInterviewRepository._assert_attempt_sources(db, attempt)
             replay = db.scalar(select(InterviewVoiceSession).where(
                 InterviewVoiceSession.attempt_id == attempt.id,

@@ -40,6 +40,8 @@ class ApplicationSubmissionSnapshotOut(BaseModel):
     jd_version_id: int
     jd_version_number: int
     material_kit_id: int | None
+    resume_snapshot_hash: str
+    jd_snapshot_hash: str
     resume_snapshot: dict[str, Any]
     jd_snapshot: str
     material_snapshot: dict[str, Any] | None

@@ -30,7 +30,8 @@ from offerpilot.repositories.json_contract import canonical_json, sha256_text
 from offerpilot.repositories.interview_preparation_proposals import (
     source_is_current_for_mock_interview,
 )
-from offerpilot.repositories.interview_practice_cases import validate_context
+from offerpilot.repositories.interview_practice_cases import validate_context, verify_archive_case
+from offerpilot.repositories.submission_practice_sources import SubmissionPracticeSourceUnavailable
 from offerpilot.interview_voice.admission import (
     AnswerAcceptance, check_answer_admission, set_answer_acceptance,
 )
@@ -265,6 +266,7 @@ class MockInterviewRepository:
         turn_idempotency_key: str,
         *,
         acceptance: AnswerAcceptance | None = None,
+        expected_attempt_identity: tuple[int, str] | None = None,
     ) -> MockInterviewAttempt:
         # 已提交答案只能以同 key、同文本重放，不能借重试修改历史回答。
         # 更新 transcript 指纹让后续出题/反馈提交能识别自己使用的是哪一版问答。
@@ -275,6 +277,8 @@ class MockInterviewRepository:
         with self._session_factory() as session:
             self._begin_immediate(session)
             attempt = session.get(MockInterviewAttempt, attempt_id)
+            if expected_attempt_identity is not None and attempt is not None and (attempt.practice_case_id, attempt.idempotency_key) != expected_attempt_identity:
+                raise MockInterviewSourceChanged("mock_interview_source_conflict")
             turn = session.scalar(
                 select(MockInterviewTurn).where(
                     MockInterviewTurn.attempt_id == attempt_id,
@@ -368,7 +372,13 @@ class MockInterviewRepository:
                 return MockInterviewStartResult(existing, turn, False)
             if case.status != "active":
                 raise ValueError("interview practice case is archived")
+            try:
+                origin = verify_archive_case(session, case)
+            except SubmissionPracticeSourceUnavailable as exc:
+                raise MockInterviewSourceChanged("mock_interview_source_conflict") from exc
             snapshot = self._build_quick_input_snapshot(case)
+            if origin is not None:
+                snapshot["archive_origin"] = origin
             fingerprint = sha256_text(canonical_json(snapshot))
             validate_context(
                 context_kind="quick_practice",
@@ -413,7 +423,7 @@ class MockInterviewRepository:
             )
 
     def claim_question(
-        self, attempt_id: int, turn_no: int, question_idempotency_key: str
+        self, attempt_id: int, turn_no: int, question_idempotency_key: str, *, expected_attempt_identity: tuple[int, str] | None = None
     ) -> MockInterviewQuestionClaim | None:
         # 在同一写事务内领取生成权并冻结对话。返回 None 时调用方应读取状态；
         # replay_turn 表示已有可回答问题，二者都不授权直接发起新的模型调用。
@@ -423,6 +433,8 @@ class MockInterviewRepository:
         with self._session_factory() as session:
             self._begin_immediate(session)
             attempt = session.get(MockInterviewAttempt, attempt_id)
+            if expected_attempt_identity is not None and attempt is not None and (attempt.practice_case_id, attempt.idempotency_key) != expected_attempt_identity:
+                raise MockInterviewSourceChanged("mock_interview_source_conflict")
             if attempt is None:
                 raise LookupError("mock interview attempt not found")
             if attempt.attempt_status == "contract_failed":
@@ -577,12 +589,14 @@ class MockInterviewRepository:
             return attempt
 
     def claim_feedback(
-        self, attempt_id: int, feedback_idempotency_key: str
+        self, attempt_id: int, feedback_idempotency_key: str, *, expected_attempt_identity: tuple[int, str] | None = None
     ) -> MockInterviewFeedbackClaim | None:
         _validate_key(feedback_idempotency_key, "feedback_idempotency_key")
         with self._session_factory() as session:
             self._begin_immediate(session)
             attempt = session.get(MockInterviewAttempt, attempt_id)
+            if expected_attempt_identity is not None and attempt is not None and (attempt.practice_case_id, attempt.idempotency_key) != expected_attempt_identity:
+                raise MockInterviewSourceChanged("mock_interview_source_conflict")
             if attempt is None:
                 raise LookupError("mock interview attempt not found")
             if attempt.attempt_status == "contract_failed":
@@ -626,10 +640,15 @@ class MockInterviewRepository:
             )
 
     def get_feedback(
-        self, attempt_id: int, feedback_idempotency_key: str
+        self, attempt_id: int, feedback_idempotency_key: str, *, expected_attempt_identity: tuple[int, str] | None = None
     ) -> tuple[MockInterviewFeedbackProposal | None, bool]:
         _validate_key(feedback_idempotency_key, "feedback_idempotency_key")
         with self._session_factory() as session:
+            if expected_attempt_identity is not None:
+                self._begin_immediate(session)
+                attempt = session.get(MockInterviewAttempt, attempt_id)
+                if attempt is None or (attempt.practice_case_id, attempt.idempotency_key) != expected_attempt_identity:
+                    raise MockInterviewSourceChanged("mock_interview_source_conflict")
             record = session.scalar(
                 select(MockInterviewFeedbackProposal).where(
                     MockInterviewFeedbackProposal.attempt_id == attempt_id,
@@ -651,11 +670,16 @@ class MockInterviewRepository:
         proposal: dict[str, Any],
         proposal_status: str,
         failure_category: str = "",
+        *, expected_attempt_identity: tuple[int, str] | None = None,
     ) -> tuple[MockInterviewFeedbackProposal | None, bool]:
         _validate_key(feedback_idempotency_key, "feedback_idempotency_key")
         with self._session_factory() as session:
             self._begin_immediate(session)
             attempt = session.get(MockInterviewAttempt, attempt_id)
+            if expected_attempt_identity is not None and (
+                attempt is None or (attempt.practice_case_id, attempt.idempotency_key) != expected_attempt_identity
+            ):
+                raise MockInterviewSourceChanged("mock_interview_source_conflict")
             if attempt is None:
                 raise LookupError("mock interview attempt not found")
             existing = session.scalar(
@@ -813,10 +837,14 @@ class MockInterviewRepository:
         return self.feedback_context(attempt_id, application_id, event_id)
 
     def quick_feedback_context(
-        self, attempt_id: int, practice_case_id: int
+        self, attempt_id: int, practice_case_id: int, *, expected_attempt_identity: tuple[int, str] | None = None
     ) -> tuple[MockInterviewAttempt, list[MockInterviewTurn]]:
         with self._session_factory() as session:
+            if expected_attempt_identity is not None:
+                self._begin_immediate(session)
             attempt = session.get(MockInterviewAttempt, attempt_id)
+            if expected_attempt_identity is not None and attempt is not None and (attempt.practice_case_id, attempt.idempotency_key) != expected_attempt_identity:
+                raise MockInterviewSourceChanged("mock_interview_source_conflict")
             if (
                 attempt is None
                 or attempt.context_kind != "quick_practice"
@@ -862,9 +890,13 @@ class MockInterviewRepository:
             session.expunge(attempt)
             return attempt
 
-    def quick_attempt_context(self, attempt_id: int, practice_case_id: int) -> MockInterviewAttempt:
+    def quick_attempt_context(self, attempt_id: int, practice_case_id: int, *, expected_attempt_identity: tuple[int, str] | None = None) -> MockInterviewAttempt:
         with self._session_factory() as session:
+            if expected_attempt_identity is not None:
+                self._begin_immediate(session)
             attempt = session.get(MockInterviewAttempt, attempt_id)
+            if expected_attempt_identity is not None and attempt is not None and (attempt.practice_case_id, attempt.idempotency_key) != expected_attempt_identity:
+                raise MockInterviewSourceChanged("mock_interview_source_conflict")
             if (
                 attempt is None
                 or attempt.context_kind != "quick_practice"
@@ -882,8 +914,13 @@ class MockInterviewRepository:
                 session.expunge(attempt)
             return attempt
 
-    def get_turn(self, attempt_id: int, turn_no: int) -> MockInterviewTurn | None:
+    def get_turn(self, attempt_id: int, turn_no: int, *, expected_attempt_identity: tuple[int, str] | None = None) -> MockInterviewTurn | None:
         with self._session_factory() as session:
+            if expected_attempt_identity is not None:
+                self._begin_immediate(session)
+                attempt = session.get(MockInterviewAttempt, attempt_id)
+                if attempt is None or (attempt.practice_case_id, attempt.idempotency_key) != expected_attempt_identity:
+                    raise MockInterviewSourceChanged("mock_interview_source_conflict")
             turn = session.scalar(
                 select(MockInterviewTurn).where(
                     MockInterviewTurn.attempt_id == attempt_id,
@@ -908,10 +945,12 @@ class MockInterviewRepository:
             ):
                 raise LookupError("event not found")
 
-    def discard_quick_attempt(self, practice_case_id: int, attempt_id: int) -> None:
+    def discard_quick_attempt(self, practice_case_id: int, attempt_id: int, *, expected_attempt_identity: tuple[int, str] | None = None) -> None:
         with self._session_factory() as session:
             self._begin_immediate(session)
             attempt = session.get(MockInterviewAttempt, attempt_id)
+            if expected_attempt_identity is not None and attempt is not None and (attempt.practice_case_id, attempt.idempotency_key) != expected_attempt_identity:
+                raise MockInterviewSourceChanged("mock_interview_source_conflict")
             if (
                 attempt is None
                 or attempt.context_kind != "quick_practice"
@@ -941,6 +980,7 @@ class MockInterviewRepository:
                 raise MockInterviewSourceChanged("mock_interview_source_conflict")
             try:
                 frozen_resume = _json_object(case.resume_content_snapshot_json)
+                origin = verify_archive_case(session, case)
             except ValueError as exc:
                 raise MockInterviewSourceChanged("mock_interview_source_conflict") from exc
             expected = {
@@ -953,7 +993,8 @@ class MockInterviewRepository:
             }
             stored_resume = snapshot.get("resume") if isinstance(snapshot.get("resume"), dict) else {}
             if (
-                snapshot.get("context_kind") != "quick_practice"
+                snapshot.get("archive_origin") != origin
+                or snapshot.get("context_kind") != "quick_practice"
                 or snapshot.get("practice_case_id") != case.id
                 or snapshot.get("position_name") != expected["position_name"]
                 or snapshot.get("jd") != expected["jd"]
@@ -1246,6 +1287,14 @@ def _question_source_snapshot(attempt: MockInterviewAttempt) -> dict[str, Any]:
 
 def _provider_mock_interview_snapshot(attempt: MockInterviewAttempt) -> dict[str, Any]:
     snapshot = json.loads(attempt.input_snapshot_json)
+    if snapshot.get("archive_origin") is not None:
+        # Keep server-owned provenance outside the model context; evidence paths
+        # remain the same as the frozen attempt for citation checking.
+        return {
+            "jd": {"text": snapshot["jd"]["text"]},
+            "resume": {"content_json": snapshot["resume"]["content_json"]},
+            "selected_preparation": [],
+        }
     return {
         "jd": snapshot.get("jd", {}),
         "resume": snapshot.get("resume", {}),

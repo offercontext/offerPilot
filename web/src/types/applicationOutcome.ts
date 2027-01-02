@@ -13,6 +13,8 @@ export interface ApplicationSubmissionSnapshot {
   jd_version_id: number;
   jd_version_number: number;
   material_kit_id: number | null;
+  resume_snapshot_hash?: string;
+  jd_snapshot_hash?: string;
   resume_snapshot: Record<string, unknown>;
   jd_snapshot: string;
   material_snapshot: Record<string, unknown> | null;

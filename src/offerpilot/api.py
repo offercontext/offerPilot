@@ -348,6 +348,10 @@ from offerpilot.repositories.interview_practice_cases import (
     InterviewPracticeCaseRepository,
     InterviewPracticeCaseValidationError,
 )
+from offerpilot.repositories.submission_practice_sources import (
+    SubmissionPracticeSourceUnavailable,
+    public_archive_origin,
+)
 from offerpilot.repositories.interview_stories import (
     InterviewStoriesRepository,
     InterviewStoryProductActionHandler,
@@ -1003,7 +1007,12 @@ def _mock_interview_retry_after_ms(attempt: Any) -> int:
     return max(250, min(5000, remaining))
 
 
-def _interview_practice_case_json(case: Any) -> dict[str, Any]:
+def _interview_practice_case_json(case: Any, source_status: str = "current") -> dict[str, Any]:
+    try:
+        origin = public_archive_origin(json.loads(case.archive_origin_json)) if case.archive_origin_json else None
+    except (ValueError, TypeError):
+        origin = None
+        source_status = "source_changed"
     return {
         "id": case.id,
         "idempotency_key": case.idempotency_key,
@@ -1014,18 +1023,26 @@ def _interview_practice_case_json(case: Any) -> dict[str, Any]:
         "resume_content_snapshot": json.loads(case.resume_content_snapshot_json),
         "resume_fingerprint_sha256": case.resume_fingerprint_sha256,
         "status": case.status,
-        "source_status": "current",
+        "source_status": source_status,
+        **({"archive_origin": origin, "archive_origin_status": "verified"}
+           if origin is not None and source_status == "current" else {}),
         "created_at": case.created_at.isoformat() if case.created_at else None,
         "archived_at": case.archived_at.isoformat() if case.archived_at else None,
     }
 
 
 def _mock_interview_attempt_context_json(attempt: Any) -> dict[str, Any]:
+    try:
+        origin = public_archive_origin(json.loads(attempt.input_snapshot_json).get("archive_origin"))
+    except (ValueError, TypeError, AttributeError):
+        origin = None
     return {
         "context_kind": attempt.context_kind,
         "application_id": attempt.application_id,
         "event_id": attempt.event_id,
         "practice_case_id": attempt.practice_case_id,
+        # Historical attempt origin is frozen, not a new source verification.
+        **({"archive_origin": origin, "archive_origin_status": "frozen"} if origin is not None else {}),
     }
 
 
@@ -1115,10 +1132,13 @@ def _mock_interview_turn_json(turn: Any, turns: list[Any]) -> dict[str, Any]:
     }
 
 
-def _mock_interview_live_turn_json(repository: Any, turn: Any) -> dict[str, Any]:
+def _mock_interview_live_turn_json(repository: Any, turn: Any, *, expected_attempt_identity: tuple[int, str] | None = None) -> dict[str, Any]:
     turns = [turn]
     if turn.turn_no > 1:
-        previous = repository.get_turn(turn.attempt_id, turn.turn_no - 1)
+        try:
+            previous = repository.get_turn(turn.attempt_id, turn.turn_no - 1, expected_attempt_identity=expected_attempt_identity)
+        except MockInterviewSourceChanged:
+            previous = None  # Never attach a replacement attempt’s previous answer.
         if previous is not None:
             turns.insert(0, previous)
     return _mock_interview_turn_json(turn, turns)
@@ -6884,39 +6904,121 @@ def create_app(
             _interview_practice_case_json(case), status_code=201 if created else 200
         )
 
+    @app.post("/api/applications/{application_id}/submission-snapshots/{archive_id}/interview-practice-case")
+    def create_archive_interview_practice_case(
+        application_id: int, archive_id: int, payload: dict[str, Any] = Body(...)
+    ) -> JSONResponse:
+        # Only the server-owned archive may supply evidence; no client résumé/JD text.
+        if (set(payload) != {"idempotency_key", "workspace_scope", "archive_origin"}
+                or not isinstance(payload["idempotency_key"], str)
+                or public_archive_origin(payload["archive_origin"]) is None):
+            return recovery_error("interview_practice_case_invalid_payload", "请选择有效投递档案。")
+        if payload["workspace_scope"] != application_creation.scope_id():
+            return recovery_error("mock_interview_source_conflict", "工作区已变化。")
+        try:
+            case, created = interview_practice_cases.create_or_replay_archive(
+                application_id=application_id, archive_id=archive_id,
+                idempotency_key=payload["idempotency_key"], expected_origin=payload["archive_origin"],
+            )
+        except InterviewPracticeCaseIdempotencyConflict:
+            return recovery_error("interview_practice_case_idempotency_conflict", "练习档案已变化，请重新确认。")
+        except SubmissionPracticeSourceUnavailable:
+            return recovery_error("mock_interview_source_conflict", "本次练习使用的投递档案不可验证。")
+        except InterviewPracticeCaseValidationError as exc:
+            return recovery_error("interview_practice_case_invalid_payload", str(exc))
+        return JSONResponse(_interview_practice_case_json(case), status_code=201 if created else 200)
+
     @app.get("/api/interview-practice-cases")
     def list_interview_practice_cases(
         limit: int = Query(50, ge=1, le=200), before_id: int | None = Query(None, ge=1)
     ) -> JSONResponse:
         try:
-            items = interview_practice_cases.list(limit=limit, before_id=before_id)
+            items = interview_practice_cases.list_with_source_status(limit=limit, before_id=before_id)
         except InterviewPracticeCaseValidationError as exc:
             return recovery_error("interview_practice_case_invalid_payload", str(exc))
-        return JSONResponse({"items": [_interview_practice_case_json(item) for item in items]})
+        return JSONResponse({"items": [
+            _interview_practice_case_json(item, status)
+            for item, status in items if item.archive_origin_json is None
+        ]})
 
     @app.get("/api/interview-practice-cases/{case_id}")
-    def get_interview_practice_case(case_id: int) -> JSONResponse:
-        case = interview_practice_cases.get(case_id)
-        if case is None:
+    def get_interview_practice_case(request: Request, case_id: int) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id)) is not None:
+            return conflict
+        result = interview_practice_cases.get_with_source_status(case_id)
+        if result is None:
             return recovery_error("interview_practice_case_not_found", "快速练习档案不存在。")
-        return JSONResponse(_interview_practice_case_json(case))
+        case, status = result
+        return JSONResponse(_interview_practice_case_json(case, status))
+
+    def guarded_attempt_identity(request: Request, case_id: int) -> tuple[int, str] | None:
+        raw = request.headers.get("X-OfferPilot-Archive-Practice")
+        return (case_id, json.loads(raw)["attempt_key"]) if raw else None
+
+    def archive_practice_guard(
+        request: Request, case_id: int, attempt_id: int | None = None, *, blocked: bool = False,
+    ) -> JSONResponse | None:
+        """Bind archived practice requests to the original workspace, case and attempt.
+
+        Regular practice remains unchanged. A supplied archive guard must never
+        fall through to a regular case after restoring a different database.
+        """
+        case = interview_practice_cases.get(case_id)
+        raw = request.headers.get("X-OfferPilot-Archive-Practice")
+        archive = case is not None and case.archive_origin_json is not None
+        if not archive and raw is None:
+            return None
+        conflict = recovery_error("mock_interview_source_conflict", "档案练习身份已变化，请重新打开档案。")
+        if not archive or case is None or blocked or not raw:
+            return conflict
+        try:
+            expected = json.loads(raw)
+            origin = public_archive_origin(expected["origin"])
+            if (not isinstance(expected, dict)
+                    or expected["scope"] != application_creation.scope_id()
+                    or expected["case_key"] != case.idempotency_key
+                    or origin is None
+                    or origin != public_archive_origin(json.loads(case.archive_origin_json or ""))):
+                return conflict
+            if attempt_id is not None:
+                if not isinstance(expected.get("attempt_key"), str) or not 1 <= len(expected["attempt_key"]) <= 128:
+                    return conflict
+                attempt = mock_interviews.get_attempt(attempt_id)
+                if attempt is None and request.method == "DELETE":
+                    return None
+                if (attempt is None or attempt.practice_case_id != case_id
+                        or attempt.context_kind != "quick_practice"
+                        or expected["attempt_key"] != attempt.idempotency_key
+                        or public_archive_origin(json.loads(attempt.input_snapshot_json).get("archive_origin")) != origin):
+                    return conflict
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return conflict
+        return None
 
     @app.post("/api/interview-practice-cases/{case_id}/archive")
-    def archive_interview_practice_case(case_id: int) -> JSONResponse:
+    def archive_interview_practice_case(request: Request, case_id: int) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id, blocked=True)) is not None:
+            return conflict
         try:
-            case = interview_practice_cases.archive(case_id)
+            case, status = interview_practice_cases.archive_with_source_status(case_id)
         except InterviewPracticeCaseValidationError:
             return recovery_error("interview_practice_case_not_found", "快速练习档案不存在。")
-        return JSONResponse(_interview_practice_case_json(case))
+        return JSONResponse(_interview_practice_case_json(case, status))
 
     # 模拟问答链路：docs/architecture/code-map/interview-mock.md。
     # 快速模拟与事件绑定各自校验归属/来源；领取生成权之后才进入共享
     # mock_execution。调查“没有下一题”时区分重放、202 与实际模型调用。
     @app.post("/api/interview-practice-cases/{case_id}/mock-interview/attempts")
     def start_quick_practice_attempt(
+        request: Request,
         case_id: int, payload: dict[str, Any] = Body(...)
     ) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id)) is not None:
+            return conflict
         try:
+            raw = request.headers.get("X-OfferPilot-Archive-Practice")
+            if raw and json.loads(raw).get("attempt_key") != payload.get("attempt_idempotency_key"):
+                return recovery_error("mock_interview_source_conflict", "档案面试尝试身份已变化。")
             initial_question_key = str(payload["initial_question_idempotency_key"])
             result = mock_interviews.create_or_replay_quick_start(
                 practice_case_id=case_id,
@@ -6995,9 +7097,11 @@ def create_app(
         )
 
     @app.get("/api/interview-practice-cases/{case_id}/mock-interview/attempts/{attempt_id}")
-    def get_quick_practice_attempt(case_id: int, attempt_id: int) -> JSONResponse:
+    def get_quick_practice_attempt(request: Request, case_id: int, attempt_id: int) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id, attempt_id)) is not None:
+            return conflict
         try:
-            attempt, turns = mock_interviews.quick_feedback_context(attempt_id, case_id)
+            attempt, turns = mock_interviews.quick_feedback_context(attempt_id, case_id, expected_attempt_identity=guarded_attempt_identity(request, case_id))
         except MockInterviewSourceChanged:
             return recovery_error(
                 "mock_interview_source_conflict", "本次练习使用的冻结资料不可验证。"
@@ -7139,15 +7243,20 @@ def create_app(
 
     @app.post("/api/interview-practice-cases/{case_id}/mock-interview/attempts/{attempt_id}/turns")
     def answer_quick_practice_turn(
+        request: Request,
         case_id: int, attempt_id: int, payload: InterviewAnswerIn
     ) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id, attempt_id)) is not None:
+            return conflict
         try:
+            if request.headers.get("X-OfferPilot-Archive-Practice") and payload.acceptance().input_source != "text":
+                return recovery_error("mock_interview_source_conflict", "档案练习仅支持文本回答。")
             turn_no = payload.turn_no
             answer_text = payload.answer_text
             turn_key = payload.turn_idempotency_key
-            mock_interviews.quick_feedback_context(attempt_id, case_id)
+            mock_interviews.quick_feedback_context(attempt_id, case_id, expected_attempt_identity=guarded_attempt_identity(request, case_id))
             attempt = mock_interviews.submit_answer(
-                attempt_id, turn_no, answer_text, turn_key, acceptance=payload.acceptance(),
+                attempt_id, turn_no, answer_text, turn_key, acceptance=payload.acceptance(), expected_attempt_identity=guarded_attempt_identity(request, case_id),
             )
         except VoiceAdmissionError:
             raise
@@ -7178,15 +7287,18 @@ def create_app(
         "/api/interview-practice-cases/{case_id}/mock-interview/attempts/{attempt_id}/turns/{turn_no}/question"
     )
     def generate_quick_practice_question(
+        request: Request,
         case_id: int,
         attempt_id: int,
         turn_no: int,
         payload: dict[str, Any] = Body(...),
     ) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id, attempt_id)) is not None:
+            return conflict
         try:
             question_key = str(payload["question_idempotency_key"])
-            attempt = mock_interviews.quick_attempt_context(attempt_id, case_id)
-            claim = mock_interviews.claim_question(attempt_id, turn_no, question_key)
+            attempt = mock_interviews.quick_attempt_context(attempt_id, case_id, expected_attempt_identity=guarded_attempt_identity(request, case_id))
+            claim = mock_interviews.claim_question(attempt_id, turn_no, question_key, expected_attempt_identity=guarded_attempt_identity(request, case_id))
             if claim is not None and claim.replay_turn is not None:
                 replay = claim.replay_turn
                 return JSONResponse(
@@ -7194,18 +7306,23 @@ def create_app(
                         "attempt_id": attempt.id,
                         "attempt_status": "awaiting_answer",
                         **_mock_interview_attempt_context_json(attempt),
-                        "turn": _mock_interview_live_turn_json(mock_interviews, replay),
+                        "turn": _mock_interview_live_turn_json(mock_interviews, replay, expected_attempt_identity=guarded_attempt_identity(request, case_id)),
                     }
                 )
             if claim is None:
-                current = mock_interviews.get_turn(attempt_id, turn_no)
+                if guarded_attempt_identity(request, case_id) is not None:
+                    _, current_turns = mock_interviews.quick_feedback_context(
+                        attempt_id, case_id, expected_attempt_identity=guarded_attempt_identity(request, case_id))
+                    current = next((turn for turn in current_turns if turn.turn_no == turn_no), None)
+                else:
+                    current = mock_interviews.get_turn(attempt_id, turn_no)
                 if current is not None and current.turn_status == "awaiting_answer":
                     return JSONResponse(
                         {
                             "attempt_id": attempt_id,
                             "attempt_status": "awaiting_answer",
                             **_mock_interview_attempt_context_json(attempt),
-                            "turn": _mock_interview_live_turn_json(mock_interviews, current),
+                            "turn": _mock_interview_live_turn_json(mock_interviews, current, expected_attempt_identity=guarded_attempt_identity(request, case_id)),
                         }
                     )
                 return JSONResponse(
@@ -7227,7 +7344,7 @@ def create_app(
                     "attempt_status": completed.attempt_status,
                     "operation_id": outcome.operation_id,
                     **_mock_interview_attempt_context_json(completed),
-                    "turn": _mock_interview_live_turn_json(mock_interviews, outcome.turn),
+                    "turn": _mock_interview_live_turn_json(mock_interviews, outcome.turn, expected_attempt_identity=guarded_attempt_identity(request, case_id)),
                 },
                 status_code=201,
             )
@@ -7256,9 +7373,13 @@ def create_app(
             return recovery_error("mock_interview_invalid_payload", str(exc))
 
     @app.delete("/api/interview-practice-cases/{case_id}/mock-interview/attempts/{attempt_id}")
-    def discard_quick_practice_attempt(case_id: int, attempt_id: int) -> JSONResponse:
+    def discard_quick_practice_attempt(request: Request, case_id: int, attempt_id: int) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id, attempt_id)) is not None:
+            return conflict
         try:
-            mock_interviews.discard_quick_attempt(case_id, attempt_id)
+            mock_interviews.discard_quick_attempt(case_id, attempt_id, expected_attempt_identity=guarded_attempt_identity(request, case_id))
+        except MockInterviewSourceChanged:
+            return recovery_error("mock_interview_source_conflict", "档案面试尝试身份已变化。")
         except MockInterviewAttemptConfirmed:
             return recovery_error(
                 "mock_interview_attempt_confirmed", "本次练习已有确认结果，不能删除。"
@@ -7266,7 +7387,9 @@ def create_app(
         return JSONResponse({"status": "deleted"})
 
     @app.get("/api/interview-practice-cases/{case_id}/mock-interview/attempts")
-    def list_quick_practice_history(case_id: int) -> JSONResponse:
+    def list_quick_practice_history(request: Request, case_id: int) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id)) is not None:
+            return conflict
         if interview_practice_cases.get(case_id) is None:
             return recovery_error("interview_practice_case_not_found", "快速练习档案不存在。")
         rows = mock_interviews.list_quick_feedback_history(case_id)
@@ -7278,8 +7401,11 @@ def create_app(
         "/api/interview-practice-cases/{case_id}/mock-interview/attempts/{attempt_id}/review-drafts"
     )
     def create_quick_practice_review_draft(
+        request: Request,
         case_id: int, attempt_id: int, payload: dict[str, Any] = Body(...)
     ) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id, attempt_id, blocked=True)) is not None:
+            return conflict
         try:
             mock_interviews.quick_feedback_context(attempt_id, case_id)
         except LookupError:
@@ -7341,11 +7467,14 @@ def create_app(
         "/api/interview-practice-cases/{case_id}/mock-interview/attempts/{attempt_id}/turns/{turn_no}/voice-coaching-snapshot"
     )
     def save_quick_voice_coaching_snapshot(
+        request: Request,
         case_id: int,
         attempt_id: int,
         turn_no: int,
         payload: VoiceCoachingSnapshotCreateIn,
     ) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id, attempt_id, blocked=True)) is not None:
+            return conflict
         try:
             snapshot, created = voice_coaching.create_or_replay_quick(
                 practice_case_id=case_id,
@@ -7370,8 +7499,11 @@ def create_app(
         "/api/interview-practice-cases/{case_id}/mock-interview/attempts/{attempt_id}/turns/{turn_no}/voice-coaching-snapshot"
     )
     def get_quick_voice_coaching_snapshot(
+        request: Request,
         case_id: int, attempt_id: int, turn_no: int
     ) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id, attempt_id, blocked=True)) is not None:
+            return conflict
         try:
             snapshot = voice_coaching.get_for_quick_turn(
                 practice_case_id=case_id,
@@ -7575,11 +7707,14 @@ def create_app(
 
     @app.post("/api/interview-practice-cases/{case_id}/mock-interview/attempts/{attempt_id}/finish")
     def finish_quick_practice(
+        request: Request,
         case_id: int, attempt_id: int, payload: dict[str, Any] = Body(...)
     ) -> JSONResponse:
+        if (conflict := archive_practice_guard(request, case_id, attempt_id)) is not None:
+            return conflict
         try:
             feedback_key = str(payload["feedback_idempotency_key"])
-            attempt, turns = mock_interviews.quick_feedback_context(attempt_id, case_id)
+            attempt, turns = mock_interviews.quick_feedback_context(attempt_id, case_id, expected_attempt_identity=guarded_attempt_identity(request, case_id))
         except KeyError as exc:
             return recovery_error("mock_interview_invalid_payload", f"missing field: {exc.args[0]}")
         except LookupError:
@@ -7592,7 +7727,10 @@ def create_app(
             return recovery_error(
                 "mock_interview_answer_required", "请先完成至少一轮回答，再生成复盘。"
             )
-        existing, _ = mock_interviews.get_feedback(attempt_id, feedback_key)
+        try:
+            existing, _ = mock_interviews.get_feedback(attempt_id, feedback_key, expected_attempt_identity=guarded_attempt_identity(request, case_id))
+        except MockInterviewSourceChanged:
+            return recovery_error("mock_interview_source_conflict", "档案面试尝试身份已变化。")
         if existing is not None:
             return JSONResponse(
                 {
@@ -7601,8 +7739,8 @@ def create_app(
                 }
             )
         try:
-            claim = mock_interviews.claim_feedback(attempt_id, feedback_key)
-        except MockInterviewSourceChanged:
+            claim = mock_interviews.claim_feedback(attempt_id, feedback_key, expected_attempt_identity=guarded_attempt_identity(request, case_id))
+        except (MockInterviewSourceChanged, LookupError):
             return recovery_error(
                 "mock_interview_source_conflict", "本次练习使用的冻结资料不可验证。"
             )
@@ -7613,7 +7751,10 @@ def create_app(
                 details={"attempt_id": attempt_id},
             )
         if claim is None:
-            current = mock_interviews.quick_feedback_context(attempt_id, case_id)[0]
+            try:
+                current = mock_interviews.quick_feedback_context(attempt_id, case_id, expected_attempt_identity=guarded_attempt_identity(request, case_id))[0]
+            except (MockInterviewSourceChanged, LookupError):
+                return recovery_error("mock_interview_source_conflict", "档案面试尝试身份已变化。")
             return JSONResponse(
                 {
                     "attempt_id": attempt_id,
@@ -8682,6 +8823,8 @@ def _application_submission_snapshot_json(view: Any) -> dict[str, Any]:
         "jd_version_id": value.jd_version_id,
         "jd_version_number": view.jd_version_number,
         "material_kit_id": value.material_kit_id,
+        "resume_snapshot_hash": value.resume_snapshot_hash,
+        "jd_snapshot_hash": value.jd_snapshot_hash,
         "resume_snapshot": json.loads(value.resume_snapshot_json),
         "jd_snapshot": value.jd_snapshot,
         "material_snapshot": (

@@ -5,6 +5,7 @@ import { listSubmissionSnapshots } from '@/services/applicationOutcomes';
 import type { ApplicationSubmissionSnapshot } from '@/types/applicationOutcome';
 import SubmissionComparison, { type ComparisonInputs } from './SubmissionComparison';
 import PracticeEntry from '../submissionPractice/PracticeEntry';
+import ArchiveAgentPractice from './ArchiveAgentPractice';
 import type { PracticeObjective } from '../submissionPractice/practice';
 import styles from './InterviewReadinessCenter.module.css';
 
@@ -114,7 +115,8 @@ export function ArchivedResume({ resume }: { resume: Row['resume_snapshot'] }) {
 
 export function ArchiveContent({ row, objective }: { row: Row; objective?: PracticeObjective }) {
   return <article data-testid="submission-archive-record">
-    <PracticeEntry key={[row.workspaceScope, row.application_id, row.id, row.resume_id, row.jd_version_id].join('/')} row={row} objective={objective} />
+    <ArchiveAgentPractice key={[row.workspaceScope, row.application_id, row.id, row.resume_id, row.jd_version_id, row.resume_snapshot_hash, row.jd_snapshot_hash].join('/')} row={row} />
+    <PracticeEntry key={[row.workspaceScope, row.application_id, row.id, row.resume_id, row.jd_version_id, row.resume_snapshot_hash, row.jd_snapshot_hash].join('/')} row={row} objective={objective} />
     <h4>{t("已保存的结构化简历")}</h4>
     <ArchivedResume resume={row.resume_snapshot} />
     <h4>{t("已保存的岗位描述（完整归档）")}</h4>

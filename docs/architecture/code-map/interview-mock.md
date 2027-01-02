@@ -11,6 +11,12 @@
 | `application_event` | 选定投递/面试事件、简历、JD 版本 | `/api/applications/{application_id}/events/{event_id}/mock-interview/attempts` | `start_mock_interview_attempt` |
 | `quick_practice` | 冻结岗位/简历资料的 `InterviewPracticeCase` | `/api/interview-practice-cases/{case_id}/mock-interview/attempts` | `start_quick_practice_attempt` |
 
+投递档案专项（已保存投递材料中的独立 Agent 入口）：`POST /api/applications/{application_id}/submission-snapshots/{archive_id}/interview-practice-case` 接收原幂等 key、预期工作区与结构化归档身份（包括简历/JD 哈希），不接收替换资料。仓储从明确选择的真实归档校验 JD 版本、归属与文本哈希，投影结构化经历（独立联系方式字段及导入原文字段不发送；被选字段、JD 与回答中的文字仍发送）；在同一事务保存独立 Quick Practice Case 和版本化 `interview_practice_origins` 来源记录，不新建正式投递、简历或面试事件。该来源复制到 Attempt 输入快照，旧快速练习不添加归档身份；生成、恢复和条件提交仍走既有 Quick Practice 路径，重新核验归档身份和冻结证据，拒绝缺失或替换来源。模型只消费限定证据，不决定来源或操作重放。Case 响应仅返回已核验的归档来源（verified），失效时省略；Attempt 来源是历史冻结副本（frozen），不表示当前来源仍然可用。归档来源表仅关联 Case，不限制原归档删除；原来源不可用时禁止继续 Agent 生成，不自动改用本地模式。新表经备份的完整增量后缀升级，历史快照不回填或猜测归档身份。
+
+[ArchiveAgentPractice](../../../web/src/features/interviewReadiness/ArchiveAgentPractice.tsx) 只在用户明确启动后创建或恢复 Case；原请求 key 在发送前按工作区与档案身份保存到当前标签页，恢复已存在 Case 后再次确认并读取原 Case，不在预览或重新打开时调用模型。Studio 启动前保存 Attempt / 首题 key，首题收到响应后先保存已接收状态，再清理未知结果回执。冻结来源（非当前有效性的保证）在工作台标题展示；本地规则练习入口独立保留。档案 Agent 面试限文本；语音会话与表达复盘暂不开放。
+
+2027-01-02，候选源码 `d74a020`：已选 Case 的 HTTP 请求以 `X-OfferPilot-Archive-Practice` 携带工作区、归档身份与原 Case key，已有 Attempt 请求另外携带原 Attempt key。 `archive_practice_guard` 在进入领域操作前校验；`MockInterviewRepository` 将 case ID + attempt key 核对放进回答、领取生成权、反馈重放及删除的事务内，防止 SQLite 删除后复用数字 ID。生成提交继续依赖代次、token 与对话指纹，回读亦核对原尝试身份。缺失或不符不自动改用普通快速练习；同原删除回执丢失且记录已不可见时可重放。恢复缓存按工作区、来源哈希与原 Case key 隔离。通用快速练习列表不列出归档 Case；归档入口须显式进入。
+
 正常链路：用户确认资料 → 创建/重放 Attempt 并生成首题 → 提交回答 → 回答保存成功 → 生成下一题 → 结束并生成反馈 → 用户另行选择确认保存模拟复盘草稿。
 
 | 阶段 | 前端符号 | HTTP handler | 后端主要调用 |
@@ -87,6 +93,7 @@
 uv run pytest -q tests/test_mock_interview_ai.py
 uv run pytest -q tests/test_mock_interview_repository.py tests/test_mock_interview_api.py tests/test_interview_practice_case_api.py
 uv run pytest -q tests/test_mock_execution_contracts.py tests/test_recovery_policy.py
+uv run pytest -q tests/test_submission_practice_sources.py
 ```
 
 在 `web` 目录：

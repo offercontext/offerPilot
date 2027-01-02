@@ -1,5 +1,6 @@
 import type {
   InterviewAttemptContext,
+  ArchivePracticeOrigin,
   InterviewPracticeCase,
   InterviewPracticeCaseListResponse,
 } from '@/types/interviewPracticeCase';
@@ -23,13 +24,28 @@ export async function createInterviewPracticeCase(input: {
   return data;
 }
 
+// The server resolves the selected submitted archive; no client-supplied résumé/JD.
+export async function createArchiveInterviewPracticeCase(input: {
+  applicationId: number;
+  archiveId: number;
+  idempotencyKey: string;
+  scope: string;
+  origin: ArchivePracticeOrigin;
+}): Promise<InterviewPracticeCase> {
+  const { data } = await http.post<InterviewPracticeCase>(
+    `/applications/${input.applicationId}/submission-snapshots/${input.archiveId}/interview-practice-case`,
+    { idempotency_key: input.idempotencyKey, workspace_scope: input.scope, archive_origin: input.origin },
+  );
+  return data;
+}
+
 export async function listInterviewPracticeCases(): Promise<InterviewPracticeCaseListResponse> {
   const { data } = await http.get<InterviewPracticeCaseListResponse>('/interview-practice-cases');
   return data;
 }
 
-export async function getInterviewPracticeCase(caseId: number): Promise<InterviewPracticeCase> {
-  const { data } = await http.get<InterviewPracticeCase>(`/interview-practice-cases/${caseId}`);
+export async function getInterviewPracticeCase(caseId: number, guard?: {scope: string; origin: ArchivePracticeOrigin; case_key: string}): Promise<InterviewPracticeCase> {
+  const { data } = await http.get<InterviewPracticeCase>(`/interview-practice-cases/${caseId}`, guard ? {headers: { "X-OfferPilot-Archive-Practice": JSON.stringify(guard) }} : undefined);
   return data;
 }
 
