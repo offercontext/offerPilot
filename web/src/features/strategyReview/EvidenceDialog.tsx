@@ -83,7 +83,9 @@ function FeedbackLearning({ source, feedback }: {
   source: Extract<Source, { kind: 'feedback' }>;
   feedback: Extract<Read, { status: 'feedback' }>;
 }) {
-  const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle');
+  const [status, setStatus] = useState<'idle' | 'pending' | 'failed' | 'verifying' | 'sourceChanged'>('idle');
+  const [draft, setDraft] = useState(false);
+  const [answer, setAnswer] = useState('');
   const [advice, setAdvice] = useState<FeedbackAdvice>();
   const pending = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => pending.current?.abort(), []);
@@ -97,7 +99,7 @@ function FeedbackLearning({ source, feedback }: {
     try {
       const scope = await getApplicationCreationScope();
       if (controller.signal.aborted) return;
-      if (!scope || scope !== feedback.scope) throw new Error('Workspace changed');
+      if (!scope || scope !== feedback.scope) { setStatus('sourceChanged'); return; }
       const data = await requestFeedbackAdvice(app.id, result.id, {
         workspace_scope: scope, archive_id: archive.id, resume_id: archive.resume_id, jd_version_id: archive.jd_version_id,
         submitted_at: archive.submitted_at, occurred_at: result.occurred_at,
@@ -105,27 +107,66 @@ function FeedbackLearning({ source, feedback }: {
         feedback_text: feedback.text, language: getLocale(),
       }, controller.signal);
       if (controller.signal.aborted) return;
-      if (await getApplicationCreationScope() !== scope) throw new Error('Workspace changed');
+      if (await getApplicationCreationScope() !== scope) {
+        if (!controller.signal.aborted) setStatus('sourceChanged');
+        return;
+      }
       if (!controller.signal.aborted) {
         setAdvice(data);
         setStatus('idle');
       }
+    } catch (error) {
+      const code = (error as { response?: { status?: number } } | null)?.response?.status;
+      if (!controller.signal.aborted) setStatus(code === 502 || code === 503 ? 'failed' : 'sourceChanged');
+    } finally {
+      if (pending.current === controller) pending.current = undefined;
+    }
+  };
+  // This is a read-only handoff, not the generic archive practice flow.
+  // Verify the exact source again before revealing an editable local draft.
+  const beginDraft = async () => {
+    if (!advice || draft || pending.current || status !== 'idle') return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setStatus('verifying');
+    try {
+      const latest = await read(source, controller.signal);
+      if (controller.signal.aborted) return;
+      if (latest.status !== 'feedback' || !latest.scope || latest.scope !== feedback.scope
+        || latest.eventId !== feedback.eventId || latest.text !== feedback.text) throw new Error('Source changed');
+      const archived = await read({ kind: 'archive', fact: source.fact }, controller.signal);
+      if (controller.signal.aborted) return;
+      if (archived.status !== 'archive' || await getApplicationCreationScope() !== feedback.scope) throw new Error('Source changed');
+      if (!controller.signal.aborted) {
+        setDraft(true);
+        setStatus('idle');
+      }
     } catch {
-      if (!controller.signal.aborted) setStatus('failed');
+      if (!controller.signal.aborted) {
+        setAdvice(undefined);
+        setStatus('sourceChanged');
+      }
     } finally {
       if (pending.current === controller) pending.current = undefined;
     }
   };
   return <section>
     <p>{t('仅在你主动请求后，将这条原始面试反馈交给已配置的 AI，生成一项学习建议。不会保存练习或更改求职记录。')}</p>
-    <Button onClick={() => void generate()} loading={status === 'pending'} disabled={status === 'pending' || !feedback.scope}>{t('生成针对本轮反馈的学习建议')}</Button>
-    {status === 'failed' && <p role="alert">{t('暂时无法生成学习建议。原反馈仍保留，可重新核对后再试。')}</p>}
+    {!advice && status !== 'sourceChanged' && <Button onClick={() => void generate()} loading={status === 'pending'} disabled={status === 'pending' || !feedback.scope}>{t('生成针对本轮反馈的学习建议')}</Button>}
+    {status === 'failed' && <p role="alert">{t('暂时无法生成学习建议，可主动重试。')}</p>}
+    {status === 'sourceChanged' && <p role="alert">{t('无法确认原始反馈或工作区，请返回复盘依据并刷新复盘后重新选择。')}</p>}
     {advice && <div aria-live="polite">
-      <h4>{t('学习建议（尚未保存）')}</h4>
+      <h4>{t(draft ? '专项练习草稿（尚未保存）' : '学习建议（尚未保存）')}</h4>
       <blockquote>{advice.evidence}</blockquote>
       <p><strong>{t('目标')}：</strong>{advice.objective}</p>
       <p><strong>{t('练习题')}：</strong>{advice.exercise}</p>
       <p><strong>{t('自我核对')}：</strong>{advice.check}</p>
+      {draft ? <>
+        <p>{t('对照自我核对标准作答。本草稿不会保存、评分或计入练习次数，离开后将清空。')}</p>
+        <label htmlFor="feedback-practice-answer">{t('练习回答（未保存）')}</label>
+        <textarea id="feedback-practice-answer" rows={5} style={{ width: '100%' }} value={answer}
+          onChange={event => setAnswer(event.target.value)} />
+      </> : <Button onClick={() => void beginDraft()} loading={status === 'verifying'} disabled={status !== 'idle'}>{t('按此建议开始练习草稿')}</Button>}
     </div>}
   </section>;
 }

@@ -444,3 +444,78 @@ it('does not display or send feedback if verified workspace changes during its r
   expect(body()).not.toContain(result.feedback_text);
   expect(api.advice).not.toHaveBeenCalled();
 });
+
+it('opens only a source-verified local draft with the exact preview fields and no second AI call', async () => {
+  api.advice.mockResolvedValue({ evidence: result.feedback_text, objective: '目标：测量依据', exercise: '练习：解释采样', check: '核对：展示原始日志' });
+  await render();
+  await click('核对 1 条依据');
+  await click('核对原始反馈');
+  await click('生成针对本轮反馈的学习建议');
+  await waitFor('练习：解释采样');
+  const assertFields = () => {
+    const field = (label: string) => Array.from(document.querySelectorAll('p')).find(p => p.querySelector('strong')?.textContent === label + '：')?.textContent;
+    expect(field('目标')).toBe('目标：目标：测量依据');
+    expect(field('练习题')).toBe('练习题：练习：解释采样');
+    expect(field('自我核对')).toBe('自我核对：核对：展示原始日志');
+  };
+  assertFields();
+  expect(document.querySelector('#feedback-practice-answer')).toBeNull();
+  expect(button('生成针对本轮反馈的学习建议')).toBeUndefined();
+  await click('按此建议开始练习草稿');
+  await waitFor('专项练习草稿（尚未保存）');
+  assertFields();
+  expect(api.results).toHaveBeenCalledTimes(2);
+  expect(api.histories).toHaveBeenCalledTimes(1);
+  expect(api.advice).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('#feedback-practice-answer')).not.toBeNull();
+  await click('返回复盘依据');
+  expect(document.querySelector('#feedback-practice-answer')).toBeNull();
+});
+
+it('does not open a draft when the selected original feedback has been changed', async () => {
+  api.advice.mockResolvedValue({ evidence: result.feedback_text, objective: '目标', exercise: '原题目', check: '原核对' });
+  await render();
+  await click('核对 1 条依据');
+  await click('核对原始反馈');
+  await click('生成针对本轮反馈的学习建议');
+  api.results.mockResolvedValue([{ ...result, feedback_text: '新反馈' }]);
+  await click('按此建议开始练习草稿');
+  await waitFor('无法确认原始反馈或工作区');
+  expect(body()).not.toContain('原题目');
+  expect(document.querySelector('#feedback-practice-answer')).toBeNull();
+  expect(api.advice).toHaveBeenCalledTimes(1);
+  expect(api.histories).not.toHaveBeenCalled();
+});
+
+it('offers a real source-reopen path instead of reposting unavailable feedback', async () => {
+  api.advice.mockRejectedValue({ response: { status: 404 } });
+  await render();
+  await click('核对 1 条依据');
+  await click('核对原始反馈');
+  await click('生成针对本轮反馈的学习建议');
+  await waitFor('无法确认原始反馈或工作区');
+  expect(button('生成针对本轮反馈的学习建议')).toBeUndefined();
+  await click('返回复盘依据');
+  api.results.mockResolvedValue([]);
+  await click('核对原始反馈');
+  await waitFor('这条来源暂时无法核实');
+  expect(api.advice).toHaveBeenCalledTimes(1);
+});
+
+it('permits an explicit retry after provider failure but refuses a handoff after scope change', async () => {
+  api.advice.mockRejectedValueOnce({ response: { status: 502 } })
+    .mockResolvedValueOnce({ evidence: result.feedback_text, objective: '目标', exercise: '原题目', check: '原核对' });
+  await render();
+  await click('核对 1 条依据');
+  await click('核对原始反馈');
+  await click('生成针对本轮反馈的学习建议');
+  await waitFor('暂时无法生成学习建议，可主动重试。');
+  expect(api.advice).toHaveBeenCalledTimes(1);
+  await click('生成针对本轮反馈的学习建议');
+  await waitFor('原题目');
+  api.scope.mockResolvedValue('workspace-2');
+  await click('按此建议开始练习草稿');
+  await waitFor('无法确认原始反馈或工作区');
+  expect(document.querySelector('#feedback-practice-answer')).toBeNull();
+  expect(api.advice).toHaveBeenCalledTimes(2);
+});

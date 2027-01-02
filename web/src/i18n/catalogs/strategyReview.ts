@@ -1,7 +1,12 @@
 export default {
   "仅在你主动请求后，将这条原始面试反馈交给已配置的 AI，生成一项学习建议。不会保存练习或更改求职记录。": "Only when requested, send this interview feedback to your configured AI for one learning suggestion. This does not save an exercise or change job records.",
   "生成针对本轮反馈的学习建议": "Generate learning advice for this feedback",
-  "暂时无法生成学习建议。原反馈仍保留，可重新核对后再试。": "Learning advice is unavailable. The original feedback is unchanged; verify it and try again.",
+  "暂时无法生成学习建议，可主动重试。": "Learning advice is unavailable. You can explicitly retry.",
+  "无法确认原始反馈或工作区，请返回复盘依据并刷新复盘后重新选择。": "The original feedback or workspace could not be verified. Return to the evidence list, refresh the review and select again.",
+  "专项练习草稿（尚未保存）": "Targeted practice draft (not saved)",
+  "按此建议开始练习草稿": "Start a practice draft with this suggestion",
+  "练习回答（未保存）": "Practice answer (not saved)",
+  "对照自我核对标准作答。本草稿不会保存、评分或计入练习次数，离开后将清空。": "Answer using the self-check criteria. This draft is not saved, scored or counted as a practice attempt; it is cleared when you leave.",
   "学习建议（尚未保存）": "Learning suggestion (not saved)",
   "练习题": "Exercise",
   "自我核对": "Self-check",
