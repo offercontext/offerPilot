@@ -195,7 +195,9 @@ def test_archive_case_api_reuses_mock_engine_and_recovers_same_operation(archive
         base = f"/api/interview-practice-cases/{case['id']}/mock-interview/attempts"
         keys = {"attempt_idempotency_key": "attempt-1", "initial_question_idempotency_key": "question-1"}
         assert client.post(base, json=keys).status_code == 409
+        assert client.get(base).status_code == 409
         client.headers.update(archive_headers(client, case, "attempt-1"))
+        assert client.get(base).status_code == 409
         started = client.post(base, json=keys)
         assert started.status_code == 201, started.text
         attempt = started.json()

@@ -7388,7 +7388,9 @@ def create_app(
 
     @app.get("/api/interview-practice-cases/{case_id}/mock-interview/attempts")
     def list_quick_practice_history(request: Request, case_id: int) -> JSONResponse:
-        if (conflict := archive_practice_guard(request, case_id)) is not None:
+        # The generic history assembler reads proposal and attempt rows separately;
+        # archive history requires an identity-bound projection before exposure.
+        if (conflict := archive_practice_guard(request, case_id, blocked=True)) is not None:
             return conflict
         if interview_practice_cases.get(case_id) is None:
             return recovery_error("interview_practice_case_not_found", "快速练习档案不存在。")

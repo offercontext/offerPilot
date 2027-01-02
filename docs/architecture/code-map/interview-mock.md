@@ -15,7 +15,7 @@
 
 [ArchiveAgentPractice](../../../web/src/features/interviewReadiness/ArchiveAgentPractice.tsx) 只在用户明确启动后创建或恢复 Case；原请求 key 在发送前按工作区与档案身份保存到当前标签页，恢复已存在 Case 后再次确认并读取原 Case，不在预览或重新打开时调用模型。Studio 启动前保存 Attempt / 首题 key，首题收到响应后先保存已接收状态，再清理未知结果回执。冻结来源（非当前有效性的保证）在工作台标题展示；本地规则练习入口独立保留。档案 Agent 面试限文本；语音会话与表达复盘暂不开放。
 
-2027-01-02，候选源码 `d74a020`：已选 Case 的 HTTP 请求以 `X-OfferPilot-Archive-Practice` 携带工作区、归档身份与原 Case key，已有 Attempt 请求另外携带原 Attempt key。 `archive_practice_guard` 在进入领域操作前校验；`MockInterviewRepository` 将 case ID + attempt key 核对放进回答、领取生成权、反馈重放及删除的事务内，防止 SQLite 删除后复用数字 ID。生成提交继续依赖代次、token 与对话指纹，回读亦核对原尝试身份。缺失或不符不自动改用普通快速练习；同原删除回执丢失且记录已不可见时可重放。恢复缓存按工作区、来源哈希与原 Case key 隔离。通用快速练习列表不列出归档 Case；归档入口须显式进入。
+2027-01-02，候选源码 `d74a020`：已选 Case 的 HTTP 请求以 `X-OfferPilot-Archive-Practice` 携带工作区、归档身份与原 Case key，已有 Attempt 请求另外携带原 Attempt key。 `archive_practice_guard` 在进入领域操作前校验；`MockInterviewRepository` 将 case ID + attempt key 核对放进回答、领取生成权、反馈重放及删除的事务内，防止 SQLite 删除后复用数字 ID。生成提交继续依赖代次、token 与对话指纹，回读亦核对原尝试身份。缺失或不符不自动改用普通快速练习；同原删除回执丢失且记录已不可见时可重放。恢复缓存按工作区、来源哈希与原 Case key 隔离。通用快速练习列表不列出归档 Case；归档入口须显式进入。通用历史列表也不向归档 Case 开放，直到历史聚合读取可按完整身份约束；当前标签页同原操作恢复不依赖该列表。
 
 正常链路：用户确认资料 → 创建/重放 Attempt 并生成首题 → 提交回答 → 回答保存成功 → 生成下一题 → 结束并生成反馈 → 用户另行选择确认保存模拟复盘草稿。
 
